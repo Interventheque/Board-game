@@ -14,26 +14,31 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #game { position: fixed; inset: 0; overflow: hidden; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 #hud, #act { position: absolute; background: linear-gradient(#7d1b20, #5a1115); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 6px 22px #0009; padding: 10px 12px; }
-#hud { top: 8px; right: 8px; width: min(600px, 57vw); display: grid; gap: 7px; }
-#hud .top { display: flex; align-items: center; gap: 12px; }
-#hud h1 { color: var(--gold); font-size: 27px; letter-spacing: .1em; }
-#scores { display: flex; flex: 1; justify-content: space-between; gap: 2px; }
-#scores .score { min-height: 40px; border: 0; background: none; text-align: left; font-weight: 500; opacity: 1; display: flex; align-items: center; gap: 6px; line-height: 1.05; font-size: 15px; white-space: nowrap; padding: 3px 7px 3px 5px; border-radius: 6px; }
-.score b { display: flex; align-items: center; font-size: 16px; }
-.score u { text-decoration: none; overflow: hidden; text-overflow: ellipsis; padding-block: 1px; }
-#scores .score.on { background: #0005; box-shadow: inset 0 0 0 1.5px var(--gold); }
-.score em { font-style: normal; color: #3b0b0d; background: var(--gold); border-radius: 9px; padding: 0 6px; margin-left: 6px; }
+#hud { top: 8px; right: 8px; width: min(790px, 60vw); display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 4px 12px; padding: 5px 9px 5px; border: 3px solid var(--side, var(--gold)); box-shadow: 0 0 0 1.5px var(--gold), 0 6px 22px #0009; transition: border-color .3s; }
+#scores { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 4px; }
+#scores .score { min-height: 40px; border: 0; background: none; text-align: left; opacity: 1; display: flex; align-items: center; gap: 7px; font-size: 16px; line-height: 1.1; white-space: nowrap; padding: 3px 10px 3px 6px; border-radius: 7px; }
+#scores .score.on { background: #0006; box-shadow: inset 0 0 0 2px var(--side); }
 .score > svg { width: 26px; height: 26px; flex: none; }
-.score i { font-style: normal; margin-left: 6px; display: flex; align-items: center; }
-.score i svg { flex: none; width: 11px; height: 15px; margin-right: 3px; }
-#say { min-height: 44px; }
-#say h2 { font-size: 18px; color: var(--gold); }
-#msg { font-size: 17px; line-height: 1.2; }
+.score > span { min-width: 0; }
+.score b { display: flex; align-items: center; font-size: 17px; }
+.score u { text-decoration: none; overflow: hidden; text-overflow: ellipsis; padding-block: 1px; }
+.score em { font-style: normal; font-size: 15px; color: #3b0b0d; background: var(--gold); border-radius: 9px; padding: 0 6px; margin-left: 6px; }
+.has { display: flex; align-items: center; font-weight: 700; font-size: 15px; margin-top: 1px; }
+.has svg { flex: none; width: 15px; height: 15px; margin: 0 3px 0 8px; opacity: .85; } .has svg:first-child { margin-left: 0; } .has svg.pack { width: 11px; opacity: 1; }
+.has i { flex: none; font-style: normal; margin: 0; }
+#steps h2 { font-size: 18px; color: var(--gold); padding: 4px 2px 0; }
+#steps ol { list-style: none; display: flex; margin: 0; padding: 0; font: 700 14px/1 Cinzel, Georgia, serif; }
+#steps li { flex: 1 1 auto; text-align: center; padding: 7px 4px 6px 15px; margin-left: -7px; background: #0004; color: #fbf1d999; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%); }
+#steps li:first-child { margin-left: 0; padding-left: 8px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); border-radius: 6px 0 0 6px; }
+#steps li:last-child { padding-right: 8px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%); border-radius: 0 6px 6px 0; }
+#steps li.done { color: #fbf1d9cc; background: #0007; } #steps li.on { background: var(--gold); color: #3b0b0d; }
+#msg { font-size: 16px; line-height: 1.1; min-height: 35px; padding-left: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
-#main { flex: 1 1 150px; }
-#mute, #menu, #back { width: 48px; padding: 8px 10px; line-height: 0; }
-#mute svg, #menu svg, #back svg { width: 100%; }
-#mute[aria-pressed=true] { opacity: .65; }
+.keys { grid-area: 2 / 2 / 4 / 3; display: flex; align-items: center; gap: 7px; }
+.keys button { min-height: 50px; } #main { width: 172px; }
+#menu, #back, #undo { width: 48px; padding: 8px 10px; line-height: 0; }
+#menu svg, #back svg, #undo svg { width: 100%; }
+#cards { display: flex; align-items: center; gap: 6px; padding-inline: 11px; font-size: 18px; } #cards svg { flex: none; width: 16px; height: 22px; } #cards[aria-label=Résumé] svg { display: none; }
 #act { left: 8px; bottom: 8px; width: min(400px, 36vw); display: grid; gap: 8px; }
 #act.right { left: auto; right: 8px; }
 #zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
@@ -68,7 +73,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
   #hud, #act { width: auto; margin-inline: 8px; }
 }
 @media (max-width: 600px) { .seat { grid-template-columns: 34px minmax(0, 1fr); } .seat > :last-child { grid-column: 2; } }
-@media (max-width: 600px) { #hud .top { flex-wrap: wrap; gap: 4px; } #scores { flex: 1 0 100%; } #scores .score { flex: 1 1 0; font-size: 12px; padding-inline: 3px; gap: 4px; } .score b { font-size: 14px; } .score > svg { width: 20px; } .score em, .score i { margin-left: 4px; } }
+/* Narrow: the numbers go under the names, then the buttons under the steps. */
+@media (min-width: 701px) and (max-width: 1100px) and (min-aspect-ratio: 129/100) { #steps ol { font-size: 11.5px; } #main { width: 146px; } .keys { gap: 5px; } }
+@media (max-width: 700px) { #hud { grid-template: none / minmax(0, 1fr); } .keys { grid-area: auto; } #main { flex: 1; } #scores .score { flex: 1 1 0; gap: 4px; } .score b { font-size: 14px; } .score > svg { width: 20px; } .score em { margin-left: 4px; } .has { font-size: 14px; } .has svg { margin: 0 2px 0 4px; } #scores .score { padding-inline: 4px; } }
 
 /* While a battle plays, the other controls wait. */
 .busy #cards, .busy #undo { opacity: .4; }
