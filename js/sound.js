@@ -107,11 +107,7 @@ const KINGDOMS = [
     [0, 2, 3, 5, 7, 8, 7, 5, 6, 8, 10].forEach((n, i) => pluck(c, to, t + i * .19, five(n), 1, .24)); [[0, -5], [.76, -2], [1.52, -1], [2.2, -5]].forEach(([at, n]) => pluck(c, to, t + at, five(n), 1.5, .26));
     [5, 7, 8, 10, 12, 13, 15].forEach((n, i) => pluck(c, to, t + 2.2 + i * .07, five(n), 1.5, .17)); [0, 2.2].forEach(at => drum(c, to, t + at, .45)); flute(c, to, t + 2.7, five(10), 1.1, .12); gong(c, to, t + 2.2, .07);
   }];
-const band = musician({
-  flute: (c, to, t, n) => flute(c, to, t, n.f, n.length, n.level), pluck: (c, to, t, n) => pluck(c, to, t, n.f, n.length, n.level),
-  drum: (c, to, t, n) => { tone(c, to, t, { f: 105, end: 58, length: .4, level: n.level, attack: .008 }); hiss(c, to, t, { f: 260, length: .07, level: n.level * .25 }); },
-  tap: (c, to, t, n) => hiss(c, to, t, { f: 3200, q: 2, length: .05, level: n.level }), gong: (c, to, t, n) => gong(c, to, t, n.level),
-});
+const band = musician();
 const C4 = 261.6, G4 = 392, C5 = 523.3, E5 = 659.3, G5 = 784, vary = (f, k = .1) => f * (1 - k + Math.random() * 2 * k);
 
 // name: [shortest wait between two, how to play it]
