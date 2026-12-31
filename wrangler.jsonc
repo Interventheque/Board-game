@@ -4,6 +4,8 @@
   "name": "board-game",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
+  // The address board-game.<account>.workers.dev stays on after every deployment.
+  "workers_dev": true,
   // Everything in this folder is public except what .assetsignore lists.
   "assets": { "directory": ".", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "PARTIES", "class_name": "Partie" }] },
