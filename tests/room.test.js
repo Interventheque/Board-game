@@ -79,3 +79,10 @@ test('a robot fills in for an absent player, one turn at a time when nobody is l
   for (const x of room.seats) x.robot = true;
   const before = room.state.round; R.replace(room, rng); assert.ok(R.finished(room) || room.state.round === before + 1);
 });
+
+test('the robot plays at the chosen level, never the hard one', () => {
+  for (const [asked, got] of [['easy', 'easy'], ['normal', 'normal'], ['hard', 'normal'], [undefined, 'normal']]) {
+    const room = R.createRoom('ABCDEFGH', { third: 'bot', level: asked }); R.join(room, 'a'); R.join(room, 'b'); R.start(room);
+    assert.deepEqual(room.state.levels, [null, null, got]);
+  }
+});
