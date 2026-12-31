@@ -26,6 +26,7 @@ const name = p => PROVINCES[p].name;
 
 // Where each region's shield sits: free space next to the region.
 const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]];
+const AT_TABLE = SHIELD.map((q, k) => ({ 0: [30, 104], 1: [88, 184], 5: [308, 232] })[k] ?? q);   // the closer view of the table has other clear spots
 
 // A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
 let plan = null, planTimer = 0;
@@ -134,6 +135,7 @@ function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') news = [];
   if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
+  if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) settled = performance.now();
   if (s.phase !== before.phase || s.turn !== before.turn) { stepSince = shownSeq; ghost = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) calm = performance.now() + 700;
   let turn = null, drew = null, won = null, out = false, known = false;   // known: the board already showed this army
@@ -236,9 +238,14 @@ function nextStep() {
     if (net !== from1 || net.inbox[0] !== step) return;
     net.inbox.shift(); shownSeq = step.seq;
     if (step.type === 'deal') return showDeal(() => show(step, step.type));
-    const won = s.phase === 'occupy' && mine ? s.occupy : null;
+    const won = s.phase === 'occupy' && mine ? s.occupy : null, asked = stepSince, wants = next; next = [];
     show(step, step.type);
     if (won && s.phase === 'attack' && !plan) attackFrom(won);
+    // Touches that answered a question count for what follows it. The board may still show the question when the next ones are made.
+    if (!plan && !away(s.turn) && (won && s.phase === 'attack' || wants.length)) {
+      stepSince = asked;
+      for (const p of wants) if (p !== from || to !== null) tap(p);
+    }
   };
   const fight = step.events.find(e => e.type === 'battle'); endTrail(fight ? 'attack' : step.type, fight?.from);
   if (fight && !mine && (from !== fight.from || to !== fight.to)) {
@@ -268,7 +275,7 @@ const NET = {
   steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
   refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
-    stopScene(); fresh(); later = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
+    stopScene(); fresh(); later = []; next = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
     s = m.state; names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
@@ -321,7 +328,7 @@ function buildMap() {
   const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" transform="translate(${p.x + (up ? 9 : 0)} ${up ? p.y - 9.4 : p.y + 14.4})">${p.name}</text>`; };
   map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
     <text class="sea-name" x="250" y="233">MARE NOSTRUM</text><text class="sea-name" x="334" y="134" style="font-size:5.4px">PONTVS<tspan x="334" dy="7">EVXINVS</tspan></text>
-    <text class="sea-name" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
+    <text class="sea-name" id="ocean" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
@@ -357,7 +364,7 @@ map.addEventListener('click', e => {
   if (busy) { if (isBoard()) net.send({ t: 'passe' }); return scene.skip(); }
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
-  const shield = SHIELD.findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
+  const shield = (isBoard() ? AT_TABLE : SHIELD).findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
@@ -445,14 +452,14 @@ function turnLabels() {
     const [dx, dy, k] = names?.[i] ?? (p.name === 'Magna Graecia' ? [9, -9.4, 1] : [0, 14.4, 1]), here = `translate(${p.x}px, ${p.y}px) rotate(${next}deg)`;
     $('t' + i).style.transform = here; $('n' + i).style.transform = `${here} translate(${dx}px, ${dy}px) scale(${k})`;
   });
-  SHIELD.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(.85)`; });
+  AT_TABLE.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(.85)`; });
 }
 function turnMap() {
   quarter = (quarter + 1) % 4; keepOptions(); layMap();
   if (motion) map.animate([{ opacity: 0 }, { opacity: 1 }], 450 * motion);
 }
 function layMap() {
-  zoom.flip(quarter); felt?.clear(); felt = null; quarter ? $('world').setAttribute('transform', `rotate(${quarter * 90} 179 154)`) : $('world').removeAttribute('transform');
+  const c = zoom.flip(quarter); felt?.clear(); felt = null; quarter ? $('world').setAttribute('transform', `rotate(${quarter * 90} ${c.x} ${c.y})`) : $('world').removeAttribute('transform');
   document.body.dataset.quarter = quarter; map.classList.add('still'); turnLabels(); void map.getBoundingClientRect(); map.classList.remove('still'); if (net?.started) draw(false);
 }
 // Asks each player in turn to touch where they sit.
@@ -490,10 +497,31 @@ function showShare() {
 }
 // A touch on the board, received by the phone of the player to move.
 let stepSince = 0;   // the position where this step of the turn began: a touch made on an older map says nothing about it
+let next = [], settled = 0;   // next: provinces touched while the phone asks something that the touch answers; settled: when the last army was placed
 function touch(p, seen) {
   if (seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
   if (dlg.open) { if (locked) return; dlg.close(); }
-  if (p === null || PROVINCES[p]) tap(p);
+  if (p !== null && !PROVINCES[p]) return;
+  // Going on with the next attack answers the question: the armies shown advance, all of them unless the player chose fewer.
+  // The province they come from leaves it open, as with none left there it could not attack again.
+  if (s.phase === 'occupy' && !plan) {
+    if (p === null || p === s.occupy.from && !next.length && !net.waiting) return;
+    next.push(p); move({ type: 'occupy', n: amount }); return;
+  }
+  // Everything is placed: touching a province that can attack goes on to the attacks. "Revenir aux renforts" undoes it.
+  if (s.phase === 'reinforce' && !s.reinforcements && !G.mustTrade(s) && p !== null) {
+    if (next.length || net.waiting) { next.push(p); return; }
+    // One touch too many while placing is not an attack.
+    if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); return; }
+    if (s.owner[p] === s.turn && s.armies[p] > 1 && G.targets(s, p).length) { next.push(p); move({ type: 'endReinforce' }); return; }
+    note = s.owner[p] !== s.turn ? 'Choisissez une de vos provinces.' : s.armies[p] < 2 ? PROBLEMS.needTwo : 'Aucun ennemi à côté.'; return draw();
+  }
+  // "Un dernier déplacement ?": choosing a province and then an enemy beside it can only mean one more attack.
+  if (s.phase === 'fortify' && p !== null) {
+    if (next.length || net.waiting) { next.push(p); return; }
+    if (from !== null && s.armies[from] > 1 && G.targets(s, from).includes(p)) { next.push(from, p); move({ type: 'back' }); return; }
+  }
+  tap(p);
 }
 const sendAim = () => { if (isPhone() && !busy && !away(s.turn)) net.aim({ at: shownSeq, from, to, amount: s.phase === 'reinforce' ? step : s.phase === 'setup' ? 1 : amount, plan: plan && { start: plan.start, path: plan.path, taken: plan.taken ?? 0, running: plan.running } }); };
 // The one switch between the three looks: the ordinary screen, the board, a phone.
@@ -570,7 +598,7 @@ function padView() {
   if (s.phase === 'reinforce') {
     if (G.mustTrade(s)) return { body: `<h2>Échangez d’abord vos cartes</h2>${say || '<p>Vous en avez 5 ou plus.</p>'}`, foot: large('data-pad="next"', 'Échanger des cartes') };
     const n = s.reinforcements, undo = [`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'];
-    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p>${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say}`,
+    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p>${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p>Touchez la province qui attaque.</p>'}`,
       foot: small(undo, n > 1 && ['data-pad="all"', 'Tout placer', step > 1]) + large('data-pad="next"', 'Passer à l’attaque', n > 0) };
   }
   if (plan) {

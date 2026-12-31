@@ -329,5 +329,5 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 #say button { pointer-events: auto; margin-top: 10px; width: 100%; min-height: 46px; } .folk button { flex: none; }
 @media (max-width: 560px) { .folk li { flex-wrap: wrap; } }
 /* An iPad held upright, or a map turned across the screen, shows more land than was painted: its mirror goes on, off the lit map. */
-body:not(.board) .beyond { display: none; }
+body:not(.board) .beyond { display: none; } .board #ocean { transform: translate(9px, 106px) rotate(-80deg); }
 @media (max-aspect-ratio: 1/1) { .board[data-quarter="3"] #tools { right: auto; left: calc(26px + var(--l)); } }   /* clear of the shield of Oriens */
