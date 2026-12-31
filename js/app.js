@@ -58,7 +58,7 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
 let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, busy = false, marched = '', inAir = null;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; } catch {}
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud, wish, typed })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud);
 }
@@ -591,27 +591,39 @@ const LEVEL = { easy: 'Facile', normal: 'Normal', hard: 'Difficile' };
 const ui = { open, token, die };
 const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
 const keepNames = () => dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
+let options = false;   // the card rules, folded away
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
   const old = load();
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
-  const seat = side => `<div class="seat">${badge(side)}<div class="seg">${(side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot']).map(k => `<button data-seat="${side}" data-kind="${k}" aria-pressed="${wish.sides[side] === k}">${KIND[k]}</button>`).join('')}</div>${
-    wish.sides[side] === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : wish.sides[side] === 'bot' ? `<div class="seg" role="group" aria-label="Niveau de ${ROBOTS[side]}">${Object.entries(LEVEL).map(([k, title]) => `<button data-robot="${side}" data-level="${k}" aria-pressed="${wish.levels[side] === k}">${title}</button>`).join('')}</div>` : '<span>Ne font que se défendre</span>'}</div>`;
+  const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
+  const player = side => {
+    const kind = wish.sides[side], kinds = side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot'];
+    return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
+      kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
+      seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${PLAIN[side].toLowerCase()} ?`)}${
+      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
+  };
+  const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
   open(`<div class="hero"><h1>SPQR</h1></div>
-    ${old ? '<div class="row" style="margin:0 0 18px"><button class="gold" data-do="resume" style="flex:1">Reprendre la partie en cours</button></div>' : ''}
-    <h3 style="margin-top:0">Qui joue ?</h3>${[0, 1, 2].map(seat).join('')}
-    ${noOne ? '<p style="margin-top:8px">Il faut au moins un joueur.</p>' : ''}
-    ${wish.sides.includes('bot') ? '<p class="hint">Un robot facile se trompe parfois. Un robot difficile prépare plusieurs conquêtes d’avance et protège ses régions. Aucun ne triche.</p>' : ''}
-    <h3>Cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>
-    <div class="row"><button class="${old ? '' : 'gold'}" data-do="new" ${noOne ? 'disabled' : ''}>Nouvelle partie</button>${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button></div>
+    ${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
+    <h3>Nouvelle partie</h3><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
+    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
     keepNames();
     const at = dlg.scrollTop;
-    if (d.cards) { wish.cards = d.cards; showStart(); dlg.scrollTop = at; return; }
-    if (d.seat) { wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k); showStart(); dlg.scrollTop = at; return; }
-    if (d.level) { wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l); showStart(); dlg.scrollTop = at; return; }
+    if (d.cards || d.seat || d.level || d.do === 'options') {
+      if (d.cards) wish.cards = d.cards;
+      if (d.seat) wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k);
+      if (d.level) wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l);
+      if (d.do === 'options') options = !options;
+      keepOptions(); showStart(); dlg.scrollTop = d.do === 'options' ? dlg.scrollHeight : at; return;
+    }
+    keepOptions();
     if (d.do === 'learn') return learn(ui, showStart);
     if (d.do === 'rules') return showRules(showStart);
     if (d.do === 'online') return online.showOnline();
@@ -800,6 +812,8 @@ setLoud(loud); buildMap(); zoom.start(map, $('zoom'), () => motion);
 const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== PLAIN[i] ? n : ''); }
 if (kept?.s.cards) wish.cards = kept.s.cards;
 if (kept?.s.levels) wish.levels = kept.s.levels.map(l => l ?? 'normal');
+// The last choices made on this screen, even after a game is over.
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.wish?.sides?.length === 3 && o.wish.levels?.length === 3) wish = { cards: 'soldiers', ...o.wish }; if (o?.typed?.length === 3) typed = o.typed.map(String); } catch {}
 s = kept ? kept.s : G.newGame(random); draw();
 // An invitation link goes straight to its game.
 const invited = /(partie|retour)=/.test(location.hash + location.search);

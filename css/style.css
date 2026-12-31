@@ -76,7 +76,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
   #zoom, #act.right:not([hidden]) ~ #zoom { left: 6px; right: auto; bottom: auto; top: calc(100vw * 280 / 386 - 52px); }
   #hud, #act { width: auto; margin-inline: 8px; }
 }
-@media (max-width: 600px) { .seat { grid-template-columns: 34px minmax(0, 1fr); } .seat > :last-child { grid-column: 2; } }
 /* Narrow: the numbers go under the names, then the buttons under the steps. */
 @media (min-width: 701px) and (max-width: 1100px) and (min-aspect-ratio: 129/100) { .spqr { font-size: 20px; } #scores .score { padding-right: 6px; } #scores .score + .score { margin-left: 13px; } #scores .score + .score::before { left: -7px; } #steps ol { font-size: 11.5px; } #main { width: 134px; padding-inline: 8px; } .keys { gap: 5px; } #msg { font-size: 15px; } }
 @media (max-width: 700px) { .spqr { display: none; } #scores { flex: 1; } #scores .score + .score { margin-left: 9px; } #scores .score + .score::before { left: -5px; } #hud { grid-template: none / minmax(0, 1fr); } .keys { grid-area: auto; } #main { flex: 1; } #scores .score { flex: 1 1 0; gap: 4px; } .score b { font-size: 14px; } .score > svg { width: 20px; } .score em { margin-left: 4px; } .has { font-size: 13px; } .has svg { margin: 0 1px 0 4px; } #scores .score { padding-inline: 4px; } }
@@ -133,8 +132,28 @@ dialog .row { margin-top: 18px; }
 dialog button { background: #fffaf0; color: var(--wine); border-color: #b8892f; }
 dialog button.gold { background: var(--wine); color: #fff3d6; border-color: var(--wine); }
 dialog input[type=text] { font: 700 18px "Alegreya Sans", sans-serif; width: 100%; min-height: 46px; border: 1.5px solid #b8892f; border-radius: 6px; padding: 6px 12px; background: #fffdf6; color: var(--ink); -webkit-user-select: text; user-select: text; }
-.seat { display: grid; grid-template-columns: 34px auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 8px; }
-.seat > svg { width: 34px; height: 34px; }
+/* The first screen: one card per player. */
+dialog:has(.players) { width: min(900px, 94vw); padding: 24px 24px 20px; }
+dialog:has(.players) .hero { height: 104px; margin: -24px -24px 16px; } dialog:has(.players) .hero h1 { font-size: 42px; }
+dialog:has(.players) h3 { margin: 0 0 8px; } dialog:has(.players) .opts { margin: 0; } .more + h3, dialog .more + h3 { margin-top: 16px !important; }
+dialog .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; width: 100%; margin-bottom: 16px; padding: 8px 16px; text-align: left; } .resume span { font-weight: 500; font-size: 15px; }
+.players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.player { --edge: #a3181d; --from: #e9b9b0; --to: #d98f86; border: 2px solid var(--edge); border-radius: 12px; background: #fffaf0; overflow: hidden; }
+.side1 { --edge: #1a4a94; --from: #bcd0ec; --to: #8fb0dc; } .side2 { --edge: #8d8069; --from: #efe9da; --to: #d5cbb4; }
+.stand { overflow: hidden; pointer-events: none; height: 158px; position: relative; background: radial-gradient(ellipse at 50% 85%, #fff8, #fff0 60%), linear-gradient(var(--from), var(--to)); }
+/* The standing soldier of the map, from its sheet of 8 directions and 6 poses. */
+.stand i { position: absolute; left: 50%; bottom: 4px; width: 204px; height: 150px; margin-left: -102px; background: url(../img/soldat-0.webp) 0 0 / 800% 600%; }
+.side1 .stand i { background-image: url(../img/soldat-1.webp); } .side2 .stand i { background-image: url(../img/soldat-2.webp); background-position-x: 57.143%; }
+.who:not(ul) { margin: 0; padding: 11px 12px 12px; display: grid; gap: 9px; text-align: center; }
+.player input[type=text], .player .who > b { font-size: 19px; font-weight: 700; text-align: center; min-height: 44px; display: grid; place-items: center; }
+.player .seg button { flex: 1 1 0; padding: 6px 2px; } .player .seg + .seg button { font-size: 15px; min-height: 40px; }
+.player .who > span { min-height: 40px; display: grid; place-items: center; font-size: 15px; color: #6b5546; }
+dialog .start { width: 100%; min-height: 58px; margin-top: 16px; font-size: 22px; border-radius: 9px; }
+.more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } dialog .more button { flex: 1 1 0; font-size: 16px; padding-inline: 6px; } dialog .more button[aria-expanded=true] { background: #ead9b4; }
+@media (max-width: 700px) {
+  .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; }
+  .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; }
+}
 .seg { display: flex; }
 dialog .seg button { border-radius: 0; margin-left: -1.5px; font-size: 16px; padding: 6px 11px; }
 dialog .seg button:first-child { border-radius: 6px 0 0 6px; } dialog .seg button:last-child { border-radius: 0 6px 6px 0; }
