@@ -1,7 +1,7 @@
 // Display and touch controls for one shared screen. Every move goes through
 // play() in rules.js; this file never changes the game state itself.
 import { REGIONS, PROVINCES, SEA } from './map-data.js';
-import { SHAPES } from './map-shapes.js';
+import { SHAPES, REGION_SHAPES } from './map-shapes.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
@@ -14,6 +14,10 @@ const armies = n => many(n, 'armée');
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const name = p => PROVINCES[p].name;
 
+// Where each region's shield sits: open water next to the region.
+const SHIELD = [[45, 108], [92, 194], [161, 178], [294, 119], [205, 190], [287, 239], [172, 241]];
+
+let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
 let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
 let botTimer = 0, fast = false, lost = [];   // lost: provinces taken since each player's last turn
 let from = null, to = null, amount = 1, step = 1, battle = null, note = '';
@@ -47,6 +51,7 @@ function load() {
 }
 function move(action) {
   if (busy) return false;
+  lookAt = null;
   let result;
   try { result = G.play(s, action, random); } catch (e) {
     if (!(e instanceof G.RuleError)) throw e;
@@ -130,10 +135,11 @@ const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">$
 function buildMap() {
   const grad = TINT.map((c, i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${['#dd4a43', '#4a86d8', '#ffffff'][i]}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${['#6d0c10', '#0d2a5c', '#c3b696'][i]}"/></radialGradient>`).join('');
   const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" x="${p.x + (up ? 9 : 0)}" y="${up ? p.y - 9.4 : p.y + 14.4}">${p.name}</text>`; };
-  map.innerHTML = `<defs>${grad}</defs><image href="img/map.jpg" width="380" height="300" preserveAspectRatio="none"/>
-    <text class="sea-name" x="205" y="222">MARE NOSTRUM</text><text class="sea-name" x="316" y="141" style="font-size:5.4px">PONTVS EVXINVS</text>
+  map.innerHTML = `<defs>${grad}</defs><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
+    <text class="sea-name" x="214" y="225">MARE NOSTRUM</text><text class="sea-name" x="322" y="142" style="font-size:5.4px">PONTVS EVXINVS</text>
     <text class="sea-name" transform="translate(15 92) rotate(-80)" style="font-size:6px">OCEANVS</text>
-    <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="262" y="78" style="font-size:6px">SARMATIA</text>`
+    <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
+    + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
     + '<g id="spill" pointer-events="none"></g>'
     + SEA.map(([a, b], i) => {
@@ -141,6 +147,7 @@ function buildMap() {
       const x1 = A.x + (B.x - A.x) * k, y1 = A.y + (B.y - A.y) * k, x2 = B.x - (B.x - A.x) * k, y2 = B.y - (B.y - A.y) * k;
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
+    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.9)"><g><path class="body" d="M-12.500-9.500H12.500V1Q12.500 8 0 11.500-12.500 8-12.500 1z"/><path d="M-11.700-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.500">${r.name}</text><text class="rb" y="6.400">+${r.bonus}</text></g></g>`).join('')
     + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="fx" pointer-events="none"></g>';
 }
 function showToken(p, side, n) {
@@ -159,12 +166,26 @@ const choices = () => from === null ? [] : s.phase === 'attack' ? (s.armies[from
 
 map.addEventListener('click', e => {
   if (busy) return scene.skip();
-  if (!s || isBot(s.turn) || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
+  if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse());
+  const shield = SHIELD.findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
+  if (shield >= 0) return look(shield);
+  if (lookAt !== null) { lookAt = null; note = ''; }
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
   tap(near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p);
 });
+// Touching a shield lights up the region and what is missing to hold it.
+const viewer = () => isBot(s.turn) ? people()[0] : s.turn;
+const listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
+function look(k) {
+  if (lookAt === k) { lookAt = null; note = ''; return draw(); }
+  lookAt = k;
+  const missing = PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === k && s.owner[i] !== viewer());
+  note = missing.length ? `${REGIONS[k].name} rapporte +${REGIONS[k].bonus} par tour. Il vous manque ${listed(missing.map(name))}.` : `${REGIONS[k].name} est à vous : +${REGIONS[k].bonus} à chaque tour.`;
+  draw();
+}
 function tap(p) {
+  if (isBot(s.turn)) return draw();
   note = '';
   if (s.phase === 'occupy') return;
   if (p === null) { from = to = battle = null; return draw(); }
@@ -236,20 +257,21 @@ function actPanel() {
 }
 function draw(wake = true) {
   if (!s) return;
-  const hits = choices(), focus = s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
+  const hits = choices(), focus = lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
-    $('p' + i).setAttribute('class', 'p' + (i === focus[0] ? ' sel' : focus.includes(i) ? ' hit' : ''));
+    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : ' hit'));
     const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i], o = s.occupy;
     // While choosing how many armies advance, both tokens show the result.
     showToken(i, side, o && i === o.to ? amount : o && i === o.from ? s.armies[i] - amount : s.armies[i]); t.classList.remove('gone');
     t.classList.toggle('can', !hidden.size && !isBot(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
     t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
   });
-  SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
+  SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', lookAt === null && focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
   $('scores').innerHTML = [0, 1, 2].map(side => {
     const mine = G.owned(s, side).filter(p => !hidden.has(p));
-    return `<div class="score${side === s.turn ? ' on' : ''}">${badge(side)}<span><b>${esc(who(side))}</b>${mine.length} prov. · ${mine.reduce((t, p) => t + s.armies[p], 0)} arm.</span></div>`;
+    const next = s.phase !== 'deal' && s.phase !== 'over' && !hidden.size && G.isPlaying(s, side) ? `<em>+${G.income(s, side).total}</em>` : '';
+    return `<button class="score${side === s.turn ? ' on' : ''}" data-side="${side}" ${next ? '' : 'disabled'}>${badge(side)}<span><b>${esc(who(side))}${next}</b>${mine.length} prov. · ${mine.reduce((t, p) => t + s.armies[p], 0)} arm.</span></button>`;
   }).join('');
   $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
@@ -261,7 +283,7 @@ function draw(wake = true) {
   m.disabled = hidden.size > 0 || !bot && s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
   $('undo').hidden = bot || s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
   $('cards').hidden = early || bot; $('cards').textContent = `Cartes (${hand})`;
-  $('regions').innerHTML = REGIONS.map((r, k) => `<div class="reg" style="--c:${r.color}"><span>${r.name}</span><b>+${r.bonus}</b><i>${PROVINCES.map((p, i) => p.region === k ? s.owner[i] : null).filter(o => o !== null).sort().map(o => `<span style="background:${o < 0 || hidden.size ? '#ffffff2e' : TINT[o]}"></span>`).join('')}</i></div>`).join('');
+  drawRegions();
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
   if (wake) wakeBot();
 }
@@ -281,6 +303,25 @@ function confirmAmount() {
   if (s.phase === 'occupy') { const o = s.occupy; if (move({ type: 'occupy', n: amount }) && s.phase === 'attack') { battle = null; from = s.armies[o.to] > 1 && G.targets(s, o.to).length ? o.to : s.armies[o.from] > 1 && G.targets(s, o.from).length ? o.from : null; draw(); } }
   else move({ type: 'fortify', from, to, n: amount });
 }
+// Who holds each region: the shield and the outline take that player's colour.
+function drawRegions() {
+  const now = REGIONS.map((_, k) => { const o = s.owner[PROVINCES.findIndex(p => p.region === k)]; return !hidden.size && o >= 0 && s.sides[o] !== 'neutral' && G.regionsHeld(s, o).includes(k) ? o : null; });
+  now.forEach((o, k) => {
+    const line = $('h' + k), shield = $('s' + k), fresh = held && held[k] !== o && o !== null;
+    line.style.stroke = o === null ? 'none' : TINT[o]; shield.classList.toggle('held', o !== null);
+    shield.querySelector('.body').style.fill = o === null ? '' : `url(#g${o})`; shield.querySelector('.rb').style.fill = o === null ? '' : EDGE[o];
+    if (o === null) { line.classList.remove('glow'); shield.classList.remove('glow'); }
+    if (fresh && motion) for (const n of [line, shield]) { n.classList.remove('glow'); void n.getBoundingClientRect(); n.classList.add('glow'); }
+  });
+  held = now;
+}
+function incomeTable(i) {
+  return `<table class="sum"><tr><td>${i.provinces} provinces</td><td>+${i.base}</td></tr>${i.regions.map(r => `<tr><td>${REGIONS[r].name} entière</td><td>+${REGIONS[r].bonus}</td></tr>`).join('')}<tr><td>Renforts</td><td>${i.total}</td></tr></table>`;
+}
+$('scores').onclick = e => {
+  const b = e.target.closest('button'); if (!b || busy) return; const side = +b.dataset.side;
+  open(`<h2>Prochains renforts de ${esc(who(side))}</h2><p>Une armée par groupe de 3 provinces, au moins 3, plus les régions entières. Les cartes s’ajoutent à ce total.</p>${incomeTable(G.income(s, side))}<div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
+};
 $('main').onclick = () => {
   if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
   if (busy) return;
@@ -346,7 +387,7 @@ function showStart() {
     if (d.cards) { wish.cards = d.cards; showStart(); dlg.scrollTop = at; return; }
     if (d.seat) { wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k); showStart(); dlg.scrollTop = at; return; }
     if (d.do === 'rules') return showRules(showStart);
-    stopScene(); from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
+    stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
     if (d.do === 'resume') { s = old.s; names = old.names; lost = old.lost ?? []; dlg.close(); return draw(); }
     names = wish.sides.map((k, i) => k === 'bot' ? ROBOTS[i] : typed[i] || PLAIN[i]);
     s = G.newGame(random, wish); save(); draw(); showWho();
@@ -367,7 +408,7 @@ function showTurn(e) {
   lost = lost.filter(l => l.side !== e.player); save();
   const by = [...new Set(gone.map(l => l.by))].map(o => `${esc(who(o))} vous a pris ${[...new Set(gone.filter(l => l.by === o).map(l => name(l.p)))].join(', ')}.`).join(' ');
   open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>${several ? `Passez l’iPad à ${esc(who(e.player))}. ` : ''}${by}</p>` : ''}
-    <table class="sum"><tr><td>${i.provinces} provinces</td><td>+${i.base}</td></tr>${i.regions.map(r => `<tr><td>${REGIONS[r].name} entière</td><td>+${REGIONS[r].bonus}</td></tr>`).join('')}<tr><td>Renforts</td><td>${i.total}</td></tr></table>
+    ${incomeTable(i)}
     ${G.mustTrade(s) ? '<p>Vous avez 5 cartes ou plus : il faudra échanger une série.</p>' : ''}
     <div class="row"><button class="gold" data-do="close">Commencer</button></div>`, null, true);
 }
@@ -428,7 +469,7 @@ function showRules(back) {
   open(`<h2>Règles</h2>
     <h3>But</h3><p>Éliminer tous les autres joueurs en prenant leurs provinces. Il n’est pas nécessaire d’éliminer les Neutres.</p>
     <h3>Début de partie</h3><p>Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
-    <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos séries de cartes.</p>
+    <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos cartes échangées. L’écusson d’une région prend votre couleur quand son bonus est actif.</p>
     <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>
     <h3>Cartes</h3><p>Dès votre première conquête du tour, vous gagnez une carte. C’est une seule carte par tour. Les échanges se font pendant les renforts.</p>
