@@ -6,15 +6,16 @@ const middle = { x: BASE.x + BASE.w / 2, y: BASE.y + BASE.h / 2 }, clamp = (v, a
 
 let map = null, bar = null, view = { z: 1, ...middle }, motion = () => 1, frame = 0, moved = false;
 const fingers = new Map();
-// At a table the whole map may be upside down; the view itself never turns.
-let over = false, locked = false;
+// At a table the whole map may be turned by quarters, always around its middle; quarter counts them.
+let quarter = 0, locked = false;
+const base = () => quarter % 2 ? { w: BASE.h, h: BASE.w } : BASE;
 // Everyone around a table needs the whole map, so there it keeps its normal size.
 export const lock = on => { locked = on; if (on) { fingers.clear(); moved = false; put({ z: 1, ...middle }); } };
-export const flip = on => { over = on; };
-const seenAt = p => over ? { x: 2 * middle.x - p.x, y: 2 * middle.y - p.y } : p;
+export const flip = turns => { quarter = turns; if (map) put(view); };
+const seenAt = p => { let x = p.x - middle.x, y = p.y - middle.y; for (let k = 0; k < quarter; k++) [x, y] = [-y, x]; return { x: x + middle.x, y: y + middle.y }; };
 
 // Map units shown at 1 on this screen: the normal view, and what is beside it.
-function shown() { const r = map.getBoundingClientRect(), k = Math.min(r.width / BASE.w, r.height / BASE.h) || 1; return { w: r.width / k, h: r.height / k, k, r }; }
+function shown() { const r = map.getBoundingClientRect(), b = base(), k = Math.min(r.width / b.w, r.height / b.h) || 1; return { w: r.width / k, h: r.height / k, k, r }; }
 function fit(v) {
   const { w, h } = shown(), least = Math.max(STEPS[0], w / PAINTED.w, h / PAINTED.h), z = clamp(v.z, Math.min(1, least), MOST);
   if (Math.abs(z - 1) < 1e-3 || z < 1) return { z, ...middle };
@@ -24,7 +25,7 @@ function fit(v) {
   return { z, x: clamp(v.x, middle.x - a, middle.x + a), y: clamp(v.y, middle.y - b, middle.y + b) };
 }
 function put(v) {
-  view = fit(v); const w = BASE.w / view.z, h = BASE.h / view.z;
+  view = fit(v); const w = base().w / view.z, h = base().h / view.z;
   map.setAttribute('viewBox', `${view.x - w / 2} ${view.y - h / 2} ${w} ${h}`);
   map.classList.toggle('zoomed', view.z > 1);
   bar.querySelector('[data-zoom=in]').disabled = view.z >= MOST - .01; bar.querySelector('[data-zoom=out]').disabled = fit({ ...view, z: view.z * .98 }).z >= view.z - .001;

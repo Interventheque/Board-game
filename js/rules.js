@@ -78,7 +78,16 @@ export function income(s, player) {
 export const broken = (s, side) => (s.held?.[side] ?? []).filter(r => !regionsHeld(s, side).includes(r));
 export const isPlaying = (s, side) => s.sides[side] !== 'neutral' && s.owner.includes(side);
 const nextSide = s => [1, 2].map(k => (s.turn + k) % 3).find(side => isPlaying(s, side));
-const setupStep = s => s.sides.includes('neutral') ? { own: 2, neutral: 1 } : { own: 1, neutral: 0 };
+// whole: sides that place all their armies in one turn, because they share a phone and would pass it at every army.
+const setupStep = s => {
+  const neutral = s.sides.indexOf('neutral');
+  if (s.whole?.includes(s.turn)) return { own: s.pool[s.turn], neutral: neutral < 0 ? 0 : Math.min(s.pool[neutral], Math.ceil(s.pool[s.turn] / 2)) };
+  return neutral < 0 ? { own: 1, neutral: 0 } : { own: 2, neutral: 1 };
+};
+export function placeWhole(s, sides) {
+  const next = { ...s, first: s.first ?? s.turn, whole: [...new Set([...(s.whole ?? []), ...sides])] };
+  return s.phase === 'setup' && sides.includes(s.turn) && !s.whole?.includes(s.turn) ? { ...next, step: setupStep(next) } : next;
+}
 // Provinces that armies can walk to through the player's own land and sea routes.
 export function reachable(s, from) {
   const seen = new Set([from]), todo = [from];
@@ -142,8 +151,10 @@ function endTurn(s, events) {
 }
 function nextSetup(s, events) {
   if (s.step.own || s.step.neutral) return;
-  s.turn = nextSide(s); s.placed = [];
-  if (s.pool[s.turn]) s.step = setupStep(s);
+  s.placed = [];
+  const next = [1, 2, 3].map(k => (s.turn + k) % 3).find(side => isPlaying(s, side) && s.pool[side] > 0);
+  s.turn = next ?? s.first ?? nextSide(s);
+  if (next !== undefined) s.step = setupStep(s);
   else startTurn(s, events);
 }
 function rollOnce(s, from, to, dice, rng) {
@@ -168,7 +179,7 @@ const ACTIONS = {
     need(s.phase === 'deal', 'wrongPhase');
     s.owner = shuffle(PROVINCES.map((_, p) => p % 3), rng);
     s.armies = s.owner.map(() => 1);
-    s.phase = 'setup';
+    s.phase = 'setup'; s.step = setupStep(s);
   },
   // Setup: two armies of your own and one neutral army per turn, in any order.
   // Reinforce: `n` armies on one of your provinces.

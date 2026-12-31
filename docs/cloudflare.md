@@ -25,11 +25,11 @@ Ensuite, chaque changement ajouté à la branche `main` sur GitHub est mis en li
 
 Un iPad à plat sur la table montre la carte. Chaque joueur a son téléphone ou son iPad devant lui.
 
-1. Sur l'iPad de la table : **Mode table**, puis **Créer une partie**. Un code QR apparaît.
+1. Sur l'iPad de la table : **Mode table**. Choisir qui joue (une seule personne suffit, avec des robots), puis **Préparer la table**. Un code QR apparaît.
 2. Chaque joueur ouvre l'appareil photo, vise le code et entre son nom. Deux joueurs peuvent partager un téléphone : **Ajouter un joueur sur ce téléphone**.
 3. Sur l'iPad, chacun touche sa place autour de la table. La partie commence.
 
-Dans le menu de l'iPad : changer les places, et choisir si les noms et les chiffres se tournent vers le joueur dont c'est le tour. **Tourner** met la carte à l'envers. **Joueurs** remplace un joueur par un robot, temporairement ou définitivement. Si une batterie meurt, **Partager ce téléphone** se trouve dans le menu d'un autre téléphone.
+Dans le menu de l'iPad : changer les places, et choisir si les noms et les chiffres se tournent vers le joueur dont c'est le tour. **Tourner** tourne la carte d'un quart de tour. Si un téléphone se déconnecte, **Afficher le code QR** ramène ce joueur à sa place. **Joueurs** remplace un joueur par un robot, temporairement ou définitivement. Si une batterie meurt, **Partager ce téléphone** se trouve dans le menu d'un autre téléphone.
 
 ## Limites du plan gratuit
 
