@@ -114,8 +114,17 @@ export const SOUNDS = {
     for (const at of [0, .38, 1.12, 1.86, 2.02, 2.18]) tone(c, to, t + at, { f: 110, end: 48, length: .28, level: .45 });
   }],
 };
+// The families a player can turn off one by one: key: [title, what is heard, an example, the sounds].
+export const FAMILIES = {
+  combat: ['Combats', 'Épées, pas, bateaux, catapultes', 'sword', ['march', 'sea', 'sword', 'fight', 'creak', 'launch', 'smash', 'crack', 'ignite', 'ram', 'burn']],
+  dice: ['Dés', 'Roulements et rebonds', 'dice', ['dice', 'bounce', 'knock']],
+  glory: ['Conquêtes et victoire', 'Tambours, cor et fanfare', 'conquest', ['conquest', 'region', 'defeat', 'victory']],
+  small: ['Cartes et placement', 'Soldats posés, cartes reçues', 'place', ['place', 'unplace', 'card']],
+};
+let silent = new Set();
+export function setMuted(keys) { silent = new Set(keys.flatMap(k => FAMILIES[k]?.[3] ?? [])); }
 export function sound(name, force) {
-  if (!on || !ctx || ctx.state !== 'running') return;
+  if (!on || silent.has(name) || !ctx || ctx.state !== 'running') return;
   const [wait, make] = SOUNDS[name], t = ctx.currentTime;
   if (t - (last[name] ?? -9) < wait) return;
   last[name] = t; make(ctx, out, t + .005, force);

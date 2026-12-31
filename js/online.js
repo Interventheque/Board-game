@@ -50,7 +50,7 @@ const TROUBLE = {
 class Game {
   // others: keys of the other seats this phone holds, around a table; held: their sides.
   constructor(code, token, others = []) {
-    Object.assign(this, { code, token, others, held: [], side: -1, seats: [], left: [], robots: [], table: false, board: true, seq: -1, inbox: [], online: false, waiting: false, closed: false, tries: 0, started: false });
+    Object.assign(this, { code, token, others, held: [], side: -1, seats: [], left: [], robots: [], kept: [], table: false, board: true, seq: -1, inbox: [], online: false, waiting: false, closed: false, tries: 0, started: false });
     this.wake = () => document.visibilityState === 'visible' && this.check();
     document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake);
     // While someone else has to play, also ask whether they are still there.
@@ -102,7 +102,7 @@ class Game {
       return ui.steps();
     }
     if (m.t === 'presents') {
-      this.robots = m.robots; this.board = m.board !== false; this.told = ''; ui.present?.(); this.left = m.left.map(ms => ms === null ? null : Date.now() + ms);
+      this.robots = m.robots; this.kept = m.kept ?? []; this.board = m.board !== false; this.told = ''; ui.present?.(); this.left = m.left.map(ms => ms === null ? null : Date.now() + ms);
       clearTimeout(this.soon); const next = Math.min(...this.left.filter(t => t > Date.now()));
       if (next < Infinity) this.soon = setTimeout(() => ui.status(), next - Date.now() + 500);
       return this.started ? ui.status() : undefined;
@@ -117,7 +117,7 @@ class Game {
     if (m.t === 'passe') ui.skip();
     if (m.t === 'lance') ui.rolled(m.at);
     if (m.t === 'juge') ui.judged(m.at, m.k);
-    if (m.t === 'allure') ui.pace(m.v);
+    if (m.t === 'allure') ui.pace(m.v, m.d);
     if (m.t === 'vise') ui.aim(m);
   }
   isAway(side) { return (this.left[side] ?? null) !== null && !this.inbox.length; }

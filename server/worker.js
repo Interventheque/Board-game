@@ -103,7 +103,7 @@ export class Partie extends DurableObject {
     // Time left before a robot may play for each player; null for those who are here.
     const left = this.room.seats.map((x, side) => { const t = x.kind === 'human' && x.token ? this.away(side, except) : null; return t === null ? null : Math.max(0, t + this.patience() - Date.now()); });
     if (JSON.stringify(this.room.gone) !== before) this.save();
-    this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
+    this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), kept: this.room.seats.map(x => x.kept ?? null), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
   }
   webSocketMessage(ws, text) {
     let m; try { m = typeof text === 'string' && text.length < 2000 ? JSON.parse(text) : null; } catch {}
@@ -115,8 +115,8 @@ export class Partie extends DurableObject {
       // Around a table a phone may hold several seats: it plays one of them at a time, and only sees that hand.
       const held = room.board && side !== R.BOARD && Array.isArray(m.avec) ? m.avec.slice(0, 2).map(t => R.sideOf(room, t)).filter(k => k >= 0 && k !== R.BOARD && k !== side) : [];
       ws.serializeAttachment({ side, held, at: Date.now() });
-      const back = !!room.seats[side]?.robot;
-      for (const k of [side, ...held]) if (room.seats[k] && (room.seats[k].robot || room.gone[k] !== null)) { room.seats[k].robot = false; room.gone[k] = null; this.save(); }
+      const back = !!room.seats[side]?.robot && !room.seats[side].kept;
+      for (const k of [side, ...held]) if (room.seats[k] && (room.seats[k].robot || room.gone[k] !== null)) { if (!room.seats[k].kept) room.seats[k].robot = false; room.gone[k] = null; this.save(); }
       // Someone back on their own phone takes their seat back from the one who shared.
       if (!held.length) for (const x of this.players(ws)) if (x.held.length && (x.side === side || x.held.includes(side))) try { x.ws.send(JSON.stringify({ t: 'repris', side })); } catch {}
       // The game begins when the last player to join is really connected.
@@ -153,11 +153,17 @@ export class Partie extends DurableObject {
       const seat = this.room.seats[m.side], free = seat?.kind === 'human' && seat.token && m.side !== side && this.away(m.side) !== null;
       ws.send(JSON.stringify(free ? { t: 'partage', side: m.side, token: seat.token } : { t: 'partage', side: m.side, token: null })); return true;
     }
+    // Only the board puts a robot on a seat. The player may take back a seat that was only lent.
+    if (m.t === 'relaie') {
+      const how = onBoard ? m.how : null, mine = onBoard || side === m.side;
+      if (mine) try { const steps = R.relieve(this.room, m.side, how, m.level); this.save(); this.presence(); if (steps.length) this.show(steps); } catch (e) { if (!(e instanceof RuleError)) throw e; }
+      return true;
+    }
     if (m.t === 'touche' && onBoard) {
       const phone = this.players().filter(x => x.side === turn).sort((a, b) => this.seen(b.ws) - this.seen(a.ws))[0];
       phone?.ws.send(JSON.stringify({ t: 'touche', p: Number.isInteger(m.p) ? m.p : null, at: Number.isInteger(m.at) ? m.at : -1 }));
     } else if (m.t === 'passe' && onBoard) pass(to => to !== R.BOARD, { t: 'passe' });
-    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1 });
+    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5 });
     else if (m.t === 'juge' && onBoard) pass(to => to !== R.BOARD, { t: 'juge', at: Number.isInteger(m.at) ? m.at : -1, k: Number.isInteger(m.k) ? m.k : 0 });
     else if (m.t === 'lance' && !onBoard) pass(() => true, { t: 'lance', at: Number.isInteger(m.at) ? m.at : -1 });
     else if (m.t === 'vise' && side === turn) pass(to => to === R.BOARD, R.aim(m));

@@ -5,7 +5,7 @@ import { SHAPES, REGION_SHAPES } from './map-shapes.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
-import { sound, setSound } from './sound.js';
+import { sound, setSound, setMuted, FAMILIES } from './sound.js';
 import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
@@ -40,7 +40,7 @@ const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassu
 const isBot = side => s.sides[side] === 'bot';
 // Online, `net` is the connection and this device plays only one side. See online.js.
 let net = null;
-const away = side => isBot(side) || !!net && side !== net.side;   // played by a robot or on another device
+const away = side => isBot(side) || !!net && (side !== net.side || !!net.robots[side]);   // played by a robot or on another device
 const auto = side => isBot(side) || !!net?.robots[side];   // a robot, or one filling in for an absent player
 // At a table, one device shows only the map, and each player holds a phone. See the table section below.
 const isBoard = () => net?.side === online.BOARD, isPhone = () => !!net?.table && net.side >= 0 && !isBoard();
@@ -62,9 +62,10 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 
 // ---------- settings: animation speed, 0 turns them off
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
-let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, busy = false, marched = '', inAir = null;
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; } catch {}
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, wish, typed, places, over, turning })); } catch {} };
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, muted = [], busy = false, marched = '', inAir = null;
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
+setMuted(muted);
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, muted, wish, typed, places, over, turning, defence })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
@@ -255,9 +256,9 @@ const NET = {
   shared(side, yes) { open(yes ? `<h2>Téléphone partagé</h2><p>${esc(who(side))} joue maintenant aussi sur ce téléphone. Il vous dira quand le lui passer.</p><div class="row"><button class="gold" data-do="close">Compris</button></div>`
     : `<h2>Pas encore</h2><p>Le téléphone de ${esc(who(side))} semble encore connecté. Fermez le jeu dessus, ou réessayez dans une minute.</p><div class="row"><button class="gold" data-do="close">Fermer</button></div>`); },
   places: done => { dlg.close(); askPlaces(done); },
-  present: () => { if (isBoard()) net.send({ t: 'allure', v: motion }); },
+  present: () => { if (s && net.robots[net.side] && plan) { endPlan(); plan = null; } if (isBoard()) net.send({ t: 'allure', v: motion, d: defence }); },
   touch, skip: () => scene.skip(), rolled: at => { if (at === shownSeq) heard?.(); }, judged: (at, k = 0) => { verdict = { at, k }; ruled?.(); },
-  pace: v => { if (isPhone()) motion = v; },
+  pace: (v, d) => { if (isPhone()) { motion = v; defence = d ?? 5; } },
   aim: m => { aimed = m; if (net.started && !busy) draw(false); },
   waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
   status: () => { if (net?.started && !busy) draw(); },
@@ -396,8 +397,8 @@ function tap(p) {
 let shownSeq = -1, aimed = null, ghost = null;   // shownSeq: number of the position shown; aimed: a choice just received; ghost: the campaign path to draw
 let ownMotion = motion;   // a phone follows the speed of the board, and takes its own back afterwards
 // Where each side sits: 0 is the bottom of the board, then every eighth of a turn, with the clock. over: the map is upside down.
-let places = [2, 6, 0], over = false, turning = true;   // turning: the labels face the player to move, otherwise they stay straight with the map
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; over = o?.over === true; turning = o?.turning !== false; } catch {}
+let places = [2, 6, 0], over = false, defence = 5, turning = true;   // turning: the labels face the player to move, otherwise they stay straight with the map
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; over = o?.over === true; turning = o?.turning !== false; if ([5, 3, 0].includes(o?.defence)) defence = o.defence; } catch {}
 const SPOT = [[50, 100], [0, 100], [0, 50], [0, 0], [50, 0], [100, 0], [100, 50], [100, 100]];   // in % of the screen
 let facing = null, lastPlayer = 0, dressed = '';
 const edgeOf = side => { const [x, y] = isBot(side) ? [50, 50] : SPOT[places[side]]; return { getBoundingClientRect: () => ({ left: innerWidth * x / 100, top: innerHeight * y / 100, width: 0, height: 0 }) }; };
@@ -410,7 +411,7 @@ function turnLabels() {
     facing = null; map.querySelectorAll('.t, .nm, .shield').forEach(n => { n.style.transform = ''; });
     $('world').removeAttribute('transform'); zoom.flip(false); return;
   }
-  if (s.sides[s.turn] === 'human' && s.phase !== 'over') lastPlayer = s.turn;
+  if (s.sides[s.turn] === 'human' && !net.robots[s.turn] && s.phase !== 'over') lastPlayer = s.turn;
   if (s.sides[lastPlayer] !== 'human') lastPlayer = 0;
   const want = turning ? places[lastPlayer] * 45 - (over ? 180 : 0) : 0, now = facing ?? want, next = now + ((want - now) % 360 + 540) % 360 - 180;
   if (facing === next) return;
@@ -452,7 +453,7 @@ function askPlaces(done) {
 }
 // A phone shared by two players goes from one to the other, with nobody's cards in sight.
 function handOver() {
-  if (!isPhone() || busy || !net.online || s.phase === 'over' || s.phase === 'deal' || s.turn === net.side || !net.held.includes(s.turn)) return false;
+  if (!isPhone() || busy || !net.online || s.phase === 'over' || s.phase === 'deal' || s.turn === net.side || !net.held.includes(s.turn) || net.robots[s.turn]) return false;
   const side = s.turn;
   if (s.phase === 'setup') { net.handTo(side); return true; }   // nothing to hide yet
   open(`<div class="pass">${badge(side)}<h2>Passez le téléphone à ${esc(who(side))}</h2><p>${esc(who(side))}, touchez le bouton quand vous l’avez en main.</p><div class="row"><button class="gold" data-do="mine" style="flex:1">C’est moi, ${esc(who(side))}</button></div></div>`, () => { if (net?.online) net.handTo(side); }, true);
@@ -519,14 +520,18 @@ function padView() {
   if (duel) {
     const { fight, a, d } = duel, D = fight.defender, roll = (list, side) => `<div class="roll" data-throw="${list}" data-side="${side}"></div>`;
     if (here(D) && a !== 'mine') {
-      if (d === 'wait') return { hit: true, body: `<h2 class="call">${net.held.length ? `${esc(who(D))}, défendez` : 'Défendez'} ${name(fight.to)} !</h2>${versus(fight.from, fight.to)}<p>Les dés partent seuls après 5 secondes.</p>`, foot: large('data-pad="defend"', `Lancer ${fight.defend.length > 1 ? `mes ${fight.defend.length} dés` : 'mon dé'}`) };
+      if (d === 'wait') return { hit: true, body: `<h2 class="call">${net.held.length ? `${esc(who(D))}, défendez` : 'Défendez'} ${name(fight.to)} !</h2>${versus(fight.from, fight.to)}<p>Les dés partent seuls après ${defence} secondes.</p>`, foot: large('data-pad="defend"', `Lancer ${fight.defend.length > 1 ? `mes ${fight.defend.length} dés` : 'mon dé'}`) };
       return { hit: true, body: `<h2>Vous défendez ${name(fight.to)}</h2>${roll(fight.defend, D)}<p>&nbsp;</p>` };
     }
     if (mine) return { body: `<h2>Vous attaquez ${name(fight.to)}</h2>${roll(fight.attack, s.turn)}<p>${s.sides[D] === 'neutral' ? '&nbsp;' : a === 'mine' ? '&nbsp;' : `${esc(who(D))} lance ${fight.defend.length > 1 ? 'les siens' : 'le sien'}…`}</p>` };
   }
+  // The board gave this seat to a robot, for a while or until the end.
+  if (net.kept[me] && s.owner.includes(me)) return net.kept[me] === 'temp'
+    ? { body: `<h2>Un robot joue pour vous</h2><p>${busy ? '&nbsp;' : esc(message())}</p>`, foot: large('data-pad="mine"', 'Reprendre ma place') }
+    : { body: `<h2>Un robot a pris votre place</h2><p>Il joue jusqu’à la fin de la partie.</p>` };
   const hurt = battle ? battle.defender === me || net.held.includes(battle.defender) : busy && to !== null && here(s.owner[to]);
   if (!mine) {
-    if (waitingFor()) return { body: `<h2>${esc(who(s.turn))} n’est pas en ligne</h2><p>${net.canReplace(s.turn) ? 'Un robot peut jouer à sa place en attendant.' : 'Son téléphone est peut-être verrouillé.'}</p>`, foot: net.canReplace(s.turn) ? large('data-pad="next"', 'Laisser un robot jouer') : '' };
+    if (waitingFor()) return { body: `<h2>${esc(who(s.turn))} n’est pas en ligne</h2><p>Son téléphone est peut-être verrouillé. Un robot peut prendre sa place : menu de l’iPad, Joueurs.</p>` };
     if (hurt && battle) return { hit: true, body: `<h2>${battle.conquered ? `${name(battle.to)} est perdue` : lossText(battle)}</h2>${throws(battle)}<p>${battle.rolls > 1 ? `${battle.rolls} lancers. ` : ''}${battle.conquered ? `${lossText(battle)}.` : busy ? '' : `Il en reste ${shown(battle.to)} en ${name(battle.to)}.`}</p>` };
     if (hurt) return { hit: true, body: `<h2 class="call">${esc(who(s.turn))} vous attaque</h2>${versus(from, to)}` };
     const doing = busy && from !== null && to !== null ? `${name(from)} attaque ${name(to)}.` : esc(message());
@@ -610,6 +615,7 @@ $('pad').addEventListener('click', e => {
   if (act === 'menu') return showMenu();
   if (act === 'news') return open(`${report(net.side)}<div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
   if (act === 'defend') return defend();
+  if (act === 'mine') return net.send({ t: 'relaie', side: net.side });
   if (act === 'next') return $('main').onclick();
   if (busy) return;
   if (act === 'undo') return $('undo').onclick();
@@ -639,19 +645,20 @@ async function throwBoth(fight) {
   const D = fight.defender, now = s, person = s.sides[D] === 'human' && !net.robots[D] && !net.isAway(D), both = isPhone() && here(D) && here(s.turn);
   const stage = (a, d) => { if (s !== now || !busy) return false; duel = { fight, a, d }; draw(false); return true; };
   let mark; const threw = new Promise(done => { mark = done; }); heard = mark;
-  stage(both ? 'mine' : 'roll', 'wait');
+  const late = defence * 1000 + 2500;   // the defender's phone does not answer: the dice go anyway
+  stage(both ? 'mine' : 'roll', defence ? 'wait' : 'roll');
   if (isBoard()) {
-    const roll = person ? Promise.race([threw, pause(7500)]) : pause(400);
+    const roll = !person ? pause(400) : defence ? Promise.race([threw, pause(late)]) : Promise.resolve();
     await rollOnBoard(fight, roll, s.armies[fight.from], { person, flown: true }); net.send({ t: 'juge', at: shownSeq, k: 0 });
   } else {
     const first = pause(1000);
-    if (person && here(D)) {
+    if (person && here(D) && defence) {
       if (both) { await first; if (!stage('done', 'wait')) return; }
       defendNow = () => { defendNow = null; net.send({ t: 'lance', at: shownSeq }); stage('done', 'roll'); mark(); };
-      const go = defendNow; setTimeout(() => { if (defendNow === go) go(); }, 5000);
+      const go = defendNow; setTimeout(() => { if (defendNow === go) go(); }, defence * 1000);
     }
     // The phones wait until the iPad has shown who wins. Without it, they go on by themselves.
-    await Promise.race([judgedUpTo(0), net.board ? pause(16000) : Promise.all([first, person ? Promise.race([threw, pause(7500)]).then(() => pause(1300)) : null])]);
+    await Promise.race([judgedUpTo(0), net.board ? pause(16000) : Promise.all([first, person && defence ? Promise.race([threw, pause(late)]).then(() => pause(1300)) : null])]);
   }
   heard = defendNow = null; if (duel?.fight === fight) duel = null;
 }
@@ -1102,18 +1109,24 @@ function showCards(chosen = [], bonus = null) {
 }
 function showMenu() {
   const full = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen, on = document.fullscreenElement || document.webkitFullscreenElement;
-  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? '<button data-do="share">Partager ce téléphone</button>' : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
-    ${isPhone() ? '' : `<h3>Son</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>
-    ${isBoard() ? `<h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
+  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? '<button data-do="share">Partager ce téléphone</button>' : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
+    <h3>${isPhone() ? 'Son des dés' : 'Son'}</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${isPhone() ? '' : `${loud ? `<div class="opts sounds">${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
+    ${isBoard() ? `<h3>Dés du défenseur</h3><div class="seg">${[[5, '5 secondes'], [3, '3 secondes'], [0, 'Automatiques']].map(([v, title]) => `<button data-defence="${v}" aria-pressed="${v === defence}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Le temps pour lancer ses dés avant qu’ils partent seuls.</p><h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
+    if (d.family) {
+      const off = !muted.includes(d.family); muted = off ? [...muted, d.family] : muted.filter(k => k !== d.family); setMuted(muted); keepOptions();
+      dlg.querySelector(`[data-family="${d.family}"]`).setAttribute('aria-checked', !off); return off || sound(FAMILIES[d.family][2]);   // turned on: it is heard at once
+    }
+    if (d.defence) { defence = +d.defence; keepOptions(); net.send({ t: 'allure', v: motion, d: defence }); return showMenu(); }
     if (d.turning) { turning = d.turning === '1'; keepOptions(); turnLabels(); draw(false); return showMenu(); }
-    if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) net.send({ t: 'allure', v: motion }); return showMenu(); }
+    if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) net.send({ t: 'allure', v: motion, d: defence }); return showMenu(); }
     if (d.do === 'full') {
       try { const r = on ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : full.call(document.documentElement); r?.catch?.(() => {}); } catch {}
       dlg.close();
     }
     if (d.do === 'share') return showShare();
+    if (d.do === 'players') return showPlayers();
     if (d.do === 'places') { dlg.close(); askPlaces(() => draw()); }
     if (d.do === 'device') online.showDevice(showMenu);
     if (d.do === 'quit') quitOnline();
@@ -1121,6 +1134,24 @@ function showMenu() {
     if (d.do === 'learn') learn(ui, showMenu);
     if (d.do === 'regions') open(`<h2>Régions</h2><p>Une région entière rapporte des renforts à chaque tour.</p><table class="sum">${REGIONS.map((r, k) => `<tr><td style="font-size:18px;font-weight:500;color:inherit;border-bottom:1px solid #d3bd8c"><b>${r.name}</b><br>${PROVINCES.filter(p => p.region === k).map(p => p.name).join(', ')}</td><td style="font-size:20px;border-bottom:1px solid #d3bd8c">+${r.bonus}</td></tr>`).join('')}</table><div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
     if (d.do === 'new') open('<h2>Nouvelle partie ?</h2><p>La partie en cours sera effacée quand vous commencerez la nouvelle.</p><div class="row"><button class="gold" data-do="go">Oui</button><button data-do="close">Non, continuer</button></div>', x => x.do === 'go' && showStart());
+  });
+}
+// Around a table, the board can give a player's seat to a robot at any time, and give it back.
+function showPlayers() {
+  const active = people().filter(side => s.owner.includes(side)), free = active.filter(side => !net.robots[side]);
+  const state = side => !net.robots[side] ? 'Joue' : `Robot ${LEVEL[s.levels?.[side] ?? 'normal'].toLowerCase()}, ${net.kept[side] === 'perm' ? 'jusqu’à la fin' : 'pour le moment'}`;
+  open(`<h2>Joueurs</h2><ul class="folk">${active.map(side => `<li>${badge(side)}<span><b>${esc(who(side))}</b>${state(side)}</span>${net.kept[side] === 'perm' ? '' : net.robots[side] ? `<button data-give="${side}">Rendre la place</button>` : `<button data-swap="${side}" ${free.length < 2 ? 'disabled' : ''}>Remplacer par un robot</button>`}</li>`).join('')}</ul>
+    ${free.length < 2 ? '<p>Il faut garder au moins un joueur.</p>' : ''}<div class="row"><button data-do="back">Retour</button></div>`, d => {
+    if (d.give) { net.send({ t: 'relaie', side: +d.give }); return dlg.close(); }
+    d.swap ? showSwap(+d.swap) : showMenu();
+  });
+}
+function showSwap(side, level = 'normal') {
+  open(`<h2>Remplacer ${esc(who(side))}</h2><p>Le robot reprend ses armées et ses cartes là où elles sont, même au milieu d’un tour.</p><h3>Niveau du robot</h3><div class="seg">${['easy', 'normal'].map(k => `<button data-level="${k}" aria-pressed="${k === level}">${LEVEL[k]}</button>`).join('')}</div>
+    <div class="opts swap"><button data-how="temp"><span><b>Temporairement</b>${esc(who(side))} peut reprendre sa place à tout moment, sur son téléphone ou ici.</span></button><button data-how="perm"><span><b>Définitivement</b>Le robot joue jusqu’à la fin de la partie.</span></button></div><div class="row"><button data-do="back">Annuler</button></div>`, d => {
+    if (d.level) return showSwap(side, d.level);
+    if (d.how) { net.send({ t: 'relaie', side, how: d.how, level }); return dlg.close(); }
+    showPlayers();
   });
 }
 function showRules(back) {

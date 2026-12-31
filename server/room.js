@@ -58,7 +58,7 @@ export const stepFor = (step, side) => ({ ...step, state: view(step.state, side)
 export function start(room, rng = random) {
   room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards, levels: room.seats.map(() => room.level) });
   room.stats = blank(); room.news = []; room.seq++;
-  for (const x of room.seats) x.quick = x.robot = false;
+  for (const x of room.seats) { x.quick = x.robot = false; x.kept = null; }
 }
 export const deal = (room, rng = random) => [apply(room, { type: 'deal' }, rng), ...advance(room, rng)];
 
@@ -103,6 +103,17 @@ export function aim(m) {
   return { t: 'vise', at: whole(m.at), from: land(m.from), to: land(m.to), amount: whole(m.amount) ?? 1,
     plan: plan && Array.isArray(plan.path) ? { start: land(plan.start) ?? 0, path: plan.path.slice(0, 33).map(p => land(p) ?? 0), taken: whole(plan.taken) ?? 0, running: plan.running === true } : null };
 }
+// Around a table the board gives a player's seat to a robot, at any time, and the robot goes on from there.
+// how: 'temp', until the player or the board takes the seat back; 'perm', until the end; anything else gives it back.
+export function relieve(room, side, how, level, rng = random) {
+  const seat = room.seats[side], s = room.state, lives = k => room.seats[k].kind === 'human' && s.owner.includes(k);
+  if (!s || finished(room) || !seat || !lives(side) || seat.kept === 'perm') throw new G.RuleError('wrongPhase');
+  if (how !== 'temp' && how !== 'perm') { seat.robot = false; seat.kept = null; return []; }
+  if (!room.seats.some((x, k) => k !== side && lives(k) && !x.robot)) throw new G.RuleError('wrongPhase');
+  seat.robot = true; seat.kept = how;
+  room.state = { ...s, levels: room.seats.map((_, k) => k === side ? level === 'easy' ? 'easy' : 'normal' : s.levels?.[k] ?? room.level) };
+  return s.turn === side ? advance(room, rng, side) : [];
+}
 // A robot plays for an absent player, from where they stopped, until they come back.
 export function replace(room, rng = random) {
   if (!room.state || finished(room) || room.seats[room.state.turn].kind !== 'human') throw new G.RuleError('wrongPhase');
@@ -113,7 +124,7 @@ export function replace(room, rng = random) {
 export function act(room, side, action, rng = random) {
   const s = room.state, a = clean(action);
   if (!s || finished(room)) throw new G.RuleError('wrongPhase');
-  if (s.turn !== side) throw new G.RuleError('notYourTurn');
+  if (s.turn !== side || room.seats[side].robot) throw new G.RuleError('notYourTurn');
   if (a.type === 'autoSetup') {   // online, it only places this player's own armies
     if (s.phase !== 'setup') throw new G.RuleError('wrongPhase');
     room.seats[side].quick = true;
