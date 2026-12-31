@@ -45,11 +45,11 @@ const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
 
 const PROBLEMS = {
-  badKeep: 'Il n’y a pas assez d’armées pour en garder autant.', badSet: 'Ces cartes ne peuvent pas être échangées.',
-  notYours: 'Cette province n’est pas à vous.', placeNeutral: 'Il reste à placer l’armée neutre : touchez un losange.',
-  placeOwn: 'L’armée neutre est déjà placée. Touchez une de vos provinces.', mustTrade: 'Vous avez 5 cartes ou plus : échangez d’abord une série.',
-  armiesLeft: 'Placez d’abord toutes vos armées.', needTwo: 'Il faut au moins 2 armées pour attaquer.', badTarget: 'Cette province n’est pas voisine.',
-  notConnected: 'Vos provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.', notYourTurn: 'Ce n’est pas votre tour.',
+  badKeep: 'Pas assez d’armées pour en garder autant.', badSet: 'Ces cartes ne s’échangent pas.',
+  notYours: 'Cette province n’est pas à vous.', placeNeutral: 'Il reste l’armée neutre à placer.',
+  placeOwn: 'Touchez une de vos provinces.', mustTrade: 'Échangez d’abord vos cartes.',
+  armiesLeft: 'Placez d’abord toutes vos armées.', needTwo: 'Il faut au moins 2 armées ici.', badTarget: 'Cette province n’est pas voisine.',
+  notConnected: 'Ces provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.', notYourTurn: 'Ce n’est pas votre tour.',
 };
 const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs'];
 const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts', attack: 'Attaque', occupy: 'Conquête', fortify: 'Fortification', over: 'Victoire' };
@@ -58,12 +58,12 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
 let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, busy = false, marched = '', inAir = null;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; } catch {}
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud, wish, typed })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud);
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
-function stopScene() { clearTimeout(planTimer); plan = null; scene.cancel(); setBusy(false); marched = ''; }
+function stopScene() { clearTimeout(planTimer); plan = trail = null; scene.cancel(); setBusy(false); marched = ''; }
 
 // ---------- playing a move
 function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, news, stats })); } catch {} }
@@ -100,8 +100,9 @@ function show(result, type) {
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
   const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
   const now = s, before = s.armies;
+  trail = fight.conquered && !plan && carriesOn(result.state, fight.to) ? fight.to : null;
   zoom.reveal([fight.from, fight.to].map(p => PROVINCES[p])).then(() => s === now && busy && scene.playBattle(fight, attacker, before, {
-    keep: !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
+    keep: trail !== null || !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
     pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
@@ -128,7 +129,7 @@ function settle(result, fight) {
     if (e.type === 'card') drew = e.player;
     if (e.type === 'win') won = e.player;
     if (e.type === 'placed') sound('place');
-    if (e.type === 'traded') note = `+${armies(e.value)}${e.extra !== null ? `, et 2 de plus en ${name(e.extra)}` : ''}.`;
+    if (e.type === 'traded') note = `+${armies(e.value)}${e.extra !== null ? `, et 2 en ${name(e.extra)}` : ''}.`;
     if (e.type === 'eliminated' && s.sides[e.player] === 'human' && !people().some(side => s.owner.includes(side))) out = true;
     if (e.type === 'eliminated') note = `${who(e.player)} n’a plus de province.`;
   }
@@ -188,13 +189,25 @@ function drawPlan() {
   $('stops').innerHTML = plan.path.map((p, i) => `<g transform="translate(${PROVINCES[p].x + 8.5} ${PROVINCES[p].y - 8.5})"><circle r="4.6"/><text y="2.3">${i + 1 + (plan.taken ?? 0)}</text></g>`).join('');
 }
 // ---------- computer players: one move at a time, slowly enough to follow
+// A robot decides one attack at a time. When the next one starts from the province it just took, its piece
+// stays on the map and goes on, as in a campaign. trail: the province where that piece waits.
+let trail = null;
+function carriesOn(state, at) {
+  if (net) { const next = net.inbox.filter(x => x.type !== 'occupy')[0]?.events.find(e => e.type === 'battle'); return next?.from === at; }
+  if (!isBot(state.turn) || state.turn !== s.turn) return false;
+  const after = state.phase === 'occupy' ? G.play(state, botMove(state)).state : state;
+  if (after.phase !== 'attack') return false;
+  const next = botMove(after); return next.type === 'attack' && next.from === at;
+}
+// The piece that waits leaves when the next move is not the one it waited for.
+function endTrail(type, start) { if (trail !== null && type !== 'occupy' && !(type === 'attack' && start === trail)) { trail = null; scene.release(); } }
 function wakeBot() {
   clearTimeout(botTimer);
   if (net) return nextStep();
   if (!s || busy || dlg.open || hidden.size || s.phase === 'over' || s.phase === 'deal' || !isBot(s.turn)) return;
   botTimer = setTimeout(playBot, fast ? 90 : thinking());
 }
-const thinking = () => ({ setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 })[s.phase] ?? 0;
+const thinking = () => trail !== null ? 220 : ({ setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 })[s.phase] ?? 0;
 // ---------- online: show the moves that came from the server, one at a time
 let later = [];   // armies tapped while the server was answering
 function nextStep() {
@@ -210,7 +223,7 @@ function nextStep() {
     show(step, step.type);
     if (won && s.phase === 'attack' && !plan) attackFrom(won);
   };
-  const fight = step.events.find(e => e.type === 'battle');
+  const fight = step.events.find(e => e.type === 'battle'); endTrail(fight ? 'attack' : step.type, fight?.from);
   if (fight && !mine && (from !== fight.from || to !== fight.to)) {
     botTimer = setTimeout(() => {
       battle = null; from = fight.from; to = fight.to; note = `${name(from)} attaque ${name(to)}.`; draw(false);
@@ -249,9 +262,9 @@ function endPlan() {
   if (!plan?.running) return false;
   clearTimeout(planTimer); plan = null; from = to = null; scene.release(); return true;
 }
-function fresh() { held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); }
+function fresh() { trail = held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); }
 function playBot() {
-  const a = botMove(s);
+  const a = botMove(s); endTrail(a.type, a.from);
   // Show who attacks whom before the dice are rolled.
   if (a.type === 'attack' && (from !== a.from || to !== a.to)) {
     battle = null; from = a.from; to = a.to; note = `${name(a.from)} attaque ${name(a.to)}.`; draw(false);
@@ -343,11 +356,11 @@ function tap(p) {
   if (p === from) { from = to = battle = null; return draw(); }
   if (s.owner[p] === s.turn) {
     battle = null; from = p; to = null;
-    if (s.armies[p] < 2) note = s.phase === 'attack' ? PROBLEMS.needTwo : 'Il faut laisser au moins une armée ici.';
-    else if (!choices().length) note = s.phase === 'attack' ? 'Aucun ennemi à côté de cette province.' : 'Cette province n’est reliée à aucune autre des vôtres.';
+    if (s.armies[p] < 2) note = s.phase === 'attack' ? PROBLEMS.needTwo : 'Laissez au moins une armée ici.';
+    else if (!choices().length) note = s.phase === 'attack' ? 'Aucun ennemi à côté.' : 'Cette province est isolée.';
     return draw();
   }
-  note = from === null ? 'Choisissez d’abord une de vos provinces.' : s.phase === 'attack' ? PROBLEMS.badTarget : PROBLEMS.notConnected;
+  note = from === null ? 'Choisissez une de vos provinces.' : s.phase === 'attack' ? PROBLEMS.badTarget : PROBLEMS.notConnected;
   draw();
 }
 
@@ -357,21 +370,21 @@ const waitingFor = () => !!net && !busy && away(s.turn) && !isBot(s.turn) && s.p
 function message() {
   if (note) return note;
   const f = from !== null && name(from);
-  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? `Touchez la province suivante, ou lancez la campagne.` : `Touchez la première province à conquérir depuis ${name(plan.start)}.`;
-  if (hidden.size) return 'Les provinces sont distribuées au hasard…';
+  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? 'Touchez la province suivante.' : 'Touchez la première cible.';
+  if (hidden.size) return 'Distribution au hasard…';
   if (net && !net.online) return 'Connexion perdue. Nouvel essai…';
-  if (waitingFor()) return `En attente de ${who(s.turn)}, qui n’est pas en ligne.${net.canReplace(s.turn) ? ' Un robot peut jouer en attendant son retour.' : ''}`;
+  if (waitingFor()) return `${who(s.turn)} n’est pas en ligne.`;
   if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return `${who(s.turn)}${net?.robots[s.turn] ? ' (robot)' : ''} ${{ setup: 'place ses armées', reinforce: `place ${armies(s.reinforcements)}`, attack: 'cherche une attaque', occupy: `prend ${s.occupy && name(s.occupy.to)}`, fortify: 'déplace ses armées' }[s.phase]}.`;
   switch (s.phase) {
-    case 'deal': return 'La carte est vide. Distribuez les provinces.';
+    case 'deal': return 'Distribuez les provinces.';
     case 'setup': {
-      const parts = []; if (s.step.own) parts.push(`${armies(s.step.own)} sur vos ${SIGN[s.turn]}`); if (s.step.neutral) parts.push('1 armée neutre sur un losange blanc');
+      const parts = []; if (s.step.own) parts.push(armies(s.step.own)); if (s.step.neutral) parts.push(s.step.own ? '1 neutre' : '1 armée neutre');
       return `Placez ${parts.join(' et ')}. Reste ${s.pool[s.turn]}.`;
     }
-    case 'reinforce': return G.mustTrade(s) ? PROBLEMS.mustTrade : s.reinforcements ? `Encore ${armies(s.reinforcements)} à placer. Touchez vos ${SIGN[s.turn]}.` : 'Tout est placé. Passez à l’attaque.';
-    case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : `${f} attaque ${name(to)}. Choisissez vos dés.`;
-    case 'occupy': return `${name(s.occupy.to)} est conquise ! Combien d’armées avancent ?`;
-    case 'fortify': return from === null ? 'Un dernier déplacement ? Touchez la province de départ.' : to === null ? `${f} : touchez la province d’arrivée.` : `De ${f} vers ${name(to)}.`;
+    case 'reinforce': return G.mustTrade(s) ? PROBLEMS.mustTrade : s.reinforcements ? `Encore ${armies(s.reinforcements)} à placer.` : 'Tout est placé.';
+    case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : `${f} attaque ${name(to)}.`;
+    case 'occupy': return `${name(s.occupy.to)} est conquise !`;
+    case 'fortify': return from === null ? 'Un déplacement ? Touchez le départ.' : to === null ? `${f} : touchez l’arrivée.` : `De ${f} vers ${name(to)}.`;
     default: return `${who(s.winner)} domine le monde romain.`;
   }
 }
@@ -578,27 +591,39 @@ const LEVEL = { easy: 'Facile', normal: 'Normal', hard: 'Difficile' };
 const ui = { open, token, die };
 const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
 const keepNames = () => dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
+let options = false;   // the card rules, folded away
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
   const old = load();
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
-  const seat = side => `<div class="seat">${badge(side)}<div class="seg">${(side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot']).map(k => `<button data-seat="${side}" data-kind="${k}" aria-pressed="${wish.sides[side] === k}">${KIND[k]}</button>`).join('')}</div>${
-    wish.sides[side] === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : wish.sides[side] === 'bot' ? `<div class="seg" role="group" aria-label="Niveau de ${ROBOTS[side]}">${Object.entries(LEVEL).map(([k, title]) => `<button data-robot="${side}" data-level="${k}" aria-pressed="${wish.levels[side] === k}">${title}</button>`).join('')}</div>` : '<span>Ne font que se défendre</span>'}</div>`;
+  const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
+  const player = side => {
+    const kind = wish.sides[side], kinds = side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot'];
+    return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
+      kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
+      seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${PLAIN[side].toLowerCase()} ?`)}${
+      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
+  };
+  const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
   open(`<div class="hero"><h1>SPQR</h1></div>
-    ${old ? '<div class="row" style="margin:0 0 18px"><button class="gold" data-do="resume" style="flex:1">Reprendre la partie en cours</button></div>' : ''}
-    <h3 style="margin-top:0">Qui joue ?</h3>${[0, 1, 2].map(seat).join('')}
-    ${noOne ? '<p style="margin-top:8px">Il faut au moins un joueur.</p>' : ''}
-    ${wish.sides.includes('bot') ? '<p class="hint">Un robot facile se trompe parfois. Un robot difficile prépare plusieurs conquêtes d’avance et protège ses régions. Aucun ne triche.</p>' : ''}
-    <h3>Cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>
-    <div class="row"><button class="${old ? '' : 'gold'}" data-do="new" ${noOne ? 'disabled' : ''}>Nouvelle partie</button>${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button></div>
+    ${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
+    <h3>Nouvelle partie</h3><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
+    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
     keepNames();
     const at = dlg.scrollTop;
-    if (d.cards) { wish.cards = d.cards; showStart(); dlg.scrollTop = at; return; }
-    if (d.seat) { wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k); showStart(); dlg.scrollTop = at; return; }
-    if (d.level) { wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l); showStart(); dlg.scrollTop = at; return; }
+    if (d.cards || d.seat || d.level || d.do === 'options') {
+      if (d.cards) wish.cards = d.cards;
+      if (d.seat) wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k);
+      if (d.level) wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l);
+      if (d.do === 'options') options = !options;
+      keepOptions(); showStart(); dlg.scrollTop = d.do === 'options' ? dlg.scrollHeight : at; return;
+    }
+    keepOptions();
     if (d.do === 'learn') return learn(ui, showStart);
     if (d.do === 'rules') return showRules(showStart);
     if (d.do === 'online') return online.showOnline();
@@ -787,6 +812,8 @@ setLoud(loud); buildMap(); zoom.start(map, $('zoom'), () => motion);
 const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== PLAIN[i] ? n : ''); }
 if (kept?.s.cards) wish.cards = kept.s.cards;
 if (kept?.s.levels) wish.levels = kept.s.levels.map(l => l ?? 'normal');
+// The last choices made on this screen, even after a game is over.
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.wish?.sides?.length === 3 && o.wish.levels?.length === 3) wish = { cards: 'soldiers', ...o.wish }; if (o?.typed?.length === 3) typed = o.typed.map(String); } catch {}
 s = kept ? kept.s : G.newGame(random); draw();
 // An invitation link goes straight to its game.
 const invited = /(partie|retour)=/.test(location.hash + location.search);

@@ -17,7 +17,7 @@ def rot(p,c,deg,ax):
 def sm(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1); return b*(1-h)+a*h-k*h*(1-h)
 # world: x right, y away from the viewer, z up. Materials: 0 player's colour, 1 gold, 2 skin, 3 leather/wood, 4 steel, 5 sail, 6 dark wood
 STRIKE={'up':([-6.6,-3.4,19.5],[-5.6,-4.2,25],[-10.5,-4.6,35]),'over':([-3.2,-4.6,22],[1.2,-5.6,26.2],[7.5,-6,34.4]),'hit':([1,-5.4,20.2],[6,-6.4,20.6],[17,-6.2,18.2])} # elbow, hand, tip of the sword
-THRUST={'back':([-7.6,-3.2,18.6],[-6.4,-4.6,22.6],[1,-.04,-.05],15,8.6),'mid':([-4.6,-4.2,18.6],[-1.6,-5.4,22.2],[1,-.04,-.08],14.5,11.5),'hit':([.6,-5.2,19.6],[4.6,-6.2,20.9],[1,-.03,-.13],13.4,14.5)} # spear: elbow, hand, direction, length ahead of and behind the hand
+THRUST={'back':([-8.4,-3.2,18.2],[-7.6,-4.8,22.4],[1,-.03,-.03],19,10.5),'mid':([-4.2,-4.4,18.4],[-.6,-5.6,22],[1,-.03,-.05],19,10.5),'hit':([1.4,-5.4,19.8],[6.2,-6.4,21],[1,-.02,-.08],19,10.5)} # spear: elbow, hand, direction, length ahead of and behind the hand
 def soldier(p,step=0,sword=None,spear=None):
     # step: the leg in front while marching, 1 or -1. sword: arm of the fight, instead of the spear.
     out=[]
@@ -158,7 +158,7 @@ def render(kind,colours,W,H,cx,cz,span,tilt=24,ss=2,yaw=0,mid=0):
     return images
 C=[(.70,.07,.09),(.09,.30,.66),(.93,.89,.80)]
 # kind: file, width and height of one picture, centre of the view (x, z), width of the view, middle of the piece, poses
-SHEETS={'soldat':(('soldier','walk1','walk2','spear-back','spear-mid','spear-hit'),200,250,1.6,15.5,34,0),'bateau':(('ship','ship1','ship2','ship3','ship4'),280,252,1,12,52,1.6),
+SHEETS={'soldat':(('soldier','walk1','walk2','spear-back','spear-mid','spear-hit'),340,250,1.6,15.5,57.8,0),'bateau':(('ship','ship1','ship2','ship3','ship4'),280,252,1,12,52,1.6),
   'catapulte':(('cata1','cata2','cata3','cata4'),260,216,1,12,46,0),'galere':(('siege1','siege2','siege3','siege4'),320,288,1,13.5,54,1.6)}
 SMALL={'rock':('pierre',72,72,7.2),'wheel':('roue',90,90,9.6),'shard':('planche',120,60,12.6),'arm':('bras',170,170,23),'pot':('pot',90,130,8.4),'flame':('flamme',80,120,7.4)}
 if __name__=='__main__':
