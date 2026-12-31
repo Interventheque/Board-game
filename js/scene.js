@@ -7,9 +7,15 @@ import { PLACES } from './places.js';
 const NS = 'http://www.w3.org/2000/svg';
 const ease = k => 1 - (1 - k) ** 3;
 let current = 0, hurry = false;
+let kept = null;   // in a campaign, the soldier or the catapult that waits in the field for the next attack
 
 let flight = null;
-export const cancel = () => { current++; flight?.cancel(); document.querySelectorAll('#fx > *, #spill > *').forEach(n => n.remove()); };
+// The end of a campaign: the piece that was waiting goes away.
+export function release() {
+  const node = kept?.node; kept = null;
+  node?.animate([{ opacity: 1 }, { opacity: 0 }], 350).finished.catch(() => {}).then(() => node.remove());
+}
+export const cancel = () => { current++; kept = null; flight?.cancel(); document.querySelectorAll('#fx > *, #spill > *').forEach(n => n.remove()); };
 export const skip = () => { hurry = true; flight?.finish(); };
 
 function add(layer, tag, attrs, inner = '') {
@@ -55,10 +61,10 @@ function bowOf(way) { const { bow, size, span } = PIECES.bateau, a = way * Math.
 // The way from one province to the next. Sea routes follow the dashed line.
 // at(k) runs from 0, the start, to 1, where the piece stops to fight: beside the
 // defender's token, never on top of it.
-// start: where a ship that is already at sea goes on from.
+// start: where a piece that is already on its way goes on from.
 function wayBetween(from, to, kind, start) {
   const { half, size } = PIECES[kind], h = size * 1.25;
-  const A = PROVINCES[from], B = PROVINCES[to], sea = SEA.findIndex(([a, b]) => a === from && b === to || a === to && b === from), left = B.x < A.x;
+  let A = PROVINCES[from]; const B = PROVINCES[to], sea = SEA.findIndex(([a, b]) => a === from && b === to || a === to && b === from), left = B.x < A.x;
   const path = add('fx', 'path', { fill: 'none', stroke: '#ffd75e', 'stroke-width': 1.5, 'stroke-linecap': 'round' });
   if (sea >= 0) {
     path.setAttribute('d', document.getElementById('r' + sea).getAttribute('d'));
@@ -81,7 +87,8 @@ function wayBetween(from, to, kind, start) {
   // Keep the helmet out from under the top panel.
   const m = document.getElementById('map').getScreenCTM(), hud = document.getElementById('hud').getBoundingClientRect(), top = new DOMPoint(end.x + half, end.y - h * .83).matrixTransform(m);
   if (top.x > hud.left && top.x < hud.right && top.y > hud.top && top.y < hud.bottom) end.y += Math.min(16, (hud.bottom - top.y) / m.d);
-  const d = Math.hypot(end.x - A.x, end.y - A.y) || 1, u = [(end.x - A.x) / d, (end.y - A.y) / d], bend = d * .1, off = Math.min(8, d / 2);
+  if (start) A = start;
+  const d = Math.hypot(end.x - A.x, end.y - A.y) || 1, u = [(end.x - A.x) / d, (end.y - A.y) / d], bend = d * .1, off = start ? 0 : Math.min(8, d / 2);
   path.setAttribute('d', `M${A.x + u[0] * off} ${A.y + u[1] * off}Q${(A.x + end.x) / 2 + u[1] * bend} ${(A.y + end.y) / 2 - u[0] * bend} ${end.x} ${end.y}`);
   const n = path.getTotalLength();
   return { path, sea: false, left, stop: 1, at: k => path.getPointAtLength(n * k), forward: true, n };
@@ -170,8 +177,18 @@ function siege(kind, from, to, side, run, show) {
   const put = (back = 0, turn = 0, dx = 0, at = spot) => body.setAttribute('transform', `translate(${at.x - ux * back + dx} ${at.y - uy * back}) rotate(${turn}) scale(${scale})`);
   body.look(way); put();
   return {
-    spot,
-    async enter(rolling) {
+    spot, node: body,
+    stand() { body.look(way, 3); body.setAttribute('opacity', 1); },
+    // origin: the place where a catapult already stood; it rolls over from there.
+    async enter(rolling, origin) {
+      if (origin) {
+        show.sound('march'); body.setAttribute('opacity', 1); body.look(facing(origin, spot));
+        const far = Math.hypot(x - origin.x, y - origin.y), done = await run(Math.max(350, Math.min(1300, far * 17)), k => {
+          const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2, jolt = Math.sin(k * far * .9);
+          put(0, jolt * 1.6, 0, { x: origin.x + (x - origin.x) * e, y: origin.y + (y - origin.y) * e - Math.abs(jolt) * .7 });
+        });
+        body.look(way); put(); return done;
+      }
       const start = { x: x0, y: y0 }, sails = naval && rolling && Math.hypot(x - x0, y - y0) > 7;
       if (rolling) show.sound(naval ? 'sea' : 'march');
       if (sails) body.look(facing(start, spot));
@@ -325,8 +342,19 @@ export async function playBattle(battle, attacker, armies, show) {
     way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'); way.path.setAttribute('opacity', 0); troop = piece(bySea(from, to) ? 'bateau' : 'soldat', attacker); place(1); ready();
     return run(130, k => troop.setAttribute('opacity', k));
   };
-  let a = armies[from], d = armies[to], kind = machineFor(from, to, a), machine = kind ? siege(kind, from, to, attacker, run, show) : null;
-  if (machine ? !await machine.enter(show.march) : !await (show.march ? march(bySea(from, to) ? 1100 : 900) : appear())) return false;
+  let a = armies[from], d = armies[to], kind = machineFor(from, to, a), machine = null, start;
+  // In a campaign the piece of the last attack goes on from where it is, unless the way now leads over water.
+  const last = kept;
+  if (last && bySea(from, to)) release();
+  else if (last) {
+    kept = null; start = last.spot; last.node.remove();
+    if (last.machine && !kind) {
+      const old = siege('catapulte', last.from, last.to, attacker, run, show); old.stand();
+      if (!await old.collapse()) return false;
+    }
+  }
+  if (kind) machine = siege(kind, from, to, attacker, run, show);
+  if (machine ? !await machine.enter(show.march, start) : !await (show.march || start ? march(bySea(from, to) ? 1100 : 900, start) : appear())) return false;
   // 2. The dice
   const rolls = battle.history;
   for (const [i, roll] of rolls.entries()) {
@@ -359,7 +387,8 @@ export async function playBattle(battle, attacker, armies, show) {
     result(); if (way.sea) show.sound(single ? 'fight' : 'sword');
     if (!await fight(last ? Math.max(each, single ? 900 : 520) : each - tumble, single && !way.sea ? [170, 330, 570] : [], undefined, last && roll.lostA > 0)) return false;
   }
-  machine?.leave();
+  const stays = battle.conquered && show.keep && !bySea(from, to);
+  if (!stays) machine?.leave();
   // 3. The conquest, or the retreat
   if (battle.conquered) {
     show.gone(to); show.sound('conquest');
@@ -367,8 +396,10 @@ export async function playBattle(battle, attacker, armies, show) {
     const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(c => Math.hypot(c[0] - q.x, c[1] - q.y)));
     const spill = add('spill', 'g', {}, `<clipPath id="spillclip"><path d="${SHAPES[to]}"/></clipPath><g clip-path="url(#spillclip)"><circle cx="${q.x}" cy="${q.y}" r="0" fill="${colour}" fill-opacity=".82"/><circle cx="${q.x}" cy="${q.y}" r="0" fill="none" stroke="#fff3d6" stroke-width="1.6" stroke-opacity=".8"/></g>`);
     const rings = spill.querySelectorAll('circle');
-    if (!await run(620, k => { const r = far * ease(k); rings.forEach(c => c.setAttribute('r', r)); if (troop) { place(1, Math.min(1, k * 1.6) * (way.sea ? .12 : 1)); troop.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); way.path.setAttribute('opacity', 1 - k); } })) return false;
-    troop?.remove(); way?.path.remove();
+    if (!await run(620, k => { const r = far * ease(k); rings.forEach(c => c.setAttribute('r', r)); if (troop && stays) { if (k > .1) troop.look(looks, 0); way.path.setAttribute('opacity', 1 - k); } else if (troop) { place(1, Math.min(1, k * 1.6) * (way.sea ? .12 : 1)); troop.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); way.path.setAttribute('opacity', 1 - k); } })) return false;
+    if (stays) kept = machine ? { node: machine.node, spot: machine.spot, machine: true, from, to } : { node: troop, spot: (({ x, y }) => ({ x, y }))(way.at(1)) };
+    else troop?.remove();
+    way?.path.remove();
     // The colour fades while the game goes on.
     const fade = performance.now(), ms = Math.max(1, 550 * show.pace());
     const dim = now => { const k = Math.min(1, (now - fade) / ms); spill.setAttribute('opacity', 1 - k); k < 1 && spill.isConnected ? requestAnimationFrame(dim) : spill.remove(); };

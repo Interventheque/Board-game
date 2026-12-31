@@ -227,12 +227,14 @@ const ACTIONS = {
     s.phase = 'attack'; s.placed = [];
   },
   // `all`: keep rolling with the most dice until the province falls or one army is left.
-  attack(s, { from, to, dice, all = false }, rng, events) {
+  // all: roll on until one side is done. floor: with all, stop as soon as fewer armies than this are left in the attacking province.
+  attack(s, { from, to, dice, all = false, floor = 2 }, rng, events) {
     need(s.phase === 'attack', 'wrongPhase');
     need(s.owner[from] === s.turn, 'notYours');
     need(NEIGHBOURS[from].includes(to) && s.owner[to] !== s.turn, 'badTarget');
     need(s.armies[from] >= 2, 'needTwo');
     const most = () => Math.min(3, s.armies[from] - 1);
+    need(Number.isInteger(floor), 'badNumber');
     if (all) dice = most();
     need(Number.isInteger(dice) && dice >= 1 && dice <= most(), 'badDice');
     const defender = s.owner[to];
@@ -242,7 +244,7 @@ const ACTIONS = {
       const r = rollOnce(s, from, to, dice, rng);
       battle.history.push(r);
       Object.assign(battle, { attack: r.attack, defend: r.defend, rolls: battle.rolls + 1, lostA: battle.lostA + r.lostA, lostD: battle.lostD + r.lostD });
-    } while (all && s.armies[to] > 0 && s.armies[from] > 1);
+    } while (all && s.armies[to] > 0 && s.armies[from] >= Math.max(2, floor));
     events.push(battle);
     if (s.armies[to] > 0) return;
     battle.conquered = true; s.owner[to] = s.turn;

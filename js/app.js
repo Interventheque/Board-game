@@ -19,6 +19,8 @@ const name = p => PROVINCES[p].name;
 // Where each region's shield sits: free space next to the region.
 const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]];
 
+// A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
+let plan = null, planTimer = 0;
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
 let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
 let stats = blank();   // counts for the victory screen
@@ -50,7 +52,7 @@ function setLoud(value) {
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="${loud ? 'M15.5 8.500a5 5 0 0 1 0 7M18 5.500a9 9 0 0 1 0 13' : 'M15.5 9.500l6 6M21.5 9.500l-6 6'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
-function stopScene() { scene.cancel(); setBusy(false); marched = ''; }
+function stopScene() { clearTimeout(planTimer); plan = null; scene.cancel(); setBusy(false); marched = ''; }
 
 // ---------- playing a move
 function save(state = s) { try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, lost, stats })); } catch {} }
@@ -74,7 +76,8 @@ function move(action) {
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
   const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
   scene.playBattle(fight, attacker, s.armies, {
-    pace: () => motion * (fast && isBot(attacker) ? .3 : 1), colour: side => TINT[side], march: marched !== pair,
+    keep: !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
+    pace: () => motion * (fast && isBot(attacker) ? .3 : plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, gone: p => $('t' + p).classList.add('gone'),
   }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
@@ -110,6 +113,51 @@ function settle(result, fight) {
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
   if (drew !== null) joinPack(drew);
   if (won !== null) { showWin(); sound(isBot(won) && people().length === 1 ? 'defeat' : 'victory'); } else if (out) showOut(); else if (turn && !isBot(turn.player)) showTurn(turn);
+  if (plan?.running) planTimer = setTimeout(goOn, motion ? 120 * motion : 550);
+}
+// ---------- a campaign: the attacks of a chosen way, one after the other, each an ordinary move
+const planEnd = () => plan.path.at(-1) ?? plan.start;
+const planNext = () => plan.running ? [] : G.targets({ ...s, owner: s.owner.map((o, p) => plan.path.includes(p) ? s.turn : o) }, planEnd());
+function planCampaign() {
+  const first = to; plan = { start: from, path: first === null ? [] : [first], leave: 1, floor: Math.max(2, Math.min(5, s.armies[from] - 1)), running: false, stopping: false };
+  to = battle = null; note = ''; draw();
+}
+function planTap(p) {
+  if (p === null) return;
+  const i = plan.path.indexOf(p);
+  if (i >= 0) plan.path.length = i;               // touching a chosen province again takes it back, with what follows
+  else if (p === plan.start) plan.path = [];
+  else if (planNext().includes(p)) plan.path.push(p);
+  else note = s.owner[p] === s.turn ? 'Cette province est déjà à vous.' : `${name(p)} ne touche pas à ${name(planEnd())}.`;
+  draw();
+}
+function goOn() {
+  if (!plan?.running || busy) return;
+  const stop = text => { plan = null; scene.release(); note = text; draw(); };
+  if (s.phase === 'occupy') {
+    const o = s.occupy, n = Math.max(o.min, Math.min(o.max, s.armies[o.from] - plan.leave));
+    plan.path.shift(); plan.start = o.to; plan.taken++;
+    move({ type: 'occupy', n }); return;
+  }
+  const taken = `${many(plan.taken, 'province')} ${plan.taken > 1 ? 'conquises' : 'conquise'}.`, here = s.armies[plan.start];
+  if (!plan.path.length) { from = s.phase === 'attack' && here > 1 && G.targets(s, plan.start).length ? plan.start : null; to = null; return stop(`Campagne réussie : ${taken}`); }
+  from = plan.start; to = null;
+  if (s.phase !== 'attack') { from = null; return stop(`Campagne arrêtée : il faut échanger des cartes. ${taken}`); }
+  if (plan.stopping) return stop(`Campagne arrêtée. ${taken}`);
+  if (here < plan.floor || here < 2) { if (here < 2) from = null; return stop(`Campagne arrêtée : il reste ${armies(here)} en ${name(plan.start)}. ${taken}`); }
+  to = plan.path[0];
+  move({ type: 'attack', from, to, all: true, floor: plan.floor });
+}
+function drawPlan() {
+  const layer = $('plan'); if (!plan) { layer.innerHTML = ''; return; }
+  const stops = [plan.start, ...plan.path];
+  layer.innerHTML = stops.slice(1).map((p, i) => {
+    const A = PROVINCES[stops[i]], B = PROVINCES[p], d = Math.hypot(B.x - A.x, B.y - A.y), u = [(B.x - A.x) / d, (B.y - A.y) / d], bend = d * .12, c = [(A.x + B.x) / 2 + u[1] * bend, (A.y + B.y) / 2 - u[0] * bend];
+    const v = (() => { const n = Math.hypot(B.x - c[0], B.y - c[1]); return [(B.x - c[0]) / n, (B.y - c[1]) / n]; })(), tip = [B.x - v[0] * 9.5, B.y - v[1] * 9.5], base = [tip[0] - v[0] * 5.5, tip[1] - v[1] * 5.5];
+    const line = `M${A.x} ${A.y}Q${c} ${base}`, head = `M${tip}L${base[0] - v[1] * 3.6} ${base[1] + v[0] * 3.6}L${base[0] + v[1] * 3.6} ${base[1] - v[0] * 3.6}Z`;
+    return `<path d="${line}" class="edge"/><path d="${head}" class="edge"/><path d="${line}" class="line"/><path d="${head}" class="head"/>`;
+  }).join('');
+  $('stops').innerHTML = plan.path.map((p, i) => `<g transform="translate(${PROVINCES[p].x + 8.5} ${PROVINCES[p].y - 8.5})"><circle r="4.6"/><text y="2.3">${i + 1 + (plan.taken ?? 0)}</text></g>`).join('');
 }
 // ---------- computer players: one move at a time, slowly enough to follow
 function wakeBot() {
@@ -161,7 +209,7 @@ function buildMap() {
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
     + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.85)"><g><path class="body" d="M-12.5-9.500H12.500V1Q12.5 8 0 11.5-12.5 8-12.5 1z"/><path d="M-11.7-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.5">${r.name}</text><text class="rb" y="6.4">+${r.bonus}</text></g></g>`).join('')
-    + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="fx" pointer-events="none"></g>';
+    + '<g id="plan" pointer-events="none"></g>' + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="stops" pointer-events="none"></g><g id="fx" pointer-events="none"></g>';
 }
 function showToken(p, side, n) {
   const t = $('t' + p), key = `${side}/${n}`;
@@ -201,7 +249,8 @@ function look(k) {
 function tap(p) {
   if (isBot(s.turn)) return draw();
   note = '';
-  if (s.phase === 'occupy') return;
+  if (s.phase === 'occupy' || plan?.running) return;
+  if (plan) return planTap(p);
   if (p === null) { from = to = battle = null; return draw(); }
   if (s.phase === 'setup') return move({ type: 'place', p });
   if (s.phase === 'reinforce') return move({ type: 'place', p, n: Math.max(1, Math.min(step, s.reinforcements)) });
@@ -221,6 +270,7 @@ function tap(p) {
 function message() {
   if (note) return note;
   const f = from !== null && name(from);
+  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? `Touchez la province suivante, ou lancez la campagne.` : `Touchez la première province à conquérir depuis ${name(plan.start)}.`;
   if (hidden.size) return 'Les provinces sont distribuées au hasard…';
   if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return { setup: 'Place ses armées.', reinforce: `Place ${armies(s.reinforcements)}.`, attack: 'Cherche une attaque.', occupy: `Prend ${s.occupy && name(s.occupy.to)}.`, fortify: 'Déplace ses armées.' }[s.phase];
   switch (s.phase) {
@@ -254,7 +304,12 @@ function diceRow(b = battle, rolling = false) {
   return `<div class="dice">${pairs}<p>${b.rolls > 1 ? `${b.rolls} lancers. ` : esc(roller)}${esc(loss)}.${tie}</p></div>`;
 }
 const amountRow = (min, max) => `<div class="amount"><button data-add="-1" aria-label="Moins">−</button><input id="amt" type="range" min="${min}" max="${max}" value="${amount}" aria-label="Nombre d’armées"><button data-add="1" aria-label="Plus">+</button><output id="out">${amount}</output><button class="gold" data-go="ok" style="padding:0 14px;font-size:17px">Valider</button></div>`;
+const counter = (key, label, value, text) => `<div class="count"><span>${label}</span><button data-${key}="-1" aria-label="Moins">−</button><output>${text ?? value}</output><button data-${key}="1" aria-label="Plus">+</button></div>`;
+const campaign = () => s.armies[from] > 2 ? '<button data-plan="1">Campagne</button>' : '';
 function actPanel() {
+  if (plan && !plan.running) return `<h3>Campagne depuis ${name(plan.start)} (${s.armies[plan.start]})</h3>`
+    + counter('leave', 'Laisser dans chaque province', plan.leave) + counter('floor', 'Arrêter s’il en reste moins de', plan.floor, plan.floor < 3 ? 'Jamais' : undefined)
+    + `<div class="row"><button data-back="1" ${plan.path.length ? '' : 'disabled'}>Effacer la dernière</button><button data-drop="1">Annuler</button></div>`;
   if (busy && from !== null) return `<h3>${name(from)} contre ${name(to)}</h3><div class="dice"></div>`;
   if (isBot(s.turn) && s.phase !== 'over') return diceRow();
   if (s.phase === 'reinforce' && s.reinforcements > 1 && !G.mustTrade(s)) {
@@ -265,8 +320,9 @@ function actPanel() {
   if (s.phase === 'fortify' && to !== null) return `<h3>${name(from)} vers ${name(to)}</h3>` + amountRow(1, s.armies[from] - 1) + '<div class="row"><button data-drop="1">Annuler le déplacement</button></div>';
   if (s.phase === 'attack' && to !== null) {
     const most = Math.min(3, s.armies[from] - 1);
-    return `<h3>${name(from)} (${s.armies[from]}) contre ${name(to)} (${s.armies[to]})</h3><div class="row">${[1, 2, 3].map(n => `<button data-dice="${n}" class="${n === most ? 'gold' : ''}" ${n > most ? 'disabled' : ''}>${many(n, 'dé')}</button>`).join('')}<button data-dice="all" class="all">Jusqu’au bout</button></div>` + diceRow();
+    return `<h3>${name(from)} (${s.armies[from]}) contre ${name(to)} (${s.armies[to]})</h3><div class="row">${[1, 2, 3].map(n => `<button data-dice="${n}" class="${n === most ? 'gold' : ''}" ${n > most ? 'disabled' : ''}>${many(n, 'dé')}</button>`).join('')}<button data-dice="all" class="all">Jusqu’au bout</button>${campaign()}</div>` + diceRow();
   }
+  if (s.phase === 'attack' && !plan && from !== null && campaign() && G.targets(s, from).length) return `<h3>${name(from)} (${s.armies[from]})</h3>${diceRow()}<div class="row">${campaign()}</div>`;
   return s.phase === 'attack' ? diceRow() : '';
 }
 // While choosing how many armies advance or move, both tokens show the result.
@@ -274,10 +330,11 @@ const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && !isB
 function shown(p) { const o = transfer(); return s.armies[p] + (p === o?.to ? amount : p === o?.from ? -amount : 0); }
 function draw(wake = true) {
   if (!s) return;
-  const hits = choices(), focus = lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
+  if (plan && !plan.running) { from = plan.start; to = null; }
+  const hits = plan ? planNext() : choices(), focus = plan && lookAt === null ? [plan.start, ...plan.path, ...hits] : lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
-    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : ' hit'));
+    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : plan?.path.includes(i) ? ' hit chosen' : ' hit'));
     const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i];
     showToken(i, side, shown(i)); t.classList.remove('gone');
     t.classList.toggle('can', !hidden.size && !isBot(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
@@ -299,6 +356,11 @@ function draw(wake = true) {
   m.disabled = hidden.size > 0 || !bot && s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
   $('undo').hidden = bot || s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
   $('cards').hidden = early || bot; $('cards').textContent = s.phase === 'over' ? 'Résumé' : `Cartes (${hand})`;
+  if (plan) {
+    m.textContent = !plan.running ? 'Lancer la campagne' : plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne';
+    m.className = 'gold'; m.hidden = false; m.disabled = plan.running ? plan.stopping : !plan.path.length; $('cards').hidden = true;
+  }
+  drawPlan(); if (!plan) $('stops').innerHTML = '';
   drawRegions();
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
   if (wake) wakeBot();
@@ -313,7 +375,11 @@ $('act').addEventListener('click', e => {
   if (d.step) { step = +d.step; draw(); }
   if (d.add) { const i = $('amt'); amount = Math.max(+i.min, Math.min(+i.max, amount + +d.add)); i.value = amount; preview(); }
   if (d.go) confirmAmount();
-  if (d.drop) { from = to = null; draw(); }
+  if (d.drop) { plan = null; from = to = null; draw(); }
+  if (d.plan) planCampaign();
+  if (d.back) { plan.path.pop(); note = ''; draw(); }
+  if (d.leave) { plan.leave = Math.max(1, Math.min(20, plan.leave + +d.leave)); draw(); }
+  if (d.floor) { plan.floor = Math.max(2, Math.min(s.armies[plan.start], plan.floor + +d.floor)); draw(); }
   if (d.dice) move({ type: 'attack', from, to, ...(d.dice === 'all' ? { all: true } : { dice: +d.dice }) });
 });
 function confirmAmount() {
@@ -341,6 +407,8 @@ $('scores').onclick = e => {
   open(`<h2>Prochains renforts de ${esc(who(side))}</h2><p>Une armée par groupe de 3 provinces, au moins 3, plus les régions entières. Les cartes s’ajoutent à ce total.</p>${incomeTable(G.income(s, side))}<div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
 };
 $('main').onclick = () => {
+  if (plan?.running) { plan.stopping = true; $('main').textContent = 'Arrêt après ce combat…'; $('main').disabled = true; return; }
+  if (plan) { if (!busy && plan.path.length) { plan.running = true; plan.taken = 0; note = ''; goOn(); } return; }
   if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
   if (busy) return;
   if (s.phase === 'deal') deal();
