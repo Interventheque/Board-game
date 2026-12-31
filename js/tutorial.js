@@ -54,5 +54,5 @@ export function learn(ui, done, at = 0) {
 export function offer(ui, done) {
   markSeen();
   ui.open(`<div class="hero"><h1>SPQR</h1></div><h2>Bienvenue !</h2><p>C’est votre première partie ? Cinq petits écrans montrent comment jouer. Vous pourrez les revoir dans le menu.</p>
-    <div class="row"><button class="gold" data-do="learn" style="flex:1">Apprendre à jouer</button><button data-do="skip">Je connais déjà</button></div>`, d => d.do === 'learn' ? learn(ui, done) : done(), true);
+    <div class="row"><button class="gold" data-do="learn" style="flex:1 1 0">Apprendre à jouer</button><button data-do="skip" style="flex:1 1 0">Je connais déjà</button></div>`, d => d.do === 'learn' ? learn(ui, done) : done(), true);
 }
