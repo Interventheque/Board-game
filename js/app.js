@@ -3,6 +3,7 @@
 import { REGIONS, PROVINCES, SEA } from './map-data.js';
 import { SHAPES } from './map-shapes.js';
 import * as G from './rules.js';
+import { botMove } from './bot.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'spqr-partie-1', TINT = ['#a3181d', '#1a4a94', '#ece4d2'], EDGE = ['#fff3d6', '#fff3d6', '#33261a'];
@@ -12,8 +13,12 @@ const armies = n => many(n, 'armée');
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const name = p => PROVINCES[p].name;
 
-let s = null, hidden = new Set(), wish = { cards: 'soldiers' }, names = ['Rouge', 'Bleu'];
+let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
+let botTimer = 0, fast = false, lost = [];   // lost: provinces taken since each player's last turn
 let from = null, to = null, amount = 1, step = 1, battle = null, note = '';
+const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassus'];
+const isBot = side => s.sides[side] === 'bot';
+const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
 
 const PROBLEMS = {
@@ -27,9 +32,9 @@ const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs'];
 const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts', attack: 'Attaque', occupy: 'Conquête', fortify: 'Fortification', over: 'Victoire' };
 
 // ---------- playing a move
-function save() { try { localStorage.setItem(SAVE, JSON.stringify({ s, names })); } catch {} }
+function save() { try { localStorage.setItem(SAVE, JSON.stringify({ s, names, lost })); } catch {} }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') return d; } catch {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; return d; } } catch {}
   return null;
 }
 function move(action) {
@@ -38,23 +43,42 @@ function move(action) {
     if (!(e instanceof G.RuleError)) throw e;
     note = PROBLEMS[e.code] ?? 'Ce coup n’est pas permis.'; draw(); return false;
   }
-  const before = s; s = result.state; note = ''; save();
+  const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') lost = [];
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
-  let turn = null, drew = null, won = null;
+  let turn = null, drew = null, won = null, out = false;
   for (const e of result.events) {
-    if (e.type === 'battle') { battle = e; onBattle(e); }
+    if (e.type === 'battle') { battle = e; onBattle(e); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
     if (e.type === 'turn') turn = e;
     if (e.type === 'card') drew = e.player;
     if (e.type === 'win') won = e.player;
     if (e.type === 'traded') note = `+${armies(e.value)}${e.extra !== null ? `, et 2 de plus en ${name(e.extra)}` : ''}.`;
+    if (e.type === 'eliminated' && s.sides[e.player] === 'human' && !people().some(side => s.owner.includes(side))) out = true;
     if (e.type === 'eliminated') note = `${who(e.player)} n’a plus de province.`;
   }
   if (s.phase === 'over') { from = to = battle = null; note = ''; }
   if (s.phase === 'occupy') amount = s.occupy.max;
   draw();
+  save();
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
-  if (won !== null) showWin(); else if (turn) showTurn(turn, drew);
+  if (won !== null) showWin(); else if (out) showOut(); else if (turn && !isBot(turn.player)) showTurn(turn, drew);
   return true;
+}
+// ---------- computer players: one move at a time, slowly enough to follow
+function wakeBot() {
+  clearTimeout(botTimer);
+  if (!s || dlg.open || hidden.size || s.phase === 'over' || s.phase === 'deal' || !isBot(s.turn)) return;
+  const wait = { setup: 260, reinforce: 800, attack: battle ? 1100 : 650, occupy: 700, fortify: 650 }[s.phase];
+  botTimer = setTimeout(playBot, fast ? 90 : wait);
+}
+function playBot() {
+  const a = botMove(s);
+  // Show who attacks whom before the dice are rolled.
+  if (a.type === 'attack' && (from !== a.from || to !== a.to)) {
+    battle = null; from = a.from; to = a.to; note = `${name(a.from)} attaque ${name(a.to)}.`; draw(false);
+    botTimer = setTimeout(() => move(a), fast ? 60 : 850); return;
+  }
+  if (a.type === 'fortify') note = '';
+  move(a);
 }
 function onBattle(b) {
   if (b.conquered) { from = b.to; to = null; if (s.phase === 'occupy') from = b.from; }
@@ -96,7 +120,7 @@ const choices = () => from === null ? [] : s.phase === 'attack' ? (s.armies[from
   : s.phase === 'fortify' ? (s.armies[from] > 1 ? G.reachable(s, from) : []) : [];
 
 map.addEventListener('click', e => {
-  if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
+  if (!s || isBot(s.turn) || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse());
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
   tap(near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p);
@@ -124,6 +148,7 @@ function message() {
   if (note) return note;
   const f = from !== null && name(from);
   if (hidden.size) return 'Les provinces sont distribuées au hasard…';
+  if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return { setup: 'Place ses armées.', reinforce: `Place ${armies(s.reinforcements)}.`, attack: 'Cherche une attaque.', occupy: `Prend ${s.occupy && name(s.occupy.to)}.`, fortify: 'Déplace ses armées.' }[s.phase];
   switch (s.phase) {
     case 'deal': return 'La carte est vide. Distribuez les provinces.';
     case 'setup': {
@@ -142,11 +167,13 @@ const die = (n, side) => `<svg class="die" viewBox="0 0 34 34" role="img" aria-l
 function diceRow() {
   if (!battle) return '';
   const b = battle, loss = [b.lostA && `${who(s.turn)} perd ${b.lostA}`, b.lostD && `${s.sides[b.defender] === 'neutral' ? 'les Neutres perdent' : who(b.defender) + ' perd'} ${b.lostD}`].filter(Boolean).join(', ').replace(/^l/, 'L');
-  const roller = s.sides[b.defender] === 'neutral' ? names[1 - s.turn] + ' lance pour les Neutres. ' : '';
+  const other = [0, 1, 2].find(o => o !== s.turn && s.sides[o] === 'human');
+  const roller = s.sides[b.defender] === 'neutral' && other !== undefined ? names[other] + ' lance pour les Neutres. ' : '';
   return `<div class="dice roll">${b.attack.map(n => die(n, s.turn)).join('')}<span class="gap"></span>${b.defend.map(n => die(n, b.defender)).join('')}<p>${b.rolls > 1 ? `${b.rolls} lancers. ` : esc(roller)}${esc(loss)}.</p></div>`;
 }
 const amountRow = (min, max) => `<div class="amount"><button data-add="-1" aria-label="Moins">−</button><input id="amt" type="range" min="${min}" max="${max}" value="${amount}" aria-label="Nombre d’armées"><button data-add="1" aria-label="Plus">+</button><output id="out">${amount}</output><button class="gold" data-go="ok" style="padding:0 14px;font-size:17px">Valider</button></div>`;
 function actPanel() {
+  if (isBot(s.turn) && s.phase !== 'over') return diceRow();
   if (s.phase === 'reinforce' && s.reinforcements > 1 && !G.mustTrade(s)) {
     const opt = [1, 5, 999].filter(n => n !== 5 || s.reinforcements > 5);
     return `<h3>Armées par toucher</h3><div class="row">${opt.map(n => `<button data-step="${n}" class="${n === step ? 'gold' : ''}">${n === 999 ? 'Toutes' : n}</button>`).join('')}</div>`;
@@ -159,7 +186,7 @@ function actPanel() {
   }
   return s.phase === 'attack' ? diceRow() : '';
 }
-function draw() {
+function draw(wake = true) {
   if (!s) return;
   const hits = choices(), focus = s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
   map.classList.toggle('dimmed', focus.length > 0);
@@ -167,7 +194,7 @@ function draw() {
     $('p' + i).setAttribute('class', 'p' + (i === focus[0] ? ' sel' : focus.includes(i) ? ' hit' : ''));
     const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i], key = `${side}/${s.armies[i]}`;
     if (t.dataset.key !== key) { t.dataset.key = key; t.innerHTML = `<g>${side < 0 ? '<circle r="5.5" class="free"/>' : token(side, s.armies[i])}</g>`; }
-    t.classList.toggle('can', !hidden.size && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
+    t.classList.toggle('can', !hidden.size && !isBot(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
     t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
   });
   SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
@@ -177,15 +204,17 @@ function draw() {
   }).join('');
   $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
-  const m = $('main'), hand = s.hands[s.turn].length, forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup';
+  const m = $('main'), hand = s.hands[s.turn].length, forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
   m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: 'Finir le tour', over: 'Nouvelle partie' }[s.phase];
   m.className = s.phase === 'setup' || s.phase === 'reinforce' && s.reinforcements && !forced ? '' : 'gold';
-  m.hidden = s.phase === 'occupy';
-  m.disabled = hidden.size > 0 || s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
-  $('undo').hidden = s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
-  $('cards').hidden = early; $('cards').textContent = `Cartes (${hand})`;
+  if (bot) { m.textContent = fast ? 'Ralentir' : 'Accélérer'; m.className = ''; }
+  m.hidden = !bot && s.phase === 'occupy';
+  m.disabled = hidden.size > 0 || !bot && s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
+  $('undo').hidden = bot || s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
+  $('cards').hidden = early || bot; $('cards').textContent = `Cartes (${hand})`;
   $('regions').innerHTML = REGIONS.map((r, k) => `<div class="reg" style="--c:${r.color}"><span>${r.name}</span><b>+${r.bonus}</b><i>${PROVINCES.map((p, i) => p.region === k ? s.owner[i] : null).filter(o => o !== null).sort().map(o => `<span style="background:${o < 0 || hidden.size ? '#ffffff2e' : TINT[o]}"></span>`).join('')}</i></div>`).join('');
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
+  if (wake) wakeBot();
 }
 $('act').addEventListener('input', e => { if (e.target.id === 'amt') { amount = +e.target.value; $('out').textContent = amount; } });
 $('act').addEventListener('click', e => {
@@ -200,6 +229,7 @@ function confirmAmount() {
   else move({ type: 'fortify', from, to, n: amount });
 }
 $('main').onclick = () => {
+  if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; return draw(); }
   if (s.phase === 'deal') deal();
   else if (s.phase === 'setup') move({ type: 'autoSetup' });
   else if (s.phase === 'reinforce') G.mustTrade(s) ? showCards() : move({ type: 'endReinforce' });
@@ -233,6 +263,7 @@ function open(html, pick, mustAnswer = false) {
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = 0;
 }
+dlg.addEventListener('close', () => wakeBot());
 dlg.addEventListener('cancel', e => { if (locked) e.preventDefault(); });
 dlg.addEventListener('click', e => {
   if (e.target === dlg && !locked) return dlg.close();
@@ -241,35 +272,45 @@ dlg.addEventListener('click', e => {
   onPick?.(b.dataset, b);
 });
 
+const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
 function showStart() {
   const old = load();
-  const pick = (key, value, title, text) => `<button data-key="${key}" data-value="${value}" aria-pressed="${wish[key] === value}"><b>${title}</b><span>${text}</span></button>`;
-  const typed = () => { names = ['n-red', 'n-blue'].map((id, i) => $(id).value.trim() || ['Rouge', 'Bleu'][i]); };
+  const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
+  const seat = side => `<div class="seat">${badge(side)}<div class="seg">${(side === 2 ? ['neutral', 'bot', 'human'] : ['human', 'bot']).map(k => `<button data-seat="${side}" data-kind="${k}" aria-pressed="${wish.sides[side] === k}">${KIND[k]}</button>`).join('')}</div>${
+    wish.sides[side] === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : `<span>${wish.sides[side] === 'bot' ? ROBOTS[side] : 'Ne font que se défendre'}</span>`}</div>`;
+  const noOne = !wish.sides.includes('human');
   open(`<div class="hero"><h1>SPQR</h1></div>
     ${old ? '<div class="row" style="margin:0 0 18px"><button class="gold" data-do="resume" style="flex:1">Reprendre la partie en cours</button></div>' : ''}
-    <div class="names"><label>Joueur rouge<input type="text" id="n-red" maxlength="12" value="${esc(names[0])}"></label><label>Joueur bleu<input type="text" id="n-blue" maxlength="12" value="${esc(names[1])}"></label></div>
-    <h3>Cartes</h3><div class="opts">${pick('cards', 'soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('cards', 'sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>
-    <div class="row"><button class="${old ? '' : 'gold'}" data-do="new">Nouvelle partie</button><button data-do="rules">Règles</button></div>`, d => {
-    typed();
-    if (d.key) { wish[d.key] = d.value; dlg.querySelectorAll(`[data-key=${d.key}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.value === d.value)); return; }
+    <h3 style="margin-top:0">Qui joue ?</h3>${[0, 1, 2].map(seat).join('')}
+    ${noOne ? '<p style="margin-top:8px">Il faut au moins un joueur.</p>' : ''}
+    <h3>Cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>
+    <div class="row"><button class="${old ? '' : 'gold'}" data-do="new" ${noOne ? 'disabled' : ''}>Nouvelle partie</button><button data-do="rules">Règles</button></div>`, d => {
+    dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
+    const at = dlg.scrollTop;
+    if (d.cards) { wish.cards = d.cards; showStart(); dlg.scrollTop = at; return; }
+    if (d.seat) { wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k); showStart(); dlg.scrollTop = at; return; }
     if (d.do === 'rules') return showRules(showStart);
-    from = to = battle = null; note = ''; hidden = new Set();
-    if (d.do === 'resume') { s = old.s; names = old.names; dlg.close(); return draw(); }
+    from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
+    if (d.do === 'resume') { s = old.s; names = old.names; lost = old.lost ?? []; dlg.close(); return draw(); }
+    names = wish.sides.map((k, i) => k === 'bot' ? ROBOTS[i] : typed[i] || PLAIN[i]);
     s = G.newGame(random, wish); save(); draw(); showWho();
   }, true);
 }
 function showWho() {
-  const line = (side, text) => `<li>${badge(side)}<span><b>${esc(who(side))}</b> : ${text}</span></li>`;
+  const line = (side, text) => `<li>${badge(side)}<span><b>${esc(who(side))}</b>${isBot(side) ? ' (robot)' : ''} : ${text}</span></li>`;
   open(`<h2>La carte est vide</h2><p>Chaque camp a son symbole. Le chiffre dedans est le nombre d’armées.</p>
-    <ul class="who">${line(0, 'les ronds rouges')}${line(1, 'les carrés bleus')}${line(2, 'les losanges blancs. Personne ne les joue, ils ne font que se défendre.')}</ul>
+    <ul class="who">${line(0, 'les ronds rouges')}${line(1, 'les carrés bleus')}${line(2, s.sides[2] === 'neutral' ? 'les losanges blancs. Personne ne les joue, ils ne font que se défendre.' : 'les losanges blancs')}</ul>
     <h3>1. Distribuer les provinces</h3><p>Chaque camp reçoit 11 provinces au hasard, avec 1 armée sur chacune.</p>
-    <h3>2. Placer vos armées</h3><p>Il vous en reste 20. À tour de rôle, vous en placez 2 où vous voulez chez vous, et 1 chez les Neutres.</p>
+    <h3>2. Placer vos armées</h3><p>${s.sides[2] === 'neutral' ? 'Chaque joueur en a encore 20. À tour de rôle, placez-en 2 où vous voulez chez vous, et 1 chez les Neutres.' : 'Chaque joueur en a encore 17. À tour de rôle, placez-en 1 où vous voulez chez vous.'}</p>
     <h3>3. Jouer</h3><p>${esc(who(s.turn))} commence.</p>
     <div class="row"><button class="gold" data-do="go">Distribuer les provinces</button></div>`, () => { dlg.close(); deal(); }, true);
 }
 function showTurn(e, drew) {
-  const i = e.income;
-  open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>Passez l’iPad à ${esc(who(e.player))}.${drew !== null ? ` ${esc(who(drew))} a gagné une carte.` : ''}</p>` : ''}
+  const i = e.income, several = people().filter(side => s.owner.includes(side)).length > 1;
+  const gone = lost.filter(l => l.side === e.player && s.owner[l.p] !== e.player);
+  lost = lost.filter(l => l.side !== e.player); save();
+  const by = [...new Set(gone.map(l => l.by))].map(o => `${esc(who(o))} vous a pris ${[...new Set(gone.filter(l => l.by === o).map(l => name(l.p)))].join(', ')}.`).join(' ');
+  open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>${several ? `Passez l’iPad à ${esc(who(e.player))}. ` : ''}${by}${drew !== null ? ` ${esc(who(drew))} a gagné une carte.` : ''}</p>` : ''}
     <table class="sum"><tr><td>${i.provinces} provinces</td><td>+${i.base}</td></tr>${i.regions.map(r => `<tr><td>${REGIONS[r].name} entière</td><td>+${REGIONS[r].bonus}</td></tr>`).join('')}<tr><td>Renforts</td><td>${i.total}</td></tr></table>
     ${G.mustTrade(s) ? '<p>Vous avez 5 cartes ou plus : il faudra échanger une série.</p>' : ''}
     <div class="row"><button class="gold" data-do="close">Commencer</button></div>`, null, true);
@@ -292,11 +333,11 @@ function face(id, on) {
   }
   return `<button class="card" data-card="${id}" aria-pressed="${on}">${art}${icon}<span>${c.province >= 0 ? name(c.province) : ''}<br>${sets ? ICONS[c.symbol] : many(c.soldiers, 'soldat')}</span></button>`;
 }
-function showCards(shown = false, chosen = [], bonus = null) {
+function showCards(shown = people().length < 2, chosen = [], bonus = null) {
   const hand = s.hands[s.turn], sets = G.cardGame(s) === 'sets', can = s.phase === 'reinforce', value = G.tradeValue(s, chosen), total = G.soldiers(chosen);
   const mine = sets && value && !s.cardBonusUsed ? chosen.map(c => G.card(c).province).filter(p => p >= 0 && s.owner[p] === s.turn) : [];
   if (!mine.includes(bonus)) bonus = mine[0] ?? null;
-  const intro = !hand.length ? 'Aucune carte. Conquérez au moins une province pendant votre tour pour en gagner une.' : !shown ? 'Vérifiez que l’autre joueur ne regarde pas.'
+  const intro = !hand.length ? 'Aucune carte. Conquérez au moins une province pendant votre tour pour en gagner une.' : !shown ? 'Vérifiez que personne d’autre ne regarde.'
     : sets ? `Une série : trois symboles identiques ou trois différents. La prochaine vaut ${armies(G.setValue(s.trades))}.` : 'Choisissez les cartes à échanger. Plus le total de soldats est grand, plus il rapporte.';
   const table = !sets && (shown || !hand.length) ? `<table class="rate"><tr><th>Soldats</th>${Object.keys(G.SOLDIER_TABLE).map(n => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${n}</td>`).join('')}</tr><tr><th>Armées</th>${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${v}</td>`).join('')}</tr></table>` : '';
   const trade = value ? `Échanger contre ${armies(value)}` : sets ? 'Choisissez 3 cartes' : total ? 'Il faut au moins 2 soldats' : 'Choisissez des cartes';
@@ -328,10 +369,10 @@ function showMenu() {
 }
 function showRules(back) {
   open(`<h2>Règles</h2>
-    <h3>But</h3><p>Prendre toutes les provinces de l’autre joueur. Il n’est pas nécessaire d’éliminer les Neutres.</p>
-    <h3>Début de partie</h3><p>Les 33 provinces sont distribuées au hasard, 11 par camp. Chaque camp a 31 armées. À tour de rôle, placez 2 armées à vous et 1 neutre où vous voulez. « Placement rapide » place tout le reste au hasard.</p>
+    <h3>But</h3><p>Éliminer tous les autres joueurs en prenant leurs provinces. Il n’est pas nécessaire d’éliminer les Neutres.</p>
+    <h3>Début de partie</h3><p>Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
     <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos séries de cartes.</p>
-    <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, l’autre joueur lance pour eux.</p>
+    <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>
     <h3>Cartes</h3><p>Si vous avez conquis au moins une province, vous gagnez une carte à la fin du tour. Les échanges se font pendant les renforts.</p>
     <p><b>1 ou 2 soldats :</b> échangez autant de cartes que vous voulez. Ce n’est jamais obligatoire. Le total de soldats donne les armées : ${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `${n} pour ${v}`).join(', ')}.</p>
@@ -339,12 +380,18 @@ function showRules(back) {
         <p style="margin-top:16px;font-size:14px">Carte : côtes de Natural Earth, relief des Terrain Tiles de Mapzen (AWS), d’après SRTM, GMTED2010 et ETOPO1.</p>
     <div class="row"><button class="gold" data-do="back">Retour</button></div>`, d => d.do === 'back' && back());
 }
+function showOut() {
+  open(`<h2>Défaite</h2><p>Vous n’avez plus de province. Les robots continuent sans vous.</p><div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="watch">Regarder la fin</button></div>`, d => {
+    if (d.do === 'new') return showStart();
+    fast = true; dlg.close(); draw();
+  }, true);
+}
 function showWin() {
   open(`<div class="hero"><h1>SPQR</h1></div><h2>Victoire de ${esc(who(s.winner))} !</h2><p>${esc(who(s.winner))} contrôle ${many(G.owned(s, s.winner).length, 'province')} après ${many(s.round, 'tour')} de jeu.</p><div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="close">Voir la carte</button></div>`, d => d.do === 'new' && showStart());
 }
 
 buildMap();
-const kept = load(); if (kept) names = kept.names;
+const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== PLAIN[i] ? n : ''); }
 if (kept?.s.cards) wish.cards = kept.s.cards;
 s = kept ? kept.s : G.newGame(random); draw();
 showStart();

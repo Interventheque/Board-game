@@ -56,6 +56,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
   #map, #hud, #act { position: static; }
   #hud, #act { width: auto; margin-inline: 8px; }
 }
+@media (max-width: 600px) { .seat { grid-template-columns: 34px minmax(0, 1fr); } .seat > :last-child { grid-column: 2; } }
 @media (max-width: 600px) { #hud .top { flex-wrap: wrap; } .score { font-size: 13px; } .score b { font-size: 14px; } }
 
 /* Map */
@@ -92,9 +93,13 @@ dialog .row { margin-top: 18px; }
 dialog button { background: #fffaf0; color: var(--wine); border-color: #b8892f; }
 dialog button.gold { background: var(--wine); color: #fff3d6; border-color: var(--wine); }
 dialog input[type=text] { font: 700 18px "Alegreya Sans", sans-serif; width: 100%; min-height: 46px; border: 1.5px solid #b8892f; border-radius: 6px; padding: 6px 12px; background: #fffdf6; color: var(--ink); -webkit-user-select: text; user-select: text; }
-.names { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-.names label { display: grid; gap: 4px; font-weight: 800; }
-.hero { height: 150px; margin: -24px -26px 18px; background: url(../img/map.jpg) 62% 46% / 190%; display: grid; place-items: center; }
+.seat { display: grid; grid-template-columns: 34px auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 8px; }
+.seat > svg { width: 34px; height: 34px; }
+.seg { display: flex; }
+dialog .seg button { border-radius: 0; margin-left: -1.5px; font-size: 16px; padding: 6px 11px; }
+dialog .seg button:first-child { border-radius: 6px 0 0 6px; } dialog .seg button:last-child { border-radius: 0 6px 6px 0; }
+dialog .seg button[aria-pressed=true] { background: var(--wine); color: #fff3d6; border-color: var(--wine); }
+.hero { height: 120px; margin: -24px -26px 18px; background: url(../img/map.jpg) 62% 46% / 190%; display: grid; place-items: center; }
 .hero h1 { background: var(--wine); color: var(--gold); border: 2px solid var(--gold); border-radius: 8px; font-size: 46px; letter-spacing: .12em; padding: 8px 18px 6px 24px; }
 dialog .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 dialog .opts button { text-align: left; font-weight: 500; font-size: 15px; line-height: 1.2; padding: 9px 12px; color: var(--ink); }

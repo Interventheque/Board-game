@@ -1,6 +1,6 @@
 # SPQR, la conquête
 
-Jeu de conquête au tour par tour sur une carte du monde romain, pour deux joueurs sur le même iPad. Les règles suivent celles du Risk classique à deux joueurs, avec une armée neutre qui ne fait que se défendre.
+Jeu de conquête au tour par tour sur une carte du monde romain, pour un à trois joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre.
 
 **Jouer : https://interventheque.github.io/Board-game/**
 
@@ -8,11 +8,12 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 
 ## Fichiers
 
-- `js/rules.js` : les règles, sans affichage. Elles pourront tourner sur un serveur pour la version en ligne. Elles acceptent déjà un troisième joueur.
+- `js/rules.js` : les règles, sans affichage. Elles pourront tourner sur un serveur pour la version en ligne.
+- `js/bot.js` : le robot. Il suit des règles fixes, sans service extérieur.
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/map.jpg` : le dessin de la carte.
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
-- `tests/` : vérification des règles, avec `npm test`.
+- `tests/` : vérification des règles et du robot, avec `npm test`.
 
 ## Sources de la carte
 
