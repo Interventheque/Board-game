@@ -2,12 +2,16 @@
 // and the catapult, which are recordings.
 // Browsers only allow sound after a touch, so the first touch turns it on.
 import { RECORDINGS } from './recordings.js';
+import { musician } from './music.js';
 
 const recorded = {}, lastPick = {};
 let ctx = null, out = null, on = true, noise = null;
 const last = {};
 
-export function setSound(value) { on = value; if (out) out.gain.value = on ? .8 : 0; }
+export function setSound(value) { on = value; if (out) { out.gain.value = on ? .8 : 0; band.play(ctx, out, on ? theme : null); } }
+// The music behind the game: 'rome', 'china' or null for none.
+let theme = null;
+export function setMusic(map) { theme = map; if (ctx) band.play(ctx, out, on ? theme : null); }
 function wake() {
   if (!on) return;
   const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return;
@@ -17,6 +21,7 @@ function wake() {
     ctx = new Audio(); out = connect(ctx); loadRecordings(ctx);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  band.play(ctx, out, on ? theme : null);
 }
 if (typeof document !== 'undefined') {
   for (const e of ['pointerup', 'click', 'keydown']) document.addEventListener(e, wake, true);
@@ -102,6 +107,11 @@ const KINGDOMS = [
     [0, 2, 3, 5, 7, 8, 7, 5, 6, 8, 10].forEach((n, i) => pluck(c, to, t + i * .19, five(n), 1, .24)); [[0, -5], [.76, -2], [1.52, -1], [2.2, -5]].forEach(([at, n]) => pluck(c, to, t + at, five(n), 1.5, .26));
     [5, 7, 8, 10, 12, 13, 15].forEach((n, i) => pluck(c, to, t + 2.2 + i * .07, five(n), 1.5, .17)); [0, 2.2].forEach(at => drum(c, to, t + at, .45)); flute(c, to, t + 2.7, five(10), 1.1, .12); gong(c, to, t + 2.2, .07);
   }];
+const band = musician({
+  flute: (c, to, t, n) => flute(c, to, t, n.f, n.length, n.level), pluck: (c, to, t, n) => pluck(c, to, t, n.f, n.length, n.level),
+  drum: (c, to, t, n) => { tone(c, to, t, { f: 105, end: 58, length: .4, level: n.level, attack: .008 }); hiss(c, to, t, { f: 260, length: .07, level: n.level * .25 }); },
+  tap: (c, to, t, n) => hiss(c, to, t, { f: 3200, q: 2, length: .05, level: n.level }), gong: (c, to, t, n) => gong(c, to, t, n.level),
+});
 const C4 = 261.6, G4 = 392, C5 = 523.3, E5 = 659.3, G5 = 784, vary = (f, k = .1) => f * (1 - k + Math.random() * 2 * k);
 
 // name: [shortest wait between two, how to play it]
@@ -158,6 +168,8 @@ export function sound(name, force) {
   const [wait, make] = SOUNDS[name], t = ctx.currentTime;
   if (t - (last[name] ?? -9) < wait) return;
   last[name] = t; make(ctx, out, t + .005, force);
+  if (!FAMILIES.small[3].includes(name)) band.duck(ctx, name === 'victory' || name === 'defeat' ? 7 : 2.2);   // the music steps back
 }
 // For checking a sound without speakers.
 export async function render(name, seconds = 4, force) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadRecordings(c); SOUNDS[name][1](c, connect(c), 0, force); return c.startRendering(); }
+export async function renderMusic(map, seconds) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); band.all(c, connect(c), map, seconds); return c.startRendering(); }

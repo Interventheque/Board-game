@@ -5,7 +5,7 @@ import { MAPS, mapId } from './maps.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
-import { sound, setSound, setMuted, FAMILIES } from './sound.js';
+import { sound, setSound, setMusic, setMuted, FAMILIES } from './sound.js';
 import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
@@ -59,10 +59,10 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 
 // ---------- settings: animation speed, 0 turns them off
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
-let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, muted = [], busy = false, marched = '', inAir = null;
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, music = false, muted = [], busy = false, marched = '', inAir = null;
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; music = o?.music === true; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
 setMuted(muted);
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, muted, wish, typed, places, quarter, turning, defence, hints, taught })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, music, muted, wish, typed, places, quarter, turning, defence, hints, taught })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
@@ -328,12 +328,15 @@ const token = (side, n) => {
   return shape + (n === undefined ? '' : `<text y="3.1" fill="${EDGE[side]}">${n}</text>`);
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
+// The music of the map while a game is open; around a table, only the board plays it.
+const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? mapId(s.map) : null);
 // The browser tab: the platform while one chooses, then the game being played.
 let choosing = true;
 function tab() {
   const L = lookOf(s?.map ?? 'rome'), icon = document.querySelector('link[rel=icon]'), to = choosing ? 'img/tab.png' : L.folder + 'icon.png';
   document.title = choosing ? 'Jeux de société' : L.name;
   if (icon.getAttribute('href') !== to) icon.setAttribute('href', to);
+  playMusic();
 }
 // The screen follows the map of the game shown: its board, its colours and its words.
 function useWorld(id = s.map) {
@@ -1217,11 +1220,12 @@ for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEven
 function showMenu() {
   const full = canFill, on = filled();
   open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button>${net?.table ? '<button data-do="guide">Guide du mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? `<button data-do="share">Partager ce téléphone</button>${canQuit().length ? '<button data-do="surrender">Se rendre</button>' : ''}` : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
-    <h3>${isPhone() ? 'Son des dés' : 'Son'}</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${isPhone() ? '' : `${loud ? `<div class="opts sounds">${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
+    <h3>${isPhone() ? 'Son des dés' : 'Son'}</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${isPhone() ? '' : `${loud ? `<div class="opts sounds"><button role="switch" data-music aria-checked="${music}"><span><b>Musique</b>${W.tune}</span></button>${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
     ${isPhone() ? `<h3>Indices : où toucher</h3><div class="seg">${[[1, 'Activés'], [0, 'Coupés']].map(([v, title]) => `<button data-hints="${v}" aria-pressed="${!!v === hints}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant un tour, le téléphone dit quoi toucher et sur quel appareil.</p>` : ''}
     ${isBoard() ? `<h3>Dés du défenseur</h3><div class="seg">${[[5, '5 secondes'], [3, '3 secondes'], [0, 'Automatiques']].map(([v, title]) => `<button data-defence="${v}" aria-pressed="${v === defence}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Le temps pour lancer ses dés avant qu’ils partent seuls.</p><h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
+    if (d.music !== undefined) { music = !music; keepOptions(); playMusic(); return dlg.querySelector('[data-music]').setAttribute('aria-checked', music); }
     if (d.family) {
       const off = !muted.includes(d.family); muted = off ? [...muted, d.family] : muted.filter(k => k !== d.family); setMuted(muted); keepOptions();
       dlg.querySelector(`[data-family="${d.family}"]`).setAttribute('aria-checked', !off); return off || sound(FAMILIES[d.family][2]);   // turned on: it is heard at once
