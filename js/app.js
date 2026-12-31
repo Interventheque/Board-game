@@ -26,6 +26,7 @@ const name = p => PROVINCES[p].name;
 
 // Where each region's shield sits: free space next to the region.
 const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]];
+const AT_TABLE = SHIELD.map((q, k) => ({ 0: [30, 104], 1: [88, 184], 5: [308, 232] })[k] ?? q);   // the closer view of the table has other clear spots
 
 // A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
 let plan = null, planTimer = 0;
@@ -321,7 +322,7 @@ function buildMap() {
   const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" transform="translate(${p.x + (up ? 9 : 0)} ${up ? p.y - 9.4 : p.y + 14.4})">${p.name}</text>`; };
   map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
     <text class="sea-name" x="250" y="233">MARE NOSTRUM</text><text class="sea-name" x="334" y="134" style="font-size:5.4px">PONTVS<tspan x="334" dy="7">EVXINVS</tspan></text>
-    <text class="sea-name" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
+    <text class="sea-name" id="ocean" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
@@ -357,7 +358,7 @@ map.addEventListener('click', e => {
   if (busy) { if (isBoard()) net.send({ t: 'passe' }); return scene.skip(); }
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
-  const shield = SHIELD.findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
+  const shield = (isBoard() ? AT_TABLE : SHIELD).findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
@@ -445,14 +446,14 @@ function turnLabels() {
     const [dx, dy, k] = names?.[i] ?? (p.name === 'Magna Graecia' ? [9, -9.4, 1] : [0, 14.4, 1]), here = `translate(${p.x}px, ${p.y}px) rotate(${next}deg)`;
     $('t' + i).style.transform = here; $('n' + i).style.transform = `${here} translate(${dx}px, ${dy}px) scale(${k})`;
   });
-  SHIELD.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(.85)`; });
+  AT_TABLE.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(.85)`; });
 }
 function turnMap() {
   quarter = (quarter + 1) % 4; keepOptions(); layMap();
   if (motion) map.animate([{ opacity: 0 }, { opacity: 1 }], 450 * motion);
 }
 function layMap() {
-  zoom.flip(quarter); felt?.clear(); felt = null; quarter ? $('world').setAttribute('transform', `rotate(${quarter * 90} 179 154)`) : $('world').removeAttribute('transform');
+  const c = zoom.flip(quarter); felt?.clear(); felt = null; quarter ? $('world').setAttribute('transform', `rotate(${quarter * 90} ${c.x} ${c.y})`) : $('world').removeAttribute('transform');
   document.body.dataset.quarter = quarter; map.classList.add('still'); turnLabels(); void map.getBoundingClientRect(); map.classList.remove('still'); if (net?.started) draw(false);
 }
 // Asks each player in turn to touch where they sit.

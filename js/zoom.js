@@ -2,16 +2,18 @@
 // At 1 the map is exactly the normal view. Below 1 it shows the lands around, always centred.
 const BASE = { x: -14, y: 14, w: 386, h: 280 }, PAINTED = { x: -190, y: -56, w: 760, h: 420 };
 const STEPS = [.7, 1, 1.4, 2, 2.8], MOST = STEPS.at(-1), SLOP = 10, MARGIN = 45;
-const middle = { x: BASE.x + BASE.w / 2, y: BASE.y + BASE.h / 2 }, clamp = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
+// Around a table there is no panel and nothing beside the provinces: a closer view, that keeps every number and name.
+const TABLE = { x: 2, y: 27, w: 366, h: 268 };
+const center = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }), clamp = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
 
-let map = null, bar = null, view = { z: 1, ...middle }, motion = () => 1, frame = 0, moved = false;
+let middle = center(BASE), map = null, bar = null, view = { z: 1, ...middle }, motion = () => 1, frame = 0, moved = false;
 const fingers = new Map();
 // At a table the whole map may be turned by quarters, always around its middle; quarter counts them.
 let quarter = 0, locked = false;
-const base = () => quarter % 2 ? { w: BASE.h, h: BASE.w } : BASE;
-// Everyone around a table needs the whole map, so there it keeps its normal size.
-export const lock = on => { locked = on; if (on) { fingers.clear(); moved = false; put({ z: 1, ...middle }); } };
-export const flip = turns => { quarter = turns; if (map) put(view); };
+const base = () => { const b = locked ? TABLE : BASE; return quarter % 2 ? { w: b.h, h: b.w } : b; };
+// Everyone around a table needs the whole map, so there its size never changes.
+export const lock = on => { if (on === locked) return; locked = on; middle = center(on ? TABLE : BASE); fingers.clear(); moved = false; put({ z: 1, ...middle }); };
+export const flip = turns => { quarter = turns; if (map) put(view); return middle; };   // the point it turns around
 const seenAt = p => { let x = p.x - middle.x, y = p.y - middle.y; for (let k = 0; k < quarter; k++) [x, y] = [-y, x]; return { x: x + middle.x, y: y + middle.y }; };
 
 // Map units shown at 1 on this screen: the normal view, and what is beside it.

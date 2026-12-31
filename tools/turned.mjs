@@ -6,8 +6,8 @@ import { PROVINCES } from '../js/map-data.js';
 
 // Width of each name at 5.5 units, measured in the browser with getComputedTextLength().
 const WIDTH = [21.4, 16.4, 28.2, 22.2, 28.3, 20.5, 20.7, 16.8, 30.8, 20.6, 13, 32.9, 13.6, 18.9, 14.7, 21.4, 21, 12.6, 16, 24.5, 16.3, 16.7, 11.8, 16.2, 25.9, 11.4, 15.7, 26.2, 19.7, 11.7, 26.2, 21.7, 21];
-export const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]];
-const EDGE = [-14, 14, 372, 294];   // the normal view
+const SHIELD = [[30, 104], [88, 184], [164.5, 175], [295, 136], [208, 208], [308, 232], [192, 234]];   // AT_TABLE in js/app.js
+const EDGE = [2, 27, 368, 295];   // TABLE in js/zoom.js
 const N = PROVINCES.length;
 // Everything turns together, so the search happens as the reader sees it: there, names, tokens and
 // shields all stand upright, and only the edges of the screen are at an angle.
