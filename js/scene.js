@@ -68,7 +68,7 @@ const MAN = [[8, 31, 3]], SHIP = [0, 1, 2, 3].map(d => [[[18, 14, 8, 14][d], 9, 
 // start: where a piece that is already on its way goes on from.
 function wayBetween(from, to, kind, start) {
   const A = PROVINCES[from], B = PROVINCES[to], sea = SEA.findIndex(([a, b]) => a === from && b === to || a === to && b === from), begin = start ?? { x: A.x, y: A.y + 5 };
-  const path = add('fx', 'path', { fill: 'none', stroke: '#ffd75e', 'stroke-width': 1.5, 'stroke-linecap': 'round' }), point = document.getElementById('map').createSVGPoint();
+  const path = add('fx', 'path', { fill: 'none' }), point = document.getElementById('map').createSVGPoint();
   const inside = (p, x, y) => { point.x = x; point.y = y; return document.getElementById('p' + p).isPointInFill(point); };
   const drawn = (d, scale) => { path.setAttribute('d', d); const n = path.getTotalLength(); return { path, sea: sea >= 0, scale, n, at: k => path.getPointAtLength(n * k) }; };
   if (sea >= 0) {
@@ -295,7 +295,6 @@ export async function playBattle(battle, attacker, armies, show) {
   const march = async (ms, start) => {
     const kind = bySea(from, to) ? 'bateau' : 'soldat';
     way = wayBetween(from, to, kind, start); begin = start?.scale ?? .12; show.sound(way.sea ? 'sea' : 'march');
-    way.path.setAttribute('stroke-dasharray', way.n);
     troop = piece(kind, attacker);
     return run(ms, k => {
       const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; place(e, 0, k);
@@ -306,7 +305,7 @@ export async function playBattle(battle, attacker, armies, show) {
         troop.look(looks, way.sea ? row(k * ms) : STEPS[Math.floor(k * 12) % 4]);
         if (way.sea && k * ms - wake > 55 && k > .25 && k < .93) { wake = k * ms; const b = bowOf(looks, way.scale); foam(run, troop, now.x - b.x * .8 + Math.random() * 3 - 1.5, now.y - b.y * .8 + Math.random() * 2); }
       } else ready();
-      way.path.setAttribute('stroke-dashoffset', way.n * (1 - e)); troop.setAttribute('opacity', start ? 1 : Math.min(1, k * 8));
+      troop.setAttribute('opacity', start ? 1 : Math.min(1, k * 8));
     });
   };
   const ready = () => { looks = facing(way.at(1), { x: B.x, y: B.y + (way.sea ? 0 : 5) }); troop.look(looks, way.sea ? 0 : RAISED); };
@@ -337,7 +336,7 @@ export async function playBattle(battle, attacker, armies, show) {
   };
   // The next roll of the same attack: the piece is there again, without the march.
   const appear = () => {
-    way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'); way.path.setAttribute('opacity', 0); troop = piece(bySea(from, to) ? 'bateau' : 'soldat', attacker); place(1); ready();
+    way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'); troop = piece(bySea(from, to) ? 'bateau' : 'soldat', attacker); place(1); ready();
     return run(130, k => troop.setAttribute('opacity', k));
   };
   let a = armies[from], d = armies[to], kind = machineFor(from, to, a), machine = null, start;
@@ -394,7 +393,7 @@ export async function playBattle(battle, attacker, armies, show) {
     const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(c => Math.hypot(c[0] - q.x, c[1] - q.y)));
     const spill = add('spill', 'g', {}, `<clipPath id="spillclip"><path d="${SHAPES[to]}"/></clipPath><g clip-path="url(#spillclip)"><circle cx="${q.x}" cy="${q.y}" r="0" fill="${colour}" fill-opacity=".82"/><circle cx="${q.x}" cy="${q.y}" r="0" fill="none" stroke="#fff3d6" stroke-width="1.6" stroke-opacity=".8"/></g>`);
     const rings = spill.querySelectorAll('circle');
-    if (!await run(620, k => { const r = far * ease(k); rings.forEach(c => c.setAttribute('r', r)); if (troop && stays) { if (k > .1) troop.look(looks, 0); way.path.setAttribute('opacity', 1 - k); } else if (troop) { place(1, Math.min(1, k * 1.6) * (way.sea ? .12 : 1)); troop.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); way.path.setAttribute('opacity', 1 - k); } })) return false;
+    if (!await run(620, k => { const r = far * ease(k); rings.forEach(c => c.setAttribute('r', r)); if (troop && stays) { if (k > .1) troop.look(looks, 0); } else if (troop) { place(1, Math.min(1, k * 1.6) * (way.sea ? .12 : 1)); troop.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); } })) return false;
     if (stays) kept = machine ? { node: machine.node, spot: machine.spot, machine: true, from, to } : { node: troop, spot: { x: way.at(1).x, y: way.at(1).y, scale: way.scale } };
     else troop?.remove();
     way?.path.remove();
@@ -403,7 +402,7 @@ export async function playBattle(battle, attacker, armies, show) {
     const dim = now => { const k = Math.min(1, (now - fade) / ms); spill.setAttribute('opacity', 1 - k); k < 1 && spill.isConnected ? requestAnimationFrame(dim) : spill.remove(); };
     requestAnimationFrame(dim);
   } else if (troop) {
-    if (!await run(300, k => { troop.setAttribute('opacity', 1 - k); way.path.setAttribute('opacity', 1 - k); place(1 - .3 * k); })) return false;
+    if (!await run(300, k => { troop.setAttribute('opacity', 1 - k); place(1 - .3 * k); })) return false;
     troop.remove(); way.path.remove();
   }
   return me === current;
