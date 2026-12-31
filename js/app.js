@@ -4,6 +4,7 @@ import { REGIONS, PROVINCES, SEA } from './map-data.js';
 import { SHAPES, REGION_SHAPES } from './map-shapes.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
+import * as dice from './dice.js';
 import * as scene from './scene.js';
 import { sound, setSound } from './sound.js';
 import { blank, record, luck } from './stats.js';
@@ -105,6 +106,11 @@ function show(result, type) {
     keep: trail !== null || !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
     pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
+    cast: (roll, quick) => {
+      const act = $('act'), d = dice.cast({ ...diceSpot(fight), host: $('game'), before: $('hud'), attack: roll.attack, defend: roll.defend, quick, colours: [attacker, fight.defender].map(k => DICE[k]), hit: (force, knock) => sound(knock ? 'knock' : 'bounce', force) });
+      if (d && !quick) { act.hidden = false; act.innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3><div class="dice"></div>`; }
+      return d;
+    },
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
   })).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
@@ -389,6 +395,21 @@ function message() {
   }
 }
 const FRAME = ['#e0474a', '#4a86d8', '#ece4d2'];
+// The dice on the map: the players' colours, and the clear place nearest to the battle.
+const DICE = [{ paint: '#d3242b', pip: '#fff6e4' }, { paint: '#2a68cc', pip: '#fff6e4' }, { paint: '#f3ecdc', pip: '#33261a' }];
+function diceSpot({ from, to }) {
+  const box = e => { const r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tokens = PROVINCES.map((_, p) => box($('t' + p))), home = $('game').getBoundingClientRect();
+  const A = tokens[from], B = tokens[to], mid = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }), a = mid(A), b = mid(B), size = Math.max(32, Math.min(56, Math.min(A.width, A.height) * 1.05)), w = size * 2.6, h = size * 1.75;
+  const panels = ['hud', 'act', 'zoom'].map(k => box($(k))).filter(Boolean), over = (r, x, y, w, h) => Math.max(0, Math.min(r.right, x + w) - Math.max(r.left, x - w)) * Math.max(0, Math.min(r.bottom, y + h) - Math.max(r.top, y - h)) / (size * size);
+  let best = null;
+  for (let far = 2.2; far <= 6.4; far += .7) for (let i = 0; i < 20; i++) {
+    const x = (a.x + b.x) / 2 + Math.cos(i * Math.PI / 10) * far * size, y = (a.y + b.y) / 2 + Math.sin(i * Math.PI / 10) * far * size;
+    const out = Math.max(0, home.left + w - x, x + w - home.right) + Math.max(0, home.top + h - y, y + h - home.bottom);
+    const cost = far * .5 + out / 6 + panels.reduce((t, r) => t + 5 * over(r, x, y, w, h), 0) + tokens.reduce((t, r, p) => t + (r ? (p === from || p === to ? 9 : .55) * over(r, x, y, w, p === to ? h + size : h) : 0), 0);
+    if (!best || cost < best.cost) best = { cost, x, y };
+  }
+  return { x: best.x - home.left, y: best.y - home.top, size, from: { x: a.x - b.x, y: a.y - b.y } };
+}
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const die = (n, side) => `<svg class="die" viewBox="0 0 34 34" role="img" aria-label="${n}"><rect width="34" height="34" rx="7" fill="${TINT[side]}"/>${PIPS[n].map(k => `<circle cx="${8.5 + (k - 1) % 3 * 8.5}" cy="${8.5 + Math.floor((k - 1) / 3) * 8.5}" r="3" fill="${EDGE[side]}"/>`).join('')}</svg>`;
 // Dice in pairs, highest against highest. The losing die of each pair is faded.

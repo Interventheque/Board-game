@@ -3,6 +3,7 @@
 import { PROVINCES, SEA } from './map-data.js';
 import { SHAPES } from './map-shapes.js';
 import { PLACES } from './places.js';
+import { FULL, clear as clearDice } from './dice.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ease = k => 1 - (1 - k) ** 3;
@@ -15,7 +16,7 @@ export function release() {
   const node = kept?.node; kept = null;
   node?.animate([{ opacity: 1 }, { opacity: 0 }], 350).finished.catch(() => {}).then(() => node.remove());
 }
-export const cancel = () => { current++; kept = null; flight?.cancel(); document.querySelectorAll('#fx > *, #spill > *').forEach(n => n.remove()); };
+export const cancel = () => { current++; clearDice(); kept = null; flight?.cancel(); document.querySelectorAll('#fx > *, #spill > *').forEach(n => n.remove()); };
 export const skip = () => { hurry = true; flight?.finish(); };
 
 function add(layer, tag, attrs, inner = '') {
@@ -262,7 +263,7 @@ function siege(kind, from, to, side, run, show) {
   };
 }
 
-// battle: the event from rules.js. show: { pace(), shake(p), sound(name), colour(side), dice(roll, final), count(p, n), loss(p, n), gone(p), march }
+// battle: the event from rules.js. show: { pace(), shake(p), sound(name), colour(side), dice(roll, final), cast(roll, quick): dice thrown on the map, or null, count(p, n), loss(p, n), gone(p), march }
 // Resolves to false when the scene was cancelled.
 export async function playBattle(battle, attacker, armies, show) {
   const me = ++current; hurry = false;
@@ -357,16 +358,18 @@ export async function playBattle(battle, attacker, armies, show) {
   const rolls = battle.history;
   for (const [i, roll] of rolls.entries()) {
     const last = i === rolls.length - 1;
-    show.sound('dice');
-    let face = -1; const spin = ms => k => { const f = Math.floor(k * ms / 65); if (f !== face && k < 1) { face = f; show.dice(roll, true); } };
+    // Dice on the map take their time for the first roll; in a long attack the next ones only tumble where they lie.
+    const thrown = show.cast?.(roll, i > 0), first = thrown && !i;
+    if (!thrown) show.sound('dice');
+    let face = -1; const spin = ms => thrown ? k => thrown.step(k * ms, ms) : k => { const f = Math.floor(k * ms / 65); if (f !== face && k < 1) { face = f; show.dice(roll, true); } };
     const result = () => {
-      show.dice(roll, false); a -= roll.lostA; d -= roll.lostD;
+      thrown?.verdict(); if (last) thrown?.leave(rolls.length > 1 ? 700 : 1100); show.dice(roll, false); a -= roll.lostA; d -= roll.lostD;
       if (roll.lostA) { show.count(from, a); show.loss(from, roll.lostA); }
       if (roll.lostD) { if (d > 0) show.count(to, d); show.loss(to, roll.lostD); }
     };
     if (machine) {
       // The stone lands as the dice stop.
-      const ms = rolls.length > 1 ? Math.max(300, Math.min(950, 5200 / rolls.length)) : 1150;
+      const ms = first ? FULL : rolls.length > 1 ? Math.max(300, Math.min(950, 5200 / rolls.length)) : 1150;
       if (!await machine.shoot(ms, spin(ms))) return false;
       result(); machine.burst(roll.lostD > 0); if (!d) show.gone(to);
       if (!await run(last ? 620 : ms * .3)) return false;
@@ -378,12 +381,12 @@ export async function playBattle(battle, attacker, armies, show) {
       }
       continue;
     }
-    const each = rolls.length > 1 ? Math.max(170, Math.min(520, 2200 / rolls.length)) : 750, tumble = rolls.length > 1 ? Math.min(180, each * .45) : 480;
+    const each = rolls.length > 1 ? Math.max(170, Math.min(520, 2200 / rolls.length)) : 750, tumble = first ? FULL : thrown ? Math.max(260, each * .6) : rolls.length > 1 ? Math.min(180, each * .45) : 480;
     // One blow lands as the dice stop. A single roll is a longer exchange. When the rolls go fast, a ship rams every second time.
     const single = rolls.length === 1, blow = !way.sea || each > 300 || i % 2 === 0 || last;
     if (!await fight(tumble, blow ? [tumble] : [], spin(tumble))) return false;
     result(); if (way.sea) show.sound(single ? 'fight' : 'sword');
-    if (!await fight(last ? Math.max(each, single ? 900 : 520) : each - tumble, single && !way.sea ? [170, 330, 570] : [], undefined, last && roll.lostA > 0)) return false;
+    if (!await fight(last ? Math.max(each, single ? 900 : 520) : Math.max(110, each - tumble), single && !way.sea ? [170, 330, 570] : [], undefined, last && roll.lostA > 0)) return false;
   }
   const stays = battle.conquered && show.keep && !bySea(from, to);
   if (!stays) machine?.leave();
