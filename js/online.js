@@ -41,10 +41,11 @@ const TROUBLE = {
 // ---------- the connection
 class Game {
   constructor(code, token) {
-    Object.assign(this, { code, token, side: -1, seats: [], here: [], seq: -1, inbox: [], online: false, waiting: false, closed: false, tries: 0, started: false });
+    Object.assign(this, { code, token, side: -1, seats: [], left: [], robots: [], seq: -1, inbox: [], online: false, waiting: false, closed: false, tries: 0, started: false });
     this.wake = () => document.visibilityState === 'visible' && this.check();
     document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake);
-    this.beat = setInterval(this.wake, 25000);
+    // While someone else has to play, also ask whether they are still there.
+    this.beat = setInterval(() => { this.wake(); if (this.online && this.started && document.visibilityState === 'visible' && ui.waiting()) this.ws?.send('{"t":"qui"}'); }, 25000);
     this.connect();
   }
   connect() {
@@ -85,9 +86,17 @@ class Game {
       this.waiting = false; this.seq = m.steps.at(-1).seq; this.inbox.push(...m.steps);
       return ui.steps();
     }
-    if (m.t === 'presents') { this.here = m.here; return this.started ? ui.status() : undefined; }
+    if (m.t === 'presents') {
+      this.robots = m.robots; this.left = m.left.map(ms => ms === null ? null : Date.now() + ms);
+      clearTimeout(this.soon); const next = Math.min(...this.left.filter(t => t > Date.now()));
+      if (next < Infinity) this.soon = setTimeout(() => ui.status(), next - Date.now() + 500);
+      return this.started ? ui.status() : undefined;
+    }
     if (m.t === 'refus') { this.waiting = false; ui.refused(m.code); }
   }
+  isAway(side) { return (this.left[side] ?? null) !== null && !this.inbox.length; }
+  canReplace(side) { return this.online && this.isAway(side) && this.left[side] <= Date.now(); }
+  replace() { if (this.online && !this.waiting) this.ws.send(JSON.stringify({ t: 'robot', seq: this.seq })); }
   // One move at a time: the server answers before the next one leaves.
   play(action) {
     if (!this.online || this.waiting || this.inbox.length) return false;
@@ -95,7 +104,7 @@ class Game {
   }
   again() { if (this.online) this.ws.send(JSON.stringify({ t: 'revanche' })); }
   leave() {
-    this.closed = true; clearTimeout(this.retry); clearTimeout(this.pong); clearInterval(this.beat);
+    this.closed = true; clearTimeout(this.retry); clearTimeout(this.pong); clearTimeout(this.soon); clearInterval(this.beat);
     document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake);
     const ws = this.ws; this.ws = null; try { ws?.close(); } catch {}
     if (game === this) game = null;

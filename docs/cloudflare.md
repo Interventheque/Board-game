@@ -18,6 +18,7 @@ Ensuite, chaque changement ajouté à la branche `main` sur GitHub est mis en li
 - **Jouer en ligne**, puis **Créer une partie**, puis **Envoyer l'invitation**. La partie commence quand tout le monde est arrivé.
 - On peut fermer le jeu et revenir : **Revenir à la partie en ligne** sur l'écran de départ.
 - Un lien reçu s'ouvre dans Safari. Si le jeu est installé sur l'écran d'accueil, y entrer le code dans **Jouer en ligne**. Une place déjà prise dans Safari se déplace avec **Menu**, **Changer d'appareil**.
+- Si un joueur est absent depuis 3 minutes et que c'est son tour, les autres peuvent toucher **Laisser un robot jouer**. Il reprend sa place dès qu'il revient.
 - Une partie à laquelle personne ne touche pendant 30 jours est effacée.
 
 ## Limites du plan gratuit

@@ -63,3 +63,19 @@ for (const [third, cards] of [['neutral', 'soldiers'], ['bot', 'soldiers'], ['hu
     R.start(room, rng); R.deal(room, rng); assert.ok(!R.finished(room), 'a rematch starts afresh');
   }
 });
+
+test('a robot fills in for an absent player, one turn at a time when nobody is left', () => {
+  const { room, rng } = open('human', 3); const quick = () => R.act(room, room.state.turn, { type: 'autoSetup' }, rng);
+  quick(); quick(); quick(); assert.equal(room.state.phase, 'reinforce');
+  const absent = room.state.turn, round = room.state.round, steps = R.replace(room, rng);
+  assert.ok(steps.length && steps.every(x => x.by === absent)); assert.equal(room.state.round, round + 1);
+  // It keeps playing on its own while a real player is still there.
+  while (room.state.turn !== absent && !room.seats[room.state.turn].robot && !R.finished(room)) {
+    const done = R.act(room, room.state.turn, botMove(room.state), rng);
+    if (done.some(x => x.by === absent)) break;
+  }
+  assert.notEqual(room.state.turn, absent);
+  // Everyone away: each request plays a single turn.
+  for (const x of room.seats) x.robot = true;
+  const before = room.state.round; R.replace(room, rng); assert.ok(R.finished(room) || room.state.round === before + 1);
+});

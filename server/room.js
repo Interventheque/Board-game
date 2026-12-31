@@ -18,8 +18,9 @@ export function createRoom(code, { third, cards } = {}) {
   const sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
   return {
     version: 1, code, cards: cards === 'sets' ? 'sets' : 'soldiers',
-    seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false })),
+    seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
     seq: 0, state: null, stats: null, lost: [],
+    gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
   };
 }
 // Takes the first free seat. Returns null when there is none.
@@ -50,7 +51,7 @@ export const stepFor = (step, side) => ({ ...step, state: view(step.state, side)
 export function start(room, rng = random) {
   room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards });
   room.stats = blank(); room.lost = []; room.seq++;
-  for (const x of room.seats) x.quick = false;
+  for (const x of room.seats) x.quick = x.robot = false;
 }
 export const deal = (room, rng = random) => [apply(room, { type: 'deal' }, rng), ...advance(room, rng)];
 
@@ -67,11 +68,15 @@ function apply(room, action, rng) {
 }
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 // Plays for the robots, and for players who asked for a quick setup, until a person has to decide.
-function advance(room, rng) {
-  const steps = [];
+// `side`: an absent player whose turn is played at least once. Otherwise robots stop filling in
+// when no real player is left, so that nobody comes back to a finished game.
+function advance(room, rng, side = -1) {
+  const steps = [], began = room.state.turn;
+  const filled = s => s.turn === side || room.seats.some((x, k) => x.kind === 'human' && !x.robot && s.owner.includes(k));
   while (!finished(room)) {
     const s = room.state, seat = room.seats[s.turn];
-    if (seat.kind === 'bot') steps.push(apply(room, botMove(s), rng));
+    if (side >= 0 && s.turn !== began) side = -1;
+    if (seat.kind === 'bot' || seat.robot && filled(s)) steps.push(apply(room, botMove(s), rng));
     else if (s.phase === 'setup' && seat.quick) steps.push(apply(room, { type: 'place', p: pick(G.owned(s, s.step.own ? s.turn : s.sides.indexOf('neutral')), rng) }, rng));
     else break;
   }
@@ -84,6 +89,12 @@ function clean(a) {
   if (a?.all === true) out.all = true;
   if (Array.isArray(a?.cards)) out.cards = a.cards.slice(0, 40);
   return out;
+}
+// A robot plays for an absent player, from where they stopped, until they come back.
+export function replace(room, rng = random) {
+  if (!room.state || finished(room) || room.seats[room.state.turn].kind !== 'human') throw new G.RuleError('wrongPhase');
+  const side = room.state.turn; room.seats[side].robot = true;
+  return advance(room, rng, side);
 }
 // A move asked by one player. Returns the steps to show, or throws RuleError.
 export function act(room, side, action, rng = random) {

@@ -30,6 +30,7 @@ const isBot = side => s.sides[side] === 'bot';
 // Online, `net` is the connection and this device plays only one side. See online.js.
 let net = null;
 const away = side => isBot(side) || !!net && side !== net.side;   // played by a robot or on another device
+const auto = side => isBot(side) || !!net?.robots[side];   // a robot, or one filling in for an absent player
 const me = () => net ? net.side : s.turn;
 const beaten = () => net ? s.winner !== net.side : isBot(s.winner) && people().length === 1;
 const pace = side => motion * (net?.inbox.length > 6 || fast && away(side) ? .3 : 1);
@@ -137,7 +138,7 @@ function nextStep() {
   if (busy || dlg.open || hidden.size) return;
   const step = net.inbox[0], from1 = net;
   if (!step) { if (later.length && net.online && !net.waiting) { const a = later.shift(); if (!away(s.turn)) move(a); else later = []; } return; }
-  const mine = step.by === net.side, robot = isBot(step.by), hurry = fast || net.inbox.length > 40;
+  const mine = step.by === net.side, robot = auto(step.by), hurry = fast || net.inbox.length > 40;
   const go = () => {
     if (net !== from1 || net.inbox[0] !== step) return;
     net.inbox.shift();
@@ -160,6 +161,7 @@ const NET = {
   found: () => { if (dlg.open && dlg.querySelector('.hero')) { keepNames(); showStart(); } },
   leave() { net = null; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random); if (old) names = old.names; fresh(); draw(); showStart(); },
   steps: () => nextStep(),
+  waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
   status: () => { if (net?.started && !busy) draw(); },
   refused(code) { later = []; note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
@@ -171,6 +173,7 @@ const NET = {
       net.inbox.unshift({ seq: m.seq, by: s.turn, type: 'deal', state: s, events: [] });
       s = { ...s, phase: 'deal', owner: s.owner.map(() => G.NOBODY), armies: s.armies.map(() => 0) };
     }
+    if (m.back) note = 'Un robot a joué pendant votre absence.';
     draw(); if (s.phase === 'deal') showFirst();
     if (s.phase === 'over') showWin();
     else if (s.phase !== 'deal' && !s.owner.includes(net.side)) showOut();
@@ -278,12 +281,14 @@ function tap(p) {
 }
 
 // ---------- panels
+// The absent player that everyone is waiting for.
+const waitingFor = () => !!net && !busy && away(s.turn) && !isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal' && net.isAway(s.turn);
 function message() {
   if (note) return note;
   const f = from !== null && name(from);
   if (hidden.size) return 'Les provinces sont distribuées au hasard…';
   if (net && !net.online) return 'Connexion perdue. Nouvel essai…';
-  if (net && away(s.turn) && !isBot(s.turn) && s.phase !== 'over' && net.here[s.turn] === false && !net.inbox.length) return `${who(s.turn)} n’est pas en ligne. La partie attend son retour.`;
+  if (waitingFor()) return `En attente de ${who(s.turn)}, qui n’est pas en ligne.${net.canReplace(s.turn) ? ' Un robot peut jouer en attendant son retour.' : ''}`;
   if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return { setup: 'Place ses armées.', reinforce: `Place ${armies(s.reinforcements)}.`, attack: 'Cherche une attaque.', occupy: `Prend ${s.occupy && name(s.occupy.to)}.`, fortify: 'Déplace ses armées.' }[s.phase];
   switch (s.phase) {
     case 'deal': return 'La carte est vide. Distribuez les provinces.';
@@ -351,13 +356,15 @@ function draw(wake = true) {
     const next = s.phase !== 'deal' && s.phase !== 'over' && !hidden.size && G.isPlaying(s, side) ? `<em>+${G.income(s, side).total}</em>` : '';
     return `<button class="score${side === s.turn ? ' on' : ''}" data-side="${side}" ${next ? '' : 'disabled'}>${badge(side)}<span><b>${esc(who(side))}${next}</b>${mine.length} prov. · ${mine.reduce((t, p) => t + s.armies[p], 0)} arm.</span></button>`;
   }).join('');
-  $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)} · ${PHASES[s.phase]}`;
+  $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)}${net?.robots[s.turn] && s.phase !== 'over' ? ' (robot)' : ''} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
   const m = $('main'), hand = s.hands[me()].length - (inAir === me() ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = away(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
   m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
   m.className = s.phase === 'setup' || s.phase === 'reinforce' && s.reinforcements && !forced ? '' : 'gold';
   if (bot) { m.textContent = fast ? 'Ralentir' : 'Accélérer'; m.className = ''; }
-  m.hidden = bot ? !isBot(s.turn) : s.phase === 'occupy' || !!net && s.phase === 'deal';
+  const offer = waitingFor() && net.canReplace(s.turn);
+  if (offer) { m.textContent = 'Laisser un robot jouer'; m.className = 'gold'; }
+  m.hidden = bot ? !offer && !auto(s.turn) : s.phase === 'occupy' || !!net && s.phase === 'deal';
   m.disabled = hidden.size > 0 || !bot && s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
   $('undo').hidden = bot || s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
   $('cards').hidden = early || bot && !net || !!net && s.phase === 'over'; $('cards').textContent = s.phase === 'over' ? 'Résumé' : `Cartes (${hand})`;
@@ -407,6 +414,7 @@ $('scores').onclick = e => {
   open(`<h2>Prochains renforts de ${esc(who(side))}</h2><p>Une armée par groupe de 3 provinces, au moins 3, plus les régions entières. Les cartes s’ajoutent à ce total.</p>${incomeTable(G.income(s, side))}<div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
 };
 $('main').onclick = () => {
+  if (waitingFor()) return net.canReplace(s.turn) && net.replace();
   if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
   if (busy) return;
   if (s.phase === 'deal') deal();
