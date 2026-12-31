@@ -237,9 +237,12 @@ function nextStep() {
     if (net !== from1 || net.inbox[0] !== step) return;
     net.inbox.shift(); shownSeq = step.seq;
     if (step.type === 'deal') return showDeal(() => show(step, step.type));
-    const won = s.phase === 'occupy' && mine ? s.occupy : null;
+    const won = s.phase === 'occupy' && mine ? s.occupy : null, asked = stepSince, wants = next; next = [];
     show(step, step.type);
-    if (won && s.phase === 'attack' && !plan) attackFrom(won);
+    if (won && s.phase === 'attack' && !plan) {
+      attackFrom(won); stepSince = asked;   // the board may still show the question when the next touches are made
+      for (const p of wants) if (p !== from || to !== null) tap(p);
+    }
   };
   const fight = step.events.find(e => e.type === 'battle'); endTrail(fight ? 'attack' : step.type, fight?.from);
   if (fight && !mine && (from !== fight.from || to !== fight.to)) {
@@ -269,7 +272,7 @@ const NET = {
   steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
   refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
-    stopScene(); fresh(); later = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
+    stopScene(); fresh(); later = []; next = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
     s = m.state; names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
@@ -491,10 +494,18 @@ function showShare() {
 }
 // A touch on the board, received by the phone of the player to move.
 let stepSince = 0;   // the position where this step of the turn began: a touch made on an older map says nothing about it
+let next = [];   // provinces touched while the game asks how many armies advance
 function touch(p, seen) {
   if (seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
   if (dlg.open) { if (locked) return; dlg.close(); }
-  if (p === null || PROVINCES[p]) tap(p);
+  if (p !== null && !PROVINCES[p]) return;
+  // Going on with the next attack answers the question: the armies shown advance, all of them unless the player chose fewer.
+  // The province they come from leaves it open, as with none left there it could not attack again.
+  if (s.phase === 'occupy' && !plan) {
+    if (p === null || p === s.occupy.from && !next.length && !net.waiting) return;
+    next.push(p); move({ type: 'occupy', n: amount }); return;
+  }
+  tap(p);
 }
 const sendAim = () => { if (isPhone() && !busy && !away(s.turn)) net.aim({ at: shownSeq, from, to, amount: s.phase === 'reinforce' ? step : s.phase === 'setup' ? 1 : amount, plan: plan && { start: plan.start, path: plan.path, taken: plan.taken ?? 0, running: plan.running } }); };
 // The one switch between the three looks: the ordinary screen, the board, a phone.
