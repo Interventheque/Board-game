@@ -156,6 +156,7 @@ dialog .start { width: 100%; min-height: 58px; margin-top: 16px; font-size: 22px
 @media (max-width: 700px) {
   .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; border: 0; border-right: 2px solid var(--edge); }
   .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; }
+  dialog .opts.sounds { grid-template-columns: minmax(0, 1fr); }
 }
 .seg { display: flex; }
 dialog .seg button { border-radius: 0; margin-left: -1.5px; font-size: 16px; padding: 6px 11px; }
@@ -165,6 +166,10 @@ dialog .seg button[aria-pressed=true] { background: var(--wine); color: #fff3d6;
 .hero h1 { background: var(--wine); color: var(--gold); border: 2px solid var(--gold); border-radius: 8px; font-size: 46px; letter-spacing: .12em; padding: 8px 18px 6px 24px; }
 dialog .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 dialog .opts button { text-align: left; font-weight: 500; font-size: 15px; line-height: 1.2; padding: 9px 12px; color: var(--ink); }
+/* Families of sounds: each has a small switch at its right. */
+dialog .sounds { margin-top: 10px; } dialog .sounds button { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+dialog .sounds button::after { content: ''; flex: none; box-sizing: border-box; width: 44px; height: 26px; border-radius: 13px; border: 1.5px solid #9b8a72; background: radial-gradient(circle at 11.5px 50%, #fffdf6 8.5px, #0000 9.2px) #a99a84; }
+.sounds button[aria-checked=true]::after { border-color: var(--wine); background: radial-gradient(circle at 29.5px 50%, #fffdf6 8.5px, #0000 9.2px) var(--wine); }
 .opts b { display: block; font-size: 17px; font-weight: 800; }
 dialog .opts button[aria-pressed=true] { background: var(--wine); color: #fff3d6; border-color: var(--wine); }
 .who { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
