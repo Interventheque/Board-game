@@ -389,7 +389,7 @@ export async function playBattle(battle, attacker, armies, show) {
   if (!stays) machine?.leave();
   // 3. The conquest, or the retreat
   if (battle.conquered) {
-    show.gone(to); show.sound('conquest');
+    show.gone(to); if (show.province) show.sound('conquest');
     const q = entry(from, to), b = document.getElementById('p' + to).getBBox();
     const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(c => Math.hypot(c[0] - q.x, c[1] - q.y)));
     const spill = add('spill', 'g', {}, `<clipPath id="spillclip"><path d="${SHAPES[to]}"/></clipPath><g clip-path="url(#spillclip)"><circle cx="${q.x}" cy="${q.y}" r="0" fill="${colour}" fill-opacity=".82"/><circle cx="${q.x}" cy="${q.y}" r="0" fill="none" stroke="#fff3d6" stroke-width="1.6" stroke-opacity=".8"/></g>`);

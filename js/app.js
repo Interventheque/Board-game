@@ -80,7 +80,15 @@ function move(action) {
   if (net) { if (!net.play(action) && action.type === 'place' && later.length < 40) later.push(action); return false; }
   return show(result, action.type);
 }
+// Only the greatest event of a move is heard: the end of the game, then a whole region, then a province.
+let greatest = '';
+function greatestOf({ state, events }) {
+  const gone = events.filter(e => e.type === 'eliminated').map(e => e.player);
+  if (state.phase === 'over' || (net ? gone.includes(net.side) : gone.some(p => s.sides[p] === 'human') && !people().some(p => state.owner.includes(p)))) return 'end';
+  return G.regionsHeld(state, s.turn).length > G.regionsHeld(s, s.turn).length ? 'region' : 'province';
+}
 function show(result, type) {
+  greatest = greatestOf(result);
   const fight = result.events.find(e => e.type === 'battle');
   for (const e of result.events) record(stats, e, s.turn, s.round);
   if (type === 'undo') sound('unplace');
@@ -92,7 +100,7 @@ function show(result, type) {
     keep: !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
     pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
-    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, gone: p => $('t' + p).classList.add('gone'),
+    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
   }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
 }
@@ -124,7 +132,7 @@ function settle(result, fight) {
   draw();
   save();
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
-  if (drew !== null) joinPack(drew);
+  if (drew !== null && won === null) joinPack(drew);
   if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory'); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player)) showTurn(turn);
   if (plan && s.turn !== before.turn) { plan = null; scene.release(); draw(); }
   if (plan?.running) planTimer = setTimeout(goOn, motion ? 120 * motion : 550);
@@ -244,7 +252,7 @@ function onBattle(b, marks, machine) {
   if (b.conquered) { from = b.to; to = null; if (s.phase === 'occupy') from = b.from; }
   else if (s.armies[b.from] < 2) { to = null; }
   if (!marks) return;
-  sound('dice'); sound({ catapulte: 'smash', galere: 'ignite' }[machine] ?? 'fight'); if (b.conquered) sound('conquest');
+  sound('dice'); sound({ catapulte: 'smash', galere: 'ignite' }[machine] ?? 'fight'); if (b.conquered && greatest === 'province') sound('conquest');
   if (b.lostA) lossMark(b.from, b.lostA);
   if (b.lostD) lossMark(b.to, b.lostD);
 }
@@ -476,7 +484,7 @@ function drawRegions() {
     line.style.stroke = o === null ? 'none' : TINT[o]; shield.classList.toggle('held', o !== null);
     shield.querySelector('.body').style.fill = o === null ? '' : `url(#g${o})`; shield.querySelector('.rb').style.fill = o === null ? '' : EDGE[o];
     if (o === null) { line.classList.remove('glow'); shield.classList.remove('glow'); }
-    if (fresh) sound('region');
+    if (fresh && greatest !== 'end') sound('region');
     if (fresh && motion) for (const n of [line, shield]) { n.classList.remove('glow'); void n.getBoundingClientRect(); n.classList.add('glow'); }
   });
   held = now;
@@ -599,7 +607,7 @@ function showFirst() {
         verdict.textContent = '';
       }
     }
-    verdict.innerHTML = `<strong>${esc(who(game.turn))} commence !</strong>`; sound('region');
+    verdict.innerHTML = `<strong>${esc(who(game.turn))} commence !</strong>`; sound('conquest');
     dlg.querySelector('[data-do=go]').style.visibility = '';
   })();
 }

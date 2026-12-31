@@ -97,8 +97,13 @@ export const SOUNDS = {
   ram: [.2, (c, to, t) => recording(c, to, t, 'ram', .8)],
   burn: [.5, (c, to, t) => recording(c, to, t, 'burn', .95)],
   card: [.2, (c, to, t) => hiss(c, to, t, { f: 900, end: 4200, q: 1.1, length: .24, attack: .1, level: .8 })],
-  conquest: [.9, (c, to, t) => tune(c, to, t, [[0, G4, .13], [.14, C5, .13], [.28, E5, .42]], .13)],
-  region: [.9, (c, to, t) => { tune(c, to, t, [[0, C5, .13], [.14, E5, .13], [.28, G5, .6], [.28, C5, .6]], .1); }],
+  // Three steps that do not sound alike: two drum beats for a province, a short horn call for a
+  // whole region, and the full fanfare for the end of the game only.
+  conquest: [.5, (c, to, t) => [[0, .42], [.13, .6]].forEach(([at, level]) => { tone(c, to, t + at, { f: 150, end: 62, length: .24, level }); hiss(c, to, t + at, { f: 420, length: .05, level: level * .35 }); })],
+  region: [.9, (c, to, t) => {
+    for (const at of [0, .42]) tone(c, to, t + at, { f: 120, end: 52, length: .3, level: .4 });
+    tune(c, to, t, [[0, G4, .38], [0, C4, .38], [.42, C5, .75], [.42, G4, .75]], .1);
+  }],
   defeat: [1, (c, to, t) => tune(c, to, t, [[0, C5, .3], [.32, G4, .3], [.64, C4 * 1.189, .3], [.96, C4, .9]], .12)],
   victory: [2, (c, to, t) => {
     tune(c, to, t, [[0, G4, .16], [.18, G4, .08], [.28, G4, .08], [.38, C5, .36], [.76, G4, .16], [.94, C5, .16], [1.12, E5, .36], [1.5, C5, .16], [1.68, E5, .16], [1.86, G5, 1.3]], .13);
