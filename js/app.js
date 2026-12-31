@@ -34,7 +34,7 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 
 // ---------- settings: animation speed, 0 turns them off
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
-let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, busy = false, marched = '';
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, busy = false, marched = '', inAir = null;
 try { motion = JSON.parse(localStorage.getItem(OPTIONS))?.motion ?? motion; } catch {}
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
 function stopScene() { scene.cancel(); setBusy(false); marched = ''; }
@@ -53,8 +53,6 @@ function move(action) {
     note = PROBLEMS[e.code] ?? 'Ce coup n’est pas permis.'; draw(); return false;
   }
   const fight = result.events.find(e => e.type === 'battle');
-  const drawn = result.events.find(e => e.type === 'card');
-  if (motion && drawn) { joinPack(result, drawn.player); return true; }
   if (!fight || !motion) { settle(result, fight); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
@@ -66,17 +64,13 @@ function move(action) {
   }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
 }
-// End of a turn with a conquest: the new card goes into the pack before the next player starts.
-async function joinPack(result, player) {
-  save(result.state); from = to = battle = null;
-  const moved = result.events.find(e => e.type === 'moved');
-  setBusy(true); note = `${who(player)} gagne une carte.`; draw();
-  if (moved) for (const p of [moved.from, moved.to]) { showToken(p, player, result.state.armies[p]); bump(p); }
-  const pack = isBot(player) ? $('scores').children[player] : $('cards');
-  if (!await scene.playCard(pack, motion * (fast && isBot(player) ? .3 : 1))) return;
-  if (!isBot(player)) pack.textContent = `Cartes (${result.state.hands[player].length})`;
-  pack.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 260);
-  setTimeout(() => { if (s.turn === player && busy) { setBusy(false); settle(result); } }, isBot(player) ? 60 : 420);
+// The first conquest of a turn earns a card. It flies into the pack without holding up the game.
+async function joinPack(player) {
+  if (!motion) return;
+  inAir = player; draw(false);
+  await scene.playCard(isBot(player) ? $('scores').children[player] : $('cards'), () => motion * (fast && isBot(player) ? .3 : 1));
+  inAir = null; draw(false);
+  if (s.turn === player) (isBot(player) ? $('scores').children[player] : $('cards')).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 280);
 }
 function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') lost = [];
@@ -97,7 +91,8 @@ function settle(result, fight) {
   draw();
   save();
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
-  if (won !== null) showWin(); else if (out) showOut(); else if (turn && !isBot(turn.player)) showTurn(turn, drew);
+  if (drew !== null) joinPack(drew);
+  if (won !== null) showWin(); else if (out) showOut(); else if (turn && !isBot(turn.player)) showTurn(turn);
 }
 // ---------- computer players: one move at a time, slowly enough to follow
 function wakeBot() {
@@ -258,7 +253,7 @@ function draw(wake = true) {
   }).join('');
   $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
-  const m = $('main'), hand = s.hands[s.turn].length, forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
+  const m = $('main'), hand = s.hands[s.turn].length - (inAir === s.turn ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
   m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: 'Finir le tour', over: 'Nouvelle partie' }[s.phase];
   m.className = s.phase === 'setup' || s.phase === 'reinforce' && s.reinforcements && !forced ? '' : 'gold';
   if (bot) { m.textContent = fast ? 'Ralentir' : 'Accélérer'; m.className = ''; }
@@ -366,12 +361,12 @@ function showWho() {
     <h3>3. Jouer</h3><p>${esc(who(s.turn))} commence.</p>
     <div class="row"><button class="gold" data-do="go">Distribuer les provinces</button></div>`, () => { dlg.close(); deal(); }, true);
 }
-function showTurn(e, drew) {
+function showTurn(e) {
   const i = e.income, several = people().filter(side => s.owner.includes(side)).length > 1;
   const gone = lost.filter(l => l.side === e.player && s.owner[l.p] !== e.player);
   lost = lost.filter(l => l.side !== e.player); save();
   const by = [...new Set(gone.map(l => l.by))].map(o => `${esc(who(o))} vous a pris ${[...new Set(gone.filter(l => l.by === o).map(l => name(l.p)))].join(', ')}.`).join(' ');
-  open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>${several ? `Passez l’iPad à ${esc(who(e.player))}. ` : ''}${by}${drew !== null ? ` ${esc(who(drew))} a gagné une carte.` : ''}</p>` : ''}
+  open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>${several ? `Passez l’iPad à ${esc(who(e.player))}. ` : ''}${by}</p>` : ''}
     <table class="sum"><tr><td>${i.provinces} provinces</td><td>+${i.base}</td></tr>${i.regions.map(r => `<tr><td>${REGIONS[r].name} entière</td><td>+${REGIONS[r].bonus}</td></tr>`).join('')}<tr><td>Renforts</td><td>${i.total}</td></tr></table>
     ${G.mustTrade(s) ? '<p>Vous avez 5 cartes ou plus : il faudra échanger une série.</p>' : ''}
     <div class="row"><button class="gold" data-do="close">Commencer</button></div>`, null, true);
@@ -436,7 +431,7 @@ function showRules(back) {
     <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos séries de cartes.</p>
     <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>
-    <h3>Cartes</h3><p>Si vous avez conquis au moins une province, vous gagnez une carte à la fin du tour. Les échanges se font pendant les renforts.</p>
+    <h3>Cartes</h3><p>Dès votre première conquête du tour, vous gagnez une carte. C’est une seule carte par tour. Les échanges se font pendant les renforts.</p>
     <p><b>1 ou 2 soldats :</b> échangez autant de cartes que vous voulez. Ce n’est jamais obligatoire. Le total de soldats donne les armées : ${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `${n} pour ${v}`).join(', ')}.</p>
     <p><b>Séries de 1993 :</b> trois symboles identiques, trois différents, ou deux cartes et un joker. Les séries valent 4, 6, 8, 10, 12, 15, puis 5 de plus à chaque fois, tous joueurs confondus. Si une carte montre une de vos provinces, elle reçoit 2 armées de plus, une fois par tour. Avec 5 cartes ou plus, l’échange est obligatoire.</p>
         <p style="margin-top:16px;font-size:14px">Carte : côtes de Natural Earth, relief des Terrain Tiles de Mapzen (AWS), d’après SRTM, GMTED2010 et ETOPO1.</p>

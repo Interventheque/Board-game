@@ -113,11 +113,12 @@ function startTurn(s, events) {
   Object.assign(s, { phase: 'reinforce', reinforcements: got.total, placed: [], conquered: false, cardBonusUsed: false, round: s.round + 1 });
   events.push({ type: 'turn', player: s.turn, income: got });
 }
-function endTurn(s, rng, events) {
-  if (s.conquered) {
-    if (!s.deck.length) s.deck = shuffle(s.discard.splice(0), rng);
-    if (s.deck.length) { s.hands[s.turn].push(s.deck.pop()); events.push({ type: 'card', player: s.turn }); }
-  }
+// One card per turn, as soon as the first province falls.
+function drawCard(s, rng, events) {
+  if (!s.deck.length) s.deck = shuffle(s.discard.splice(0), rng);
+  if (s.deck.length) { s.hands[s.turn].push(s.deck.pop()); events.push({ type: 'card', player: s.turn }); }
+}
+function endTurn(s, events) {
   s.turn = nextSide(s);
   startTurn(s, events);
 }
@@ -234,7 +235,9 @@ const ACTIONS = {
     } while (all && s.armies[to] > 0 && s.armies[from] > 1);
     events.push(battle);
     if (s.armies[to] > 0) return;
-    battle.conquered = true; s.conquered = true; s.owner[to] = s.turn;
+    battle.conquered = true; s.owner[to] = s.turn;
+    if (!s.conquered && nextSide(s) !== undefined) drawCard(s, rng, events);
+    s.conquered = true;
     s.occupy = { from, to, min: dice, max: s.armies[from] - 1 };
     s.phase = 'occupy';
     if (s.sides[defender] !== 'neutral' && !s.owner.includes(defender)) {
@@ -263,11 +266,11 @@ const ACTIONS = {
     need(Number.isInteger(n) && n >= 1 && n < s.armies[from], 'badNumber');
     s.armies[from] -= n; s.armies[to] += n;
     events.push({ type: 'moved', from, to, n });
-    endTurn(s, rng, events);
+    endTurn(s, events);
   },
   endTurn(s, _, rng, events) {
     need(s.phase === 'fortify', 'wrongPhase');
-    endTurn(s, rng, events);
+    endTurn(s, events);
   },
 };
 

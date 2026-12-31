@@ -56,14 +56,16 @@ test('attack: limits', () => {
   fails(s, { type: 'attack', from, to: id('Pannonia'), dice: 1 }, 'badTarget');
   s.armies[from] = 1; fails(s, { type: 'attack', from, to: id('Cisalpina'), dice: 1 }, 'needTwo');
 });
-test('conquest: move at least the dice rolled, then draw one card at the end', () => {
+test('conquest: move at least the dice rolled, one card for the first conquest of the turn', () => {
   let s = map(['Roma'], { phase: 'attack' }); const from = id('Roma'), to = id('Cisalpina');
   s.armies[from] = 8; s.armies[to] = 1;
   s = G.play(s, { type: 'attack', from, to, dice: 3 }, dice(6, 6, 6, 1)).state;
-  assert.deepEqual(s.occupy, { from, to, min: 3, max: 7 });
+  assert.deepEqual(s.occupy, { from, to, min: 3, max: 7 }); assert.equal(s.hands[0].length, 1);
   fails(s, { type: 'occupy', n: 2 }, 'badNumber'); fails(s, { type: 'occupy', n: 8 }, 'badNumber'); fails(s, { type: 'endAttack' }, 'wrongPhase');
   s = G.play(s, { type: 'occupy', n: 5 }).state;
   assert.deepEqual([s.armies[from], s.armies[to], s.owner[to], s.phase], [3, 5, 0, 'attack']);
+  const next = id('Narbonensis'); s.armies[next] = 1;
+  s = G.play(s, { type: 'attack', from: to, to: next, dice: 3 }, dice(6, 6, 6, 1)).state; s = G.play(s, { type: 'occupy', n: 3 }).state;
   s = G.play(G.play(s, { type: 'endAttack' }).state, { type: 'endTurn' }).state;
   assert.deepEqual([s.hands[0].length, s.hands[1].length, s.turn], [1, 0, 1]);
 });
@@ -103,10 +105,10 @@ test('three players: 28 armies each, one per turn; cards of an eliminated player
   assert.equal(turns, 51);
   for (const o of [0, 1, 2]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 28);
   s = map(['Roma'], { phase: 'attack', sides: three }); s.owner = s.owner.map((o, i) => i === id('Roma') ? 0 : i === id('Cisalpina') ? 1 : 2);
-  s.armies[id('Roma')] = 9; s.armies[id('Cisalpina')] = 1; s.hands = [[0, 3, 6], [1, 4, 7], [2]];
+  s.armies[id('Roma')] = 9; s.armies[id('Cisalpina')] = 1; s.hands = [[0, 3, 6], [1, 4, 7], [2]]; s.deck = s.deck.filter(c => ![0, 3, 6, 1, 4, 7, 2].includes(c));
   s = G.play(s, { type: 'attack', from: id('Roma'), to: id('Cisalpina'), dice: 3 }, dice(6, 6, 6, 1)).state;
   s = G.play(s, { type: 'occupy', n: 4 }).state;
-  assert.deepEqual([s.phase, s.hands[0].length, s.hands[1].length, s.winner], ['reinforce', 6, 0, null]);
+  assert.deepEqual([s.phase, s.hands[0].length, s.hands[1].length, s.winner], ['reinforce', 7, 0, null]);
   fails(s, { type: 'endReinforce' }, 'mustTrade');
   s = G.play(s, { type: 'trade', cards: [0, 3, 6] }).state; s = G.play(s, { type: 'place', p: id('Roma'), n: s.reinforcements }).state;
   s = G.play(G.play(G.play(s, { type: 'endReinforce' }).state, { type: 'endAttack' }).state, { type: 'endTurn' }).state;
