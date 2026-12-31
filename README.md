@@ -13,8 +13,8 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/relief.jpg` : le dessin de la carte.
 - `js/scene.js` : les animations de combat. Les soldats et les bateaux (`img/*.webp`) sont dessinés par `tools/figurines.py`.
-- `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées.
-- `js/clash.js` : huit vrais chocs d'épées, tirés de [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas (CC0).
+- `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées et la catapulte.
+- `js/recordings.js` : les sons enregistrés, tous CC0. Épées : [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas. Catapulte : montage de sons de [Kenney](https://kenney.nl) et du SFX Kit de Wyzowl.
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
 - `tests/` : vérification des règles et du robot, avec `npm test`.

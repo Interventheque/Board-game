@@ -72,11 +72,11 @@ function move(action) {
   if (!fight || !motion) { settle(result, fight); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
-  const pair = `${s.turn}/${fight.from}/${fight.to}`, attacker = s.turn;
+  const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.usesCatapult(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
   scene.playBattle(fight, attacker, s.armies, {
     pace: () => motion * (fast && isBot(attacker) ? .3 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
-    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, gone: p => $('t' + p).classList.add('gone'),
+    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, gone: p => $('t' + p).classList.add('gone'),
   }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
 }
@@ -94,7 +94,7 @@ function settle(result, fight) {
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
   let turn = null, drew = null, won = null, out = false;
   for (const e of result.events) {
-    if (e.type === 'battle') { battle = e; onBattle(e, e === fight); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
+    if (e.type === 'battle') { battle = e; onBattle(e, e === fight, scene.usesCatapult(e.from, e.to, before.armies[e.from])); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
     if (e.type === 'turn') turn = e;
     if (e.type === 'card') drew = e.player;
     if (e.type === 'win') won = e.player;
@@ -128,11 +128,11 @@ function playBot() {
   if (a.type === 'fortify') note = '';
   move(a);
 }
-function onBattle(b, marks) {
+function onBattle(b, marks, catapult) {
   if (b.conquered) { from = b.to; to = null; if (s.phase === 'occupy') from = b.from; }
   else if (s.armies[b.from] < 2) { to = null; }
   if (!marks) return;
-  sound('dice'); sound('fight'); if (b.conquered) sound('conquest');
+  sound('dice'); sound(catapult ? 'smash' : 'fight'); if (b.conquered) sound('conquest');
   if (b.lostA) lossMark(b.from, b.lostA);
   if (b.lostD) lossMark(b.to, b.lostD);
 }
@@ -169,6 +169,7 @@ function showToken(p, side, n) {
   t.dataset.key = key; t.innerHTML = `<g>${side < 0 ? '<circle r="5.5" class="free"/>' : token(side, n)}</g>`;
 }
 function bump(p) { const t = $('t' + p); t.classList.remove('bump'); void t.getBoundingClientRect(); t.classList.add('bump'); }
+function shake(p) { $('t' + p).firstChild.animate([0, -2.2, 2, -1.5, 1, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? .8 : 0}px)` })), 380 * motion); }
 function lossMark(p, n) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   g.setAttribute('transform', `translate(${PROVINCES[p].x + 9} ${PROVINCES[p].y - 6})`); g.innerHTML = `<text class="loss">−${n}</text>`;
@@ -268,15 +269,17 @@ function actPanel() {
   }
   return s.phase === 'attack' ? diceRow() : '';
 }
+// While choosing how many armies advance or move, both tokens show the result.
+const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && !isBot(s.turn) ? { from, to } : null);
+function shown(p) { const o = transfer(); return s.armies[p] + (p === o?.to ? amount : p === o?.from ? -amount : 0); }
 function draw(wake = true) {
   if (!s) return;
   const hits = choices(), focus = lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
     $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : ' hit'));
-    const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i], o = s.occupy;
-    // While choosing how many armies advance, both tokens show the result.
-    showToken(i, side, o && i === o.to ? amount : o && i === o.from ? s.armies[i] - amount : s.armies[i]); t.classList.remove('gone');
+    const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i];
+    showToken(i, side, shown(i)); t.classList.remove('gone');
     t.classList.toggle('can', !hidden.size && !isBot(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
     t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
   });
@@ -301,8 +304,8 @@ function draw(wake = true) {
   if (wake) wakeBot();
 }
 function preview() {
-  $('out').textContent = amount; const o = s.occupy;
-  if (o) { showToken(o.to, s.turn, amount); showToken(o.from, s.turn, s.armies[o.from] - amount); }
+  $('out').textContent = amount; const o = transfer();
+  if (o) for (const p of [o.from, o.to]) showToken(p, s.turn, shown(p));
 }
 $('act').addEventListener('input', e => { if (e.target.id === 'amt') { amount = +e.target.value; preview(); } });
 $('act').addEventListener('click', e => {

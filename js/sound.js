@@ -1,9 +1,9 @@
-// Sounds are made here by the browser's synthesizer, except the sword clashes,
-// which are recordings.
+// Sounds are made here by the browser's synthesizer, except the swords
+// and the catapult, which are recordings.
 // Browsers only allow sound after a touch, so the first touch turns it on.
-import { CLASHES } from './clash.js';
+import { RECORDINGS } from './recordings.js';
 
-let clashes = [], lastClash = -1;
+const recorded = {}, lastPick = {};
 let ctx = null, out = null, on = true, noise = null;
 const last = {};
 
@@ -14,7 +14,7 @@ function wake() {
   if (!ctx) {
     // 'ambient': the iPad's own music keeps playing, and its silent mode is respected.
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
-    ctx = new Audio(); out = connect(ctx); loadClashes(ctx);
+    ctx = new Audio(); out = connect(ctx); loadRecordings(ctx);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
@@ -29,22 +29,25 @@ function connect(c) {
 }
 
 // Each recording starts at its first loud sample, so that the blow lands on time.
-async function loadClashes(c) {
-  const all = await Promise.all(CLASHES.map(async text => {
-    try {
-      const buffer = await c.decodeAudioData(Uint8Array.from(atob(text), x => x.charCodeAt(0)).buffer), d = buffer.getChannelData(0);
-      let i = 0; while (i < d.length && Math.abs(d[i]) < .1) i++;
-      return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) };
-    } catch { return null; }
+async function loadRecordings(c) {
+  await Promise.all(Object.entries(RECORDINGS).map(async ([name, list]) => {
+    const all = await Promise.all(list.map(async text => {
+      try {
+        const buffer = await c.decodeAudioData(Uint8Array.from(atob(text), x => x.charCodeAt(0)).buffer), d = buffer.getChannelData(0);
+        let i = 0; while (i < d.length && Math.abs(d[i]) < .1) i++;
+        return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) };
+      } catch { return null; }
+    }));
+    recorded[name] = all.filter(Boolean);
   }));
-  clashes = all.filter(Boolean);
 }
-function clash(c, to, t, level) {
-  if (!clashes.length) return;
-  let k; do k = Math.floor(Math.random() * clashes.length); while (k === lastClash && clashes.length > 1);
-  lastClash = k;
-  const n = c.createBufferSource(), g = c.createGain(); n.buffer = clashes[k].buffer; n.playbackRate.value = .88 + Math.random() * .16;
-  g.gain.value = level; n.connect(g); g.connect(to); n.start(t, clashes[k].start);
+// Plays one of the recordings of that name, never the same one twice in a row, a little higher or lower each time.
+function recording(c, to, t, name, level) {
+  const list = recorded[name]; if (!list?.length) return;
+  let k; do k = Math.floor(Math.random() * list.length); while (list.length > 1 && k === lastPick[name]);
+  lastPick[name] = k;
+  const n = c.createBufferSource(), g = c.createGain(); n.buffer = list[k].buffer; n.playbackRate.value = .9 + Math.random() * .14;
+  g.gain.value = level; n.connect(g); g.connect(to); n.start(t, list[k].start);
 }
 
 // ---------- building blocks: all times in seconds
@@ -81,8 +84,13 @@ export const SOUNDS = {
   march: [.4, (c, to, t) => { for (let i = 0; i < 4; i++) { const at = t + i * .225; tone(c, to, at, { f: 115, end: 55, length: .14, level: .55 }); hiss(c, to, at, { f: 500, length: .06, level: .18 }); } }],
   sea: [.4, (c, to, t) => { for (let i = 0; i < 2; i++) hiss(c, to, t + i * .34, { f: 500, end: 1300, q: .7, length: .36, attack: .12, level: .8 }); tone(c, to, t, { f: 150, end: 120, length: .3, level: .07, type: 'sawtooth', attack: .08 }); }],
   // One blow, for each roll of a long battle; an exchange of blows, for a single roll.
-  sword: [.13, (c, to, t) => clash(c, to, t, .5 + Math.random() * .2)],
-  fight: [.4, (c, to, t) => [[0, .5], [.17, .42], [.31, .55], [.56, .75]].forEach(([at, level]) => clash(c, to, t + at + Math.random() * .03, level))],
+  sword: [.13, (c, to, t) => recording(c, to, t, 'clash', .5 + Math.random() * .2)],
+  fight: [.4, (c, to, t) => [[0, .5], [.17, .42], [.31, .55], [.56, .75]].forEach(([at, level]) => recording(c, to, t + at + Math.random() * .03, 'clash', level))],
+  // The catapult: the arm is pulled back, it throws, the stone shatters, and at last the machine breaks.
+  creak: [.3, (c, to, t) => recording(c, to, t, 'creak', .35)],
+  launch: [.12, (c, to, t) => recording(c, to, t, 'launch', .7)],
+  smash: [.12, (c, to, t) => recording(c, to, t, 'smash', .95)],
+  crack: [.5, (c, to, t) => recording(c, to, t, 'crack', .95)],
   card: [.2, (c, to, t) => hiss(c, to, t, { f: 900, end: 4200, q: 1.1, length: .24, attack: .1, level: .8 })],
   conquest: [.9, (c, to, t) => tune(c, to, t, [[0, G4, .13], [.14, C5, .13], [.28, E5, .42]], .13)],
   region: [.9, (c, to, t) => { tune(c, to, t, [[0, C5, .13], [.14, E5, .13], [.28, G5, .6], [.28, C5, .6]], .1); }],
@@ -100,4 +108,4 @@ export function sound(name) {
   last[name] = t; make(ctx, out, t + .005);
 }
 // For checking a sound without speakers.
-export async function render(name, seconds = 4) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadClashes(c); SOUNDS[name][1](c, connect(c), 0); return c.startRendering(); }
+export async function render(name, seconds = 4) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadRecordings(c); SOUNDS[name][1](c, connect(c), 0); return c.startRendering(); }
