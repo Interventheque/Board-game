@@ -15,7 +15,7 @@ const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const name = p => PROVINCES[p].name;
 
 // Where each region's shield sits: free space next to the region.
-const SHIELD = [[31, 97], [0, 163], [163, 178], [294, 119], [205, 190], [358, 262], [172, 241]];
+const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [361, 275], [192, 234]];
 
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
 let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
@@ -136,7 +136,7 @@ function buildMap() {
   const grad = TINT.map((c, i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${['#dd4a43', '#4a86d8', '#ffffff'][i]}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${['#6d0c10', '#0d2a5c', '#c3b696'][i]}"/></radialGradient>`).join('');
   const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" x="${p.x + (up ? 9 : 0)}" y="${up ? p.y - 9.4 : p.y + 14.4}">${p.name}</text>`; };
   map.innerHTML = `<defs>${grad}</defs><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
-    <text class="sea-name" x="214" y="225">MARE NOSTRUM</text><text class="sea-name" x="322" y="142" style="font-size:5.4px">PONTVS EVXINVS</text>
+    <text class="sea-name" x="250" y="233">MARE NOSTRUM</text><text class="sea-name" x="334" y="134" style="font-size:5.4px">PONTVS<tspan x="334" dy="7">EVXINVS</tspan></text>
     <text class="sea-name" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
@@ -147,7 +147,7 @@ function buildMap() {
       const x1 = A.x + (B.x - A.x) * k, y1 = A.y + (B.y - A.y) * k, x2 = B.x - (B.x - A.x) * k, y2 = B.y - (B.y - A.y) * k;
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
-    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.9)"><g><path class="body" d="M-12.500-9.500H12.500V1Q12.500 8 0 11.500-12.500 8-12.500 1z"/><path d="M-11.700-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.500">${r.name}</text><text class="rb" y="6.400">+${r.bonus}</text></g></g>`).join('')
+    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.85)"><g><path class="body" d="M-12.500-9.500H12.500V1Q12.500 8 0 11.500-12.500 8-12.500 1z"/><path d="M-11.700-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.500">${r.name}</text><text class="rb" y="6.400">+${r.bonus}</text></g></g>`).join('')
     + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="fx" pointer-events="none"></g>';
 }
 function showToken(p, side, n) {
