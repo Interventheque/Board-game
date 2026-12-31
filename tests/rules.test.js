@@ -47,6 +47,7 @@ test('dice: highest pairs, defender wins ties', () => {
   const go = (d, ...f) => G.play(s, { type: 'attack', from: id('Roma'), to: id('Cisalpina'), dice: d }, dice(...f)).events[0];
   let b = go(3, 6, 1, 5, 5, 5); assert.deepEqual([b.attack, b.lostA, b.lostD], [[6, 5, 1], 1, 1]);
   b = go(3, 4, 4, 4, 4, 4); assert.deepEqual([b.lostA, b.lostD], [2, 0]);
+  assert.deepEqual(b.history, [{ attack: [4, 4, 4], defend: [4, 4], lostA: 2, lostD: 0 }]);
   b = go(1, 6, 5, 2); assert.deepEqual([b.lostA, b.lostD], [0, 1]);
 });
 test('attack: limits', () => {

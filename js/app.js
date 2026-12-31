@@ -4,6 +4,7 @@ import { REGIONS, PROVINCES, SEA } from './map-data.js';
 import { SHAPES } from './map-shapes.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
+import * as scene from './scene.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'spqr-partie-1', TINT = ['#a3181d', '#1a4a94', '#ece4d2'], EDGE = ['#fff3d6', '#fff3d6', '#33261a'];
@@ -31,23 +32,45 @@ const PROBLEMS = {
 const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs'];
 const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts', attack: 'Attaque', occupy: 'Conquête', fortify: 'Fortification', over: 'Victoire' };
 
+// ---------- settings: animation speed, 0 turns them off
+const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, busy = false, marched = '';
+try { motion = JSON.parse(localStorage.getItem(OPTIONS))?.motion ?? motion; } catch {}
+const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
+function stopScene() { scene.cancel(); setBusy(false); marched = ''; }
+
 // ---------- playing a move
-function save() { try { localStorage.setItem(SAVE, JSON.stringify({ s, names, lost })); } catch {} }
+function save(state = s) { try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, lost })); } catch {} }
 function load() {
   try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; return d; } } catch {}
   return null;
 }
 function move(action) {
+  if (busy) return false;
   let result;
   try { result = G.play(s, action, random); } catch (e) {
     if (!(e instanceof G.RuleError)) throw e;
     note = PROBLEMS[e.code] ?? 'Ce coup n’est pas permis.'; draw(); return false;
   }
+  const fight = result.events.find(e => e.type === 'battle');
+  if (!fight || !motion) { settle(result, fight); return true; }
+  // The move is already saved; the screen catches up when the scene ends.
+  save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
+  const pair = `${s.turn}/${fight.from}/${fight.to}`, attacker = s.turn;
+  scene.playBattle(fight, attacker, s.armies, {
+    pace: () => motion * (fast && isBot(attacker) ? .3 : 1), colour: side => TINT[side], march: marched !== pair,
+    dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
+    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, gone: p => $('t' + p).classList.add('gone'),
+  }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
+  return true;
+}
+function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') lost = [];
+  if (s.turn !== before.turn) marched = '';
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
   let turn = null, drew = null, won = null, out = false;
   for (const e of result.events) {
-    if (e.type === 'battle') { battle = e; onBattle(e); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
+    if (e.type === 'battle') { battle = e; onBattle(e, e === fight); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
     if (e.type === 'turn') turn = e;
     if (e.type === 'card') drew = e.player;
     if (e.type === 'win') won = e.player;
@@ -56,18 +79,17 @@ function move(action) {
     if (e.type === 'eliminated') note = `${who(e.player)} n’a plus de province.`;
   }
   if (s.phase === 'over') { from = to = battle = null; note = ''; }
-  if (s.phase === 'occupy') amount = s.occupy.max;
+  if (s.phase === 'occupy') amount = isBot(s.turn) ? botMove(s).n : s.occupy.max;
   draw();
   save();
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
   if (won !== null) showWin(); else if (out) showOut(); else if (turn && !isBot(turn.player)) showTurn(turn, drew);
-  return true;
 }
 // ---------- computer players: one move at a time, slowly enough to follow
 function wakeBot() {
   clearTimeout(botTimer);
-  if (!s || dlg.open || hidden.size || s.phase === 'over' || s.phase === 'deal' || !isBot(s.turn)) return;
-  const wait = { setup: 260, reinforce: 800, attack: battle ? 1100 : 650, occupy: 700, fortify: 650 }[s.phase];
+  if (!s || busy || dlg.open || hidden.size || s.phase === 'over' || s.phase === 'deal' || !isBot(s.turn)) return;
+  const wait = { setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 }[s.phase];
   botTimer = setTimeout(playBot, fast ? 90 : wait);
 }
 function playBot() {
@@ -75,14 +97,15 @@ function playBot() {
   // Show who attacks whom before the dice are rolled.
   if (a.type === 'attack' && (from !== a.from || to !== a.to)) {
     battle = null; from = a.from; to = a.to; note = `${name(a.from)} attaque ${name(a.to)}.`; draw(false);
-    botTimer = setTimeout(() => move(a), fast ? 60 : 850); return;
+    botTimer = setTimeout(() => move(a), fast ? 60 : motion ? 200 : 850); return;
   }
   if (a.type === 'fortify') note = '';
   move(a);
 }
-function onBattle(b) {
+function onBattle(b, marks) {
   if (b.conquered) { from = b.to; to = null; if (s.phase === 'occupy') from = b.from; }
   else if (s.armies[b.from] < 2) { to = null; }
+  if (!marks) return;
   if (b.lostA) lossMark(b.from, b.lostA);
   if (b.lostD) lossMark(b.to, b.lostD);
 }
@@ -103,12 +126,18 @@ function buildMap() {
     <text class="sea-name" transform="translate(15 92) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="262" y="78" style="font-size:6px">SARMATIA</text>`
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
+    + '<g id="spill" pointer-events="none"></g>'
     + SEA.map(([a, b], i) => {
       const A = PROVINCES[a], B = PROVINCES[b], d = Math.hypot(B.x - A.x, B.y - A.y), k = 9 / d;
       const x1 = A.x + (B.x - A.x) * k, y1 = A.y + (B.y - A.y) * k, x2 = B.x - (B.x - A.x) * k, y2 = B.y - (B.y - A.y) * k;
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
-    + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="fx"></g>';
+    + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="fx" pointer-events="none"></g>';
+}
+function showToken(p, side, n) {
+  const t = $('t' + p), key = `${side}/${n}`;
+  if (t.dataset.key === key) return;
+  t.dataset.key = key; t.innerHTML = `<g>${side < 0 ? '<circle r="5.5" class="free"/>' : token(side, n)}</g>`;
 }
 function bump(p) { const t = $('t' + p); t.classList.remove('bump'); void t.getBoundingClientRect(); t.classList.add('bump'); }
 function lossMark(p, n) {
@@ -120,6 +149,7 @@ const choices = () => from === null ? [] : s.phase === 'attack' ? (s.armies[from
   : s.phase === 'fortify' ? (s.armies[from] > 1 ? G.reachable(s, from) : []) : [];
 
 map.addEventListener('click', e => {
+  if (busy) return scene.skip();
   if (!s || isBot(s.turn) || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse());
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
@@ -164,15 +194,24 @@ function message() {
 }
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const die = (n, side) => `<svg class="die" viewBox="0 0 34 34" role="img" aria-label="${n}"><rect width="34" height="34" rx="7" fill="${TINT[side]}"/>${PIPS[n].map(k => `<circle cx="${8.5 + (k - 1) % 3 * 8.5}" cy="${8.5 + Math.floor((k - 1) / 3) * 8.5}" r="3" fill="${EDGE[side]}"/>`).join('')}</svg>`;
-function diceRow() {
-  if (!battle) return '';
-  const b = battle, loss = [b.lostA && `${who(s.turn)} perd ${b.lostA}`, b.lostD && `${s.sides[b.defender] === 'neutral' ? 'les Neutres perdent' : who(b.defender) + ' perd'} ${b.lostD}`].filter(Boolean).join(', ').replace(/^l/, 'L');
+// Dice in pairs, highest against highest. The losing die of each pair is faded.
+function diceRow(b = battle, rolling = false) {
+  if (!b) return '';
+  const any = n => 1 + Math.floor(random() * 6), A = rolling ? b.attack.map(any) : b.attack, D = rolling ? b.defend.map(any) : b.defend, spin = () => rolling ? ` style="transform:rotate(${Math.round(random() * 50 - 25)}deg)"` : '';
+  const pairs = A.map((n, i) => {
+    const m = D[i], wins = n > m, cls = lose => rolling || m === undefined ? '' : lose ? ' class="lose"' : ' class="wins"';
+    return `<span class="pair${m === undefined ? ' alone' : ''}"><i${cls(!wins)}${spin()}>${die(n, s.turn)}</i>${m === undefined ? '' : `<b>${rolling ? '' : wins ? '›' : '‹'}</b><i${cls(wins)}${spin()}>${die(m, b.defender)}</i>`}</span>`;
+  }).join('') + D.slice(A.length).map(m => `<span class="pair alone"><i${spin()}>${die(m, b.defender)}</i></span>`).join('');
+  if (rolling) return `<div class="dice">${pairs}</div>`;
+  const tie = b.rolls === 1 && A.some((n, i) => n === D[i]) ? ' Égalité : le défenseur gagne.' : '';
+  const loss = [b.lostA && `${who(s.turn)} perd ${b.lostA}`, b.lostD && `${s.sides[b.defender] === 'neutral' ? 'les Neutres perdent' : who(b.defender) + ' perd'} ${b.lostD}`].filter(Boolean).join(', ').replace(/^l/, 'L');
   const other = [0, 1, 2].find(o => o !== s.turn && s.sides[o] === 'human');
   const roller = s.sides[b.defender] === 'neutral' && other !== undefined ? names[other] + ' lance pour les Neutres. ' : '';
-  return `<div class="dice roll">${b.attack.map(n => die(n, s.turn)).join('')}<span class="gap"></span>${b.defend.map(n => die(n, b.defender)).join('')}<p>${b.rolls > 1 ? `${b.rolls} lancers. ` : esc(roller)}${esc(loss)}.</p></div>`;
+  return `<div class="dice">${pairs}<p>${b.rolls > 1 ? `${b.rolls} lancers. ` : esc(roller)}${esc(loss)}.${tie}</p></div>`;
 }
 const amountRow = (min, max) => `<div class="amount"><button data-add="-1" aria-label="Moins">−</button><input id="amt" type="range" min="${min}" max="${max}" value="${amount}" aria-label="Nombre d’armées"><button data-add="1" aria-label="Plus">+</button><output id="out">${amount}</output><button class="gold" data-go="ok" style="padding:0 14px;font-size:17px">Valider</button></div>`;
 function actPanel() {
+  if (busy) return `<h3>${name(from)} contre ${name(to)}</h3><div class="dice"></div>`;
   if (isBot(s.turn) && s.phase !== 'over') return diceRow();
   if (s.phase === 'reinforce' && s.reinforcements > 1 && !G.mustTrade(s)) {
     const opt = [1, 5, 999].filter(n => n !== 5 || s.reinforcements > 5);
@@ -192,8 +231,9 @@ function draw(wake = true) {
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
     $('p' + i).setAttribute('class', 'p' + (i === focus[0] ? ' sel' : focus.includes(i) ? ' hit' : ''));
-    const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i], key = `${side}/${s.armies[i]}`;
-    if (t.dataset.key !== key) { t.dataset.key = key; t.innerHTML = `<g>${side < 0 ? '<circle r="5.5" class="free"/>' : token(side, s.armies[i])}</g>`; }
+    const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i], o = s.occupy;
+    // While choosing how many armies advance, both tokens show the result.
+    showToken(i, side, o && i === o.to ? amount : o && i === o.from ? s.armies[i] - amount : s.armies[i]); t.classList.remove('gone');
     t.classList.toggle('can', !hidden.size && !isBot(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
     t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
   });
@@ -216,11 +256,15 @@ function draw(wake = true) {
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
   if (wake) wakeBot();
 }
-$('act').addEventListener('input', e => { if (e.target.id === 'amt') { amount = +e.target.value; $('out').textContent = amount; } });
+function preview() {
+  $('out').textContent = amount; const o = s.occupy;
+  if (o) { showToken(o.to, s.turn, amount); showToken(o.from, s.turn, s.armies[o.from] - amount); }
+}
+$('act').addEventListener('input', e => { if (e.target.id === 'amt') { amount = +e.target.value; preview(); } });
 $('act').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button'); if (!b || busy) return; const d = b.dataset;
   if (d.step) { step = +d.step; draw(); }
-  if (d.add) { const i = $('amt'); amount = Math.max(+i.min, Math.min(+i.max, amount + +d.add)); i.value = amount; $('out').textContent = amount; }
+  if (d.add) { const i = $('amt'); amount = Math.max(+i.min, Math.min(+i.max, amount + +d.add)); i.value = amount; preview(); }
   if (d.go) confirmAmount();
   if (d.dice) move({ type: 'attack', from, to, ...(d.dice === 'all' ? { all: true } : { dice: +d.dice }) });
 });
@@ -229,7 +273,8 @@ function confirmAmount() {
   else move({ type: 'fortify', from, to, n: amount });
 }
 $('main').onclick = () => {
-  if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; return draw(); }
+  if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
+  if (busy) return;
   if (s.phase === 'deal') deal();
   else if (s.phase === 'setup') move({ type: 'autoSetup' });
   else if (s.phase === 'reinforce') G.mustTrade(s) ? showCards() : move({ type: 'endReinforce' });
@@ -251,8 +296,8 @@ function deal() {
     draw(); bump(p);
   }, 110);
 }
-$('undo').onclick = () => move({ type: 'undo' });
-$('cards').onclick = () => showCards();
+$('undo').onclick = () => !busy && move({ type: 'undo' });
+$('cards').onclick = () => { if (!busy) showCards(); };
 $('menu').onclick = () => showMenu();
 
 // ---------- dialogs
@@ -290,7 +335,7 @@ function showStart() {
     if (d.cards) { wish.cards = d.cards; showStart(); dlg.scrollTop = at; return; }
     if (d.seat) { wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k); showStart(); dlg.scrollTop = at; return; }
     if (d.do === 'rules') return showRules(showStart);
-    from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
+    stopScene(); from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
     if (d.do === 'resume') { s = old.s; names = old.names; lost = old.lost ?? []; dlg.close(); return draw(); }
     names = wish.sides.map((k, i) => k === 'bot' ? ROBOTS[i] : typed[i] || PLAIN[i]);
     s = G.newGame(random, wish); save(); draw(); showWho();
@@ -357,7 +402,9 @@ function showCards(shown = people().length < 2, chosen = [], bonus = null) {
 }
 function showMenu() {
   const full = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen, on = document.fullscreenElement || document.webkitFullscreenElement;
-  open(`<h2>Menu</h2><p>La partie est enregistrée sur cet iPad après chaque coup.</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}<button data-do="regions">Régions</button><button data-do="rules">Règles</button><button data-do="new">Nouvelle partie</button><button class="gold" data-do="close">Retour au jeu</button></div>`, d => {
+  open(`<h2>Menu</h2><p>La partie est enregistrée sur cet iPad après chaque coup.</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}<button data-do="regions">Régions</button><button data-do="rules">Règles</button><button data-do="new">Nouvelle partie</button><button class="gold" data-do="close">Retour au jeu</button></div>
+    <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`, d => {
+    if (d.speed) { motion = +d.speed; try { localStorage.setItem(OPTIONS, JSON.stringify({ motion })); } catch {} return showMenu(); }
     if (d.do === 'full') {
       try { const r = on ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : full.call(document.documentElement); r?.catch?.(() => {}); } catch {}
       dlg.close();

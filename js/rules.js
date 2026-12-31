@@ -225,10 +225,11 @@ const ACTIONS = {
     if (all) dice = most();
     need(Number.isInteger(dice) && dice >= 1 && dice <= most(), 'badDice');
     const defender = s.owner[to];
-    const battle = { type: 'battle', from, to, defender, rolls: 0, lostA: 0, lostD: 0, conquered: false };
+    const battle = { type: 'battle', from, to, defender, rolls: 0, lostA: 0, lostD: 0, conquered: false, history: [] };
     do {
       if (all) dice = most();
       const r = rollOnce(s, from, to, dice, rng);
+      battle.history.push(r);
       Object.assign(battle, { attack: r.attack, defend: r.defend, rolls: battle.rolls + 1, lostA: battle.lostA + r.lostA, lostD: battle.lostD + r.lostD });
     } while (all && s.armies[to] > 0 && s.armies[from] > 1);
     events.push(battle);

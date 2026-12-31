@@ -12,6 +12,7 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/bot.js` : le robot. Il suit des règles fixes, sans service extérieur.
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/map.jpg` : le dessin de la carte.
+- `js/scene.js` : les animations de combat.
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 
