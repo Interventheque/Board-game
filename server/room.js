@@ -15,10 +15,12 @@ const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => 
 const cleanName = (name, side) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 12) : '') || PLAIN[side];
 
 // third: who plays the third side, 'neutral', 'bot' or 'human'. The first two are always people.
-export function createRoom(code, { third, cards } = {}) {
+// level: how well the robot plays, 'easy' or 'normal'. The hard one can think for more than the 10 ms of
+// computing that Cloudflare's free plan allows a Worker, so it waits for a test on the real server.
+export function createRoom(code, { third, cards, level } = {}) {
   const sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
   return {
-    version: 1, code, cards: cards === 'sets' ? 'sets' : 'soldiers',
+    version: 1, code, level: level === 'easy' ? 'easy' : 'normal', cards: cards === 'sets' ? 'sets' : 'soldiers',
     seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
     seq: 0, state: null, stats: null, news: [],
     gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
@@ -43,14 +45,14 @@ export function view(s, side) {
   return { ...s, hands: s.hands.map((hand, i) => i === side ? hand : hide(hand)), deck: hide(s.deck), discard: hide(s.discard) };
 }
 export const snapshot = (room, side) => ({
-  t: 'etat', code: room.code, side, seats: seats(room), seq: room.seq,
+  t: 'etat', code: room.code, level: room.level, side, seats: seats(room), seq: room.seq,
   state: room.state && view(room.state, side), stats: room.stats, news: room.news,
 });
 export const stepFor = (step, side) => ({ ...step, state: view(step.state, side) });
 
 // Empties the map for a new game. deal() is separate so that players see the empty map first.
 export function start(room, rng = random) {
-  room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards });
+  room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards, levels: room.seats.map(() => room.level) });
   room.stats = blank(); room.news = []; room.seq++;
   for (const x of room.seats) x.quick = x.robot = false;
 }

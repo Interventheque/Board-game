@@ -8,7 +8,7 @@
 //   ui.leave()                   back to the start screen
 //   ui.open, ui.close, ui.esc, ui.badge    dialogs, from app.js
 const API = new URL('../api/', import.meta.url), KEYS = 'spqr-en-ligne';
-let ui = null, game = null, server = false, name = '', third = 'neutral';
+let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal';
 
 // Keys of the seats this device holds, newest first: [{ code, token }]
 const keys = () => { try { const l = JSON.parse(localStorage.getItem(KEYS)); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -77,7 +77,7 @@ class Game {
     if (m.t === 'inconnu') { this.leave(); forget(this.code); ui.leave(); return trouble('unknown'); }
     if (m.t === 'etat') {
       const same = this.started && m.seq === this.seq;
-      Object.assign(this, { online: true, tries: 0, waiting: false, side: m.side, seats: m.seats });
+      Object.assign(this, { online: true, tries: 0, waiting: false, side: m.side, seats: m.seats, level: m.level });
       if (!m.state) return lobby();
       if (same) return ui.steady();
       this.seq = m.seq; this.inbox = []; this.started = true;
@@ -127,20 +127,23 @@ function trouble(code, back = showOnline) {
 }
 const nameField = () => `<h3>Votre nom</h3><input type="text" id="me" maxlength="12" autocomplete="off" aria-label="Votre nom" value="${ui.esc(name)}">`;
 const readName = () => { name = document.getElementById('me')?.value.trim() ?? name; };
+const LEVELS = { easy: 'Facile', normal: 'Normal' };
 const THIRD = { human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'], bot: ['Robot', 'Deux joueurs contre un robot.'], neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'] };
 export function showOnline() {
   const typed = document.getElementById('code')?.value ?? '';
   ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes.</p>${nameField()}
     <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
+    ${third === 'bot' ? `<h3>Niveau du robot</h3><div class="seg">${Object.entries(LEVELS).map(([k, title]) => `<button data-level="${k}" aria-pressed="${k === level}">${title}</button>`).join('')}</div>` : ''}
     <div class="row"><button class="gold" data-do="create" style="flex:1">Créer une partie</button></div>
     <h3>Vous avez reçu un code ou un lien ?</h3><div class="join"><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code de la partie" aria-label="Code ou lien de la partie" value="${ui.esc(typed)}"><button data-do="join">Rejoindre</button></div>
     <div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
     if (d.third) { third = d.third; return showOnline(); }
+    if (d.level) { level = d.level; return showOnline(); }
     if (d.do === 'back') return ui.leave();
     if (d.do === 'join') { const link = readLink(document.getElementById('code').value); return link ? follow(link) : trouble('code'); }
     b.disabled = true;
-    const r = await call('parties', { name, third, cards: ui.cards() });
+    const r = await call('parties', { name, third, level, cards: ui.cards() });
     r.error ? trouble(r.error) : enter(r.code, r.token);
   }, true);
 }
@@ -174,7 +177,7 @@ function lobby() {
   ui.open(`<h2>En attente des joueurs</h2><p>Envoyez l’invitation. La partie commence dès que tout le monde est là.</p>
     <p class="code">${showCode(code)}</p>
     <div class="row" style="margin-top:8px"><button class="gold" data-do="share" style="flex:1">Envoyer l’invitation</button></div>${linkBox}
-    <ul class="who">${seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ' (robot)' : i === side ? ' (vous)' : ''}` : 'Place libre'}</span></li>`).join('')}</ul>
+    <ul class="who">${seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.level].toLowerCase()})` : i === side ? ' (vous)' : ''}` : 'Place libre'}</span></li>`).join('')}</ul>
     <div class="row"><button data-do="quit">Quitter</button></div>`, (d, b) => d.do === 'share' ? share(inviteLink(code), 'Partie de SPQR', b) : quit(d), true);
 }
 export function showDevice(back) {
