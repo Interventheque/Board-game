@@ -230,14 +230,18 @@ async function share(url, title, button) {
   catch { const i = document.getElementById('link'); i.hidden = false; i.value = url; i.focus(); i.select(); }
 }
 const linkBox = '<input type="text" id="link" readonly hidden aria-label="Lien à copier" style="margin-top:12px">';
+const backToLobby = () => { ui.close(); if (game && !game.started) lobby(); };
 function lobby() {
   const { code, seats, side } = game;
   const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.levels?.[i] ?? game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
   if (side === BOARD && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
   if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><div class="table-lobby">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
     <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), 'Partie de SPQR', b) : quit(d), true);
+  // Someone reading the guide goes on reading while the others arrive.
+  if (game.table && document.querySelector('#dlg[open] .learn')) return;
   if (game.table) return ui.open(`<h2>Vous êtes à la table</h2><p>${seats.every(x => x.taken) ? 'Regardez l’iPad : chacun y touche sa place.' : 'En attente des autres joueurs.'}</p><ul class="who">${people}</ul>
-    <div class="row">${seats.some(x => !x.taken) ? '<button data-do="add">Ajouter un joueur sur ce téléphone</button>' : ''}<button data-do="quit">Quitter</button></div>`, d => d.do === 'add' ? addPlayer() : quit(d), true);
+    <div class="row"><button class="gold" data-do="guide" style="flex:1">Voir comment jouer à la table</button></div><p style="font-size:16px;margin-top:6px">Où toucher, sur l’iPad ou sur votre téléphone. Le guide reste dans le menu.</p>
+    <div class="row">${seats.some(x => !x.taken) ? '<button data-do="add">Ajouter un joueur sur ce téléphone</button>' : ''}<button data-do="quit">Quitter</button></div>`, d => d.do === 'guide' ? ui.guide(backToLobby) : d.do === 'add' ? addPlayer() : quit(d), true);
   ui.open(`<h2>En attente des joueurs</h2><p>Envoyez l’invitation. La partie commence dès que tout le monde est là.</p>
     <p class="code">${showCode(code)}</p>
     <div class="row" style="margin-top:8px"><button class="gold" data-do="share" style="flex:1">Envoyer l’invitation</button></div>${linkBox}

@@ -30,7 +30,7 @@ Un iPad à plat sur la table montre la carte. Chaque joueur a son téléphone ou
 2. Chaque joueur ouvre l'appareil photo, vise le code et entre son nom. Deux joueurs peuvent partager un téléphone : **Ajouter un joueur sur ce téléphone**.
 3. Sur l'iPad, chacun touche sa place autour de la table. La partie commence.
 
-Dans le menu de l'iPad : changer les places, et choisir si les noms et les chiffres se tournent vers le joueur dont c'est le tour. **Tourner** tourne la carte d'un quart de tour. Si un téléphone se déconnecte, **Afficher le code QR** ramène ce joueur à sa place. **Joueurs** remplace un joueur par un robot, temporairement ou définitivement. Si une batterie meurt, **Partager ce téléphone** se trouve dans le menu d'un autre téléphone.
+Dans le menu de l'iPad : changer les places, et choisir si les noms et les chiffres se tournent vers le joueur dont c'est le tour. **Tourner** tourne la carte d'un quart de tour. Si un téléphone se déconnecte, **Afficher le code QR** ramène ce joueur à sa place. Sur chaque téléphone, le menu contient le **Guide du mode table**, et des indices disent où toucher pendant le premier tour. **Joueurs** remplace un joueur par un robot, temporairement ou définitivement. Si une batterie meurt, **Partager ce téléphone** se trouve dans le menu d'un autre téléphone.
 
 ## Limites du plan gratuit
 

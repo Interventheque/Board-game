@@ -8,12 +8,12 @@ export const markSeen = () => { try { localStorage.setItem(SEEN, '1'); } catch {
 
 const id = name => PROVINCES.findIndex(p => p.name === name);
 // A window on the map. armies: { province: [side, number] }. lit: outlined in gold. aim: outlined in white.
-function view(token, box, armies, { lit = [], aim = [], over = '' } = {}) {
+export function view(token, box, armies, { lit = [], aim = [], over = '' } = {}, place = 'class="lesson"') {
   const at = Object.entries(armies).map(([name, [side, n]]) => { const p = PROVINCES[id(name)]; const up = name === 'Magna Graecia'; return `<text class="nm" x="${p.x + (up ? 9 : 0)}" y="${up ? p.y - 9.4 : p.y + 14.4}">${name}</text><g class="t" transform="translate(${p.x} ${p.y})">${token(side, n)}</g>`; }).join('');
   const line = (names, colour) => names.map(name => `<path d="${SHAPES[id(name)]}" fill="none" stroke="${colour}" stroke-width="2.4" stroke-linejoin="round"/>`).join('');
-  return `<svg class="lesson" viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${SHAPES.map(d => `<path class="p" d="${d}"/>`).join('')}${line(lit, '#ffd75e')}${line(aim, '#fff')}${over}${at}</svg>`;
+  return `<svg ${place} viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${SHAPES.map(d => `<path class="p" d="${d}"/>`).join('')}${line(lit, '#ffd75e')}${line(aim, '#fff')}${over}${at}</svg>`;
 }
-const arrow = (a, b, bend = 8) => {
+export const arrow = (a, b, bend = 8) => {
   const A = PROVINCES[id(a)], B = PROVINCES[id(b)], d = Math.hypot(B.x - A.x, B.y - A.y), u = [(B.x - A.x) / d, (B.y - A.y) / d];
   const from = [A.x + u[0] * 10, A.y + u[1] * 10], tip = [B.x - u[0] * 11, B.y - u[1] * 11], base = [tip[0] - u[0] * 5, tip[1] - u[1] * 5], c = [(from[0] + base[0]) / 2 + u[1] * bend, (from[1] + base[1]) / 2 - u[0] * bend];
   const line = `M${from}Q${c} ${base}`, head = `M${tip}L${base[0] - u[1] * 3.4} ${base[1] + u[0] * 3.4}L${base[0] + u[1] * 3.4} ${base[1] - u[0] * 3.4}Z`;
@@ -43,12 +43,13 @@ function screens({ token, die }) {
   ];
 }
 // ui: { open, token, die }. done() is called when the player leaves.
-export function learn(ui, done, at = 0) {
-  markSeen();
-  const all = screens(ui), [title, picture, ...text] = all[at], end = at === all.length - 1;
-  ui.open(`<div class="learn"><h2>${title}</h2>${picture}${text.map(t => `<p>${t}</p>`).join('')}</div>
+export function learn(ui, done) { markSeen(); pages(ui, screens(ui), done); }
+// locked: only the buttons close it. extra: [title, action], one more button on the last screen.
+export function pages(ui, all, done, { locked = true, extra } = {}, at = 0) {
+  const go = k => pages(ui, all, done, { locked, extra }, k), [title, picture, ...text] = all[at], end = at === all.length - 1;
+  ui.open(`<div class="learn"><h2>${title}</h2>${picture}${text.map(t => `<p>${t}</p>`).join('')}${end && extra ? `<button data-do="extra">${extra[0]}</button>` : ''}</div>
     <div class="row steps">${at ? '<button data-do="before">Précédent</button>' : '<button data-do="stop">Passer</button>'}<span role="img" aria-label="Écran ${at + 1} sur ${all.length}">${all.map((_, i) => `<i class="${i === at ? 'on' : ''}"></i>`).join('')}</span><button class="gold" data-do="${end ? 'stop' : 'next'}">${end ? 'Terminé' : 'Suivant'}</button></div>`,
-  d => d.do === 'next' ? learn(ui, done, at + 1) : d.do === 'before' ? learn(ui, done, at - 1) : d.do === 'stop' && done(), true);
+  d => d.do === 'next' ? go(at + 1) : d.do === 'before' ? go(at - 1) : d.do === 'extra' ? extra[1]() : d.do === 'stop' && done(), locked);
 }
 // Offered once, the first time the game is opened.
 export function offer(ui, done) {

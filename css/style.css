@@ -331,3 +331,14 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 /* An iPad held upright, or a map turned across the screen, shows more land than was painted: its mirror goes on, off the lit map. */
 body:not(.board) .beyond { display: none; } .board #ocean { transform: translate(9px, 106px) rotate(-80deg); }
 @media (max-aspect-ratio: 1/1) { .board[data-quarter="3"] #tools { right: auto; left: calc(26px + var(--l)); } }   /* clear of the shield of Oriens */
+
+/* The guide of the table mode, and the hints of the first turn. */
+.devices { background: radial-gradient(#4a3a2c, #2a1f18); } .learn > button { width: 100%; margin-top: 10px; }
+@media (max-width: 600px) { .lesson.devices { height: auto; } .learn h2 { font-size: 23px; } .steps { flex-wrap: nowrap; } .steps button { padding-inline: 14px; } .steps span { white-space: nowrap; } .steps i { width: 7px; height: 7px; margin: 0 2px; } }
+.where { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 440px; padding: 10px 6px 10px 12px; border: 2px solid var(--gold); border-radius: 12px; background: #0006; text-align: left; font-size: 17px; line-height: 1.25; font-weight: 700; }
+.where svg { flex: none; width: 38px; height: 38px; fill: #14100d; stroke: var(--gold); stroke-width: 2.4; } .where .glass { fill: var(--gold); stroke: none; } .where span { flex: 1; }
+#pad .where button { flex: none; width: 40px; min-height: 40px; padding: 0; background: none; border: 0; font-size: 24px; }
+.mid.told > .do { display: none; }
+.foot.here .large { box-shadow: 0 0 0 4px #fff3d6, 0 0 22px var(--gold); }
+@media (min-width: 700px) and (min-height: 560px) { .where { font-size: 22px; } .where svg { width: 54px; height: 54px; } }
+@media (max-height: 480px) { .lesson.devices { height: 118px; margin-block: 8px; } }

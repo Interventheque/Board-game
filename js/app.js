@@ -9,6 +9,7 @@ import { sound, setSound, setMuted, FAMILIES } from './sound.js';
 import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
+import { tableGuide } from './table-guide.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
 import { TURNED } from './turned.js';
@@ -66,7 +67,7 @@ const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 's
 let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, muted = [], busy = false, marched = '', inAir = null;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
 setMuted(muted);
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, muted, wish, typed, places, quarter, turning, defence })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, muted, wish, typed, places, quarter, turning, defence, hints, taught })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
@@ -133,6 +134,10 @@ async function joinPack(player) {
 }
 function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') news = [];
+  if (s.turn !== before.turn && before.phase !== 'setup' && isPhone() && before.turn === net.side && hints && !taught.includes(net.side)) {
+    taught = [...taught, net.side]; if ([net.side, ...net.held].every(side => taught.includes(side))) { hints = false; taught = []; }
+    keepOptions();
+  }
   if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
   if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) settled = performance.now();
@@ -260,7 +265,7 @@ function nextStep() {
   } else botTimer = setTimeout(go, mine ? 0 : hurry ? s.phase === 'setup' ? 25 : 60 : robot ? thinking() : 120);
 }
 const NET = {
-  open, esc, close: () => dlg.close(), badge: side => badge(side), cards: () => wish.cards,
+  open, esc, guide: done => tableGuide(ui, done, { rules: () => learn(ui, done) }), close: () => dlg.close(), badge: side => badge(side), cards: () => wish.cards,
   enter(game) { stopScene(); if (isPhone()) motion = ownMotion; net = game; ghost = aimed = null; later = []; clearTimeout(botTimer); },
   found: () => { if (dlg.open && dlg.querySelector('.hero')) { keepNames(); showStart(); } },
   leave() { if (isPhone()) motion = ownMotion; net = null; ghost = aimed = null; $('seats').hidden = true; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random); if (old) names = old.names; fresh(); draw(); showStart(); },
@@ -597,20 +602,20 @@ function padView() {
   const say = note && !busy ? `<p class="note">${esc(note)}</p>` : '';
   if (s.phase === 'setup') {
     const { own, neutral } = s.step, n = own || neutral;
-    return { body: `<div class="num">${n}</div><h2>${own ? `${own > 1 ? 'armées' : 'armée'} à placer${neutral ? `,<br>et ${neutral} neutre${neutral > 1 ? 's' : ''}` : ''}` : `${neutral > 1 ? 'armées neutres' : 'armée neutre'}<br>à placer`}</h2>${say || `<p>${own ? 'Touchez vos provinces sur la carte.' : 'Touchez une province neutre.'}${s.step.own < s.pool[s.turn] ? ` Reste ${s.pool[s.turn]}.` : ''}</p>`}`,
+    return { body: `<div class="num">${n}</div><h2>${own ? `${own > 1 ? 'armées' : 'armée'} à placer${neutral ? `,<br>et ${neutral} neutre${neutral > 1 ? 's' : ''}` : ''}` : `${neutral > 1 ? 'armées neutres' : 'armée neutre'}<br>à placer`}</h2>${say || `<p class="do">${own ? 'Touchez vos provinces sur la carte.' : 'Touchez une province neutre.'}</p>${s.step.own < s.pool[s.turn] ? `<p>Reste ${s.pool[s.turn]}.</p>` : ''}`}`,
       foot: small([`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'], ['data-pad="next"', 'Placement rapide']) };
   }
   if (s.phase === 'reinforce') {
     if (G.mustTrade(s)) return { body: `<h2>Échangez d’abord vos cartes</h2>${say || '<p>Vous en avez 5 ou plus.</p>'}`, foot: large('data-pad="next"', 'Échanger des cartes') };
     const n = s.reinforcements, undo = [`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'];
-    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p>${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p>Touchez la province qui attaque.</p>'}`,
+    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p class="do">${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p class="do">Touchez la province qui attaque.</p>'}`,
       foot: small(undo, n > 1 && ['data-pad="all"', 'Tout placer', step > 1]) + large('data-pad="next"', 'Passer à l’attaque', n > 0) };
   }
   if (plan) {
     const stops = [plan.start, ...plan.path], list = `<ol class="stops">${stops.map((p, i) => `<li>${i ? `<i>${i + (plan.taken ?? 0)}</i>` : badge(s.turn)}<b>${name(p)}</b><span>${armies(field[p] ?? shown(p))}</span></li>`).join('')}</ol>`;
     if (plan.running) return { body: `<h2>Campagne en cours</h2>${list}${battle ? throws(battle) : ''}`, foot: large('data-pad="next"', plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne', plan.stopping) };
     if (more) return { body: `<h2>La campagne</h2><p>Armées à laisser dans chaque province</p>${count1('leave', plan.leave)}<p>Arrêter s’il en reste moins de</p>${count1('floor', plan.floor < 3 ? 'Jamais' : plan.floor)}`, foot: '<button class="link" data-pad="more">Retour</button>' };
-    return { body: `<h2>Votre campagne</h2>${list}${say || `<p>${plan.path.length ? 'Touchez la province suivante, ou lancez.' : 'Touchez la première cible sur la carte.'}</p>`}`,
+    return { body: `<h2>Votre campagne</h2>${list}${say || `<p class="do">${plan.path.length ? 'Touchez la province suivante, ou lancez.' : 'Touchez la première cible sur la carte.'}</p>`}`,
       foot: small([`data-back="1" ${plan.path.length ? '' : 'disabled'}`, 'Effacer la dernière'], ['data-drop="1"', 'Annuler']) + large('data-pad="next"', 'Lancer la campagne', !plan.path.length) + '<button class="link" data-pad="more">Autres choix</button>' };
   }
   if (busy && from !== null && to !== null) return { body: `${versus(from, to)}${battle ? throws(battle) : ''}` };
@@ -621,23 +626,41 @@ function padView() {
   }
   if (s.phase === 'attack') {
     const last = battle ? `<p class="last">${lossText(battle)}.</p>${throws(battle)}` : '', done = 'Finir les attaques';
-    if (from === null) return { body: `<h2>À l’attaque !</h2>${last}${say || '<p>Touchez la province qui attaque, puis sa cible.</p>'}`, foot: (G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts']) : '') + large('data-pad="next"', done) };
-    if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p>Touchez la cible sur la carte.</p>'}`, foot: (campaign() ? small(['data-plan="1"', 'Campagne']) : '') + large('data-pad="next"', done) };
+    if (from === null) return { body: `<h2>À l’attaque !</h2>${last}${say || '<p class="do">Touchez la province qui attaque, puis sa cible.</p>'}`, foot: (G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts']) : '') + large('data-pad="next"', done) };
+    if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p class="do">Touchez la cible sur la carte.</p>'}`, foot: (campaign() ? small(['data-plan="1"', 'Campagne']) : '') + large('data-pad="next"', done) };
     if (more) return { body: `<p>Nombre de dés pour « Attaquer »</p><div class="small">${[1, 2, 3].map(n => `<button data-want="${n}" aria-pressed="${n === diceNow()}" ${n > mostDice() ? 'disabled' : ''}>${n}</button>`).join('')}</div><p>« Jusqu’au bout », en gardant au moins</p>${count1('keep', keeping())}`, foot: '<button class="link" data-pad="more">Retour</button>' };
     return { body: `${versus(from, to, true)}${last}${say}`, foot: small([`data-dice="all"`, 'Jusqu’au bout'], campaign() && ['data-plan="1"', 'Campagne']) + large(`data-dice="${diceNow()}"`, diceNow() < mostDice() ? `Attaquer avec ${many(diceNow(), 'dé')}` : 'Attaquer') + '<button class="link" data-pad="more">Autres choix</button>' };
   }
   const finish = large('data-pad="next"', 'Finir mon tour'), again = G.canGoBack(s) ? small(['data-pad="back"', 'Revenir aux attaques']) : '';
-  if (from === null) return { body: `<h2>Un dernier déplacement ?</h2>${say || '<p>Touchez la province de départ, puis celle d’arrivée.</p>'}`, foot: again + finish };
-  if (to === null) return { body: `${versus(from, null, true)}${say || '<p>Touchez la province d’arrivée.</p>'}`, foot: again + finish };
+  if (from === null) return { body: `<h2>Un dernier déplacement ?</h2>${say || '<p class="do">Touchez la province de départ, puis celle d’arrivée.</p>'}`, foot: again + finish };
+  if (to === null) return { body: `${versus(from, null, true)}${say || '<p class="do">Touchez la province d’arrivée.</p>'}`, foot: again + finish };
   return { body: `${versus(from, to, true)}<p>Combien d’armées ?</p>${count1('more', amount)}`, foot: small(['data-pad="least"', 'Une seule'], ['data-pad="most"', 'Toutes']) + large('data-pad="next"', 'Déplacer et finir') };
 }
+// During a player's first turn the phone says where the next touch goes: on the iPad, or on one of its own buttons.
+let hints = true, taught = [];   // taught: the sides of this phone that have played a whole turn
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); hints = o?.hints !== false; if (Array.isArray(o?.taught)) taught = o.taught; } catch {}
+function hintNow() {
+  if (!hints || taught.includes(net.side) || away(s.turn) || busy || duel || more || hidden.size || s.phase === 'over' || s.phase === 'deal') return null;
+  if (s.phase === 'setup') return ['ipad', s.step.own ? 'Touchez une de vos provinces sur l’iPad : elle reçoit une armée.' : 'Touchez une province des Neutres sur l’iPad : elle reçoit une armée.'];
+  if (s.phase === 'reinforce') return G.mustTrade(s) ? ['phone', 'Touchez « Échanger des cartes », ici.']
+    : s.reinforcements ? ['ipad', step > 1 ? 'Touchez une de vos provinces sur l’iPad : elle reçoit toutes ces armées.' : 'Touchez une de vos provinces sur l’iPad : elle reçoit une armée.']
+    : ['ipad', 'Touchez sur l’iPad la province qui attaque.'];
+  if (plan) return plan.running ? null : plan.path.length ? ['phone', 'Touchez « Lancer la campagne », ici, ou ajoutez une province sur l’iPad.'] : ['ipad', 'Touchez sur l’iPad les provinces à prendre, dans l’ordre.'];
+  if (s.phase === 'occupy') return ['phone', 'Touchez « Avancer », ici, ou la prochaine province sur l’iPad.'];
+  if (s.phase === 'attack') return from === null ? ['ipad', 'Touchez sur l’iPad une de vos provinces d’au moins 2 armées. Pour arrêter : « Finir les attaques », ici.']
+    : to === null ? ['ipad', 'Touchez sur l’iPad une province ennemie voisine.'] : ['phone', 'Touchez « Attaquer », ici. Vos dés partiront vers l’iPad.'];
+  return from === null ? ['phone', 'Rien à déplacer ? Touchez « Finir mon tour », ici. Sinon, touchez sur l’iPad la province de départ.']
+    : to === null ? ['ipad', 'Touchez sur l’iPad la province d’arrivée.'] : ['phone', 'Choisissez le nombre, puis touchez « Déplacer et finir », ici.'];
+}
+const HINT_ICON = { ipad: '<rect x="3" y="8" width="34" height="25" rx="3.500"/><path d="M8 13h24v15H8z" class="glass"/>', phone: '<rect x="11" y="3" width="18" height="34" rx="3.500"/><path d="M14 8h12v23H14z" class="glass"/>' };
+const hintBox = h => h ? `<div class="where" data-on="${h[0]}"><svg viewBox="0 0 40 40" aria-hidden="true">${HINT_ICON[h[0]]}</svg><span>${h[1]}</span><button data-pad="hints" aria-label="Ne plus afficher les indices">×</button></div>` : '';
 function drawPhone() {
   if (s.phase !== 'attack' || to === null && !plan) more = false;
   if (to === null || s.phase !== 'attack') wanted = 0;
-  const v = padView(), mine = !away(s.turn), early = s.phase === 'deal' || s.phase === 'setup' || s.phase === 'over' || hidden.size > 0;
+  const v = padView(), hint = hintNow(), mine = !away(s.turn), early = s.phase === 'deal' || s.phase === 'setup' || s.phase === 'over' || hidden.size > 0;
   document.body.classList.toggle('lit', s.phase !== 'over' && (mine || !!v.hit)); document.body.dataset.side = net.side;
   const lost = !net.online ? 'Connexion perdue. Nouvel essai…' : !net.board ? 'L’iPad de la carte n’est pas connecté.' : '';
-  const html = `<header><button data-pad="scores" aria-label="Voir les scores">${badge(net.side)}<b>${esc(names[net.side])}</b></button><button data-pad="menu" aria-label="Menu">${$('menu').innerHTML}</button></header>${lost ? `<p class="lost">${lost}</p>` : ''}<div class="mid">${v.body}</div>${v.foot ? `<div class="foot">${v.foot}</div>` : ''}`;
+  const html = `<header><button data-pad="scores" aria-label="Voir les scores">${badge(net.side)}<b>${esc(names[net.side])}</b></button><button data-pad="menu" aria-label="Menu">${$('menu').innerHTML}</button></header>${lost ? `<p class="lost">${lost}</p>` : ''}<div class="mid${hint ? ' told' : ''}">${v.body}${hintBox(hint)}</div>${v.foot ? `<div class="foot${hint?.[0] === 'phone' ? ' here' : ''}">${v.foot}</div>` : ''}`;
   // Written again only when something changed, so that a button never vanishes under a finger.
   if (html !== drawnPad) {
     drawnPad = html; $('pad').innerHTML = html;
@@ -677,6 +700,7 @@ $('pad').addEventListener('click', e => {
   if (busy) return;
   if (act === 'undo') return $('undo').onclick();
   if (act === 'back') return $('back').onclick();
+  if (act === 'hints') { hints = false; keepOptions(); return draw(); }
   if (act === 'more') { more = !more; return draw(); }
   if (act === 'all') { step = step > 1 ? 1 : 999; return draw(); }
   if (act === 'cancel') { from = to = battle = null; note = ''; return draw(); }
@@ -1180,8 +1204,9 @@ $('wide').onclick = fill; offerFull();
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, offerFull);
 function showMenu() {
   const full = canFill, on = filled();
-  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? `<button data-do="share">Partager ce téléphone</button>${canQuit().length ? '<button data-do="surrender">Se rendre</button>' : ''}` : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
+  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button>${net?.table ? '<button data-do="guide">Guide du mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? `<button data-do="share">Partager ce téléphone</button>${canQuit().length ? '<button data-do="surrender">Se rendre</button>' : ''}` : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
     <h3>${isPhone() ? 'Son des dés' : 'Son'}</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${isPhone() ? '' : `${loud ? `<div class="opts sounds">${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
+    ${isPhone() ? `<h3>Indices : où toucher</h3><div class="seg">${[[1, 'Activés'], [0, 'Coupés']].map(([v, title]) => `<button data-hints="${v}" aria-pressed="${!!v === hints}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant un tour, le téléphone dit quoi toucher et sur quel appareil.</p>` : ''}
     ${isBoard() ? `<h3>Dés du défenseur</h3><div class="seg">${[[5, '5 secondes'], [3, '3 secondes'], [0, 'Automatiques']].map(([v, title]) => `<button data-defence="${v}" aria-pressed="${v === defence}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Le temps pour lancer ses dés avant qu’ils partent seuls.</p><h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
@@ -1197,12 +1222,14 @@ function showMenu() {
       dlg.close();
     }
     if (d.do === 'share') return showShare();
+    if (d.hints) { hints = d.hints === '1'; taught = []; keepOptions(); draw(false); return showMenu(); }
     if (d.do === 'surrender') return showSurrender();
     if (d.do === 'players') return showPlayers();
     if (d.do === 'places') { dlg.close(); askPlaces(() => draw()); }
     if (d.do === 'device') online.showDevice(showMenu);
     if (d.do === 'quit') quitOnline();
     if (d.do === 'rules') showRules(showMenu);
+    if (d.do === 'guide') tableGuide(ui, showMenu, { closes: true });
     if (d.do === 'learn') learn(ui, showMenu);
     if (d.do === 'regions') open(`<h2>Régions</h2><p>Une région entière rapporte des renforts à chaque tour.</p><table class="sum">${REGIONS.map((r, k) => `<tr><td style="font-size:18px;font-weight:500;color:inherit;border-bottom:1px solid #d3bd8c"><b>${r.name}</b><br>${PROVINCES.filter(p => p.region === k).map(p => p.name).join(', ')}</td><td style="font-size:20px;border-bottom:1px solid #d3bd8c">+${r.bonus}</td></tr>`).join('')}</table><div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
     if (d.do === 'new') open('<h2>Nouvelle partie ?</h2><p>La partie en cours sera effacée quand vous commencerez la nouvelle.</p><div class="row"><button class="gold" data-do="go">Oui</button><button data-do="close">Non, continuer</button></div>', x => x.do === 'go' && showStart());
