@@ -135,6 +135,7 @@ function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') news = [];
   if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
+  if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) settled = performance.now();
   if (s.phase !== before.phase || s.turn !== before.turn) { stepSince = shownSeq; ghost = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) calm = performance.now() + 700;
   let turn = null, drew = null, won = null, out = false, known = false;   // known: the board already showed this army
@@ -239,8 +240,10 @@ function nextStep() {
     if (step.type === 'deal') return showDeal(() => show(step, step.type));
     const won = s.phase === 'occupy' && mine ? s.occupy : null, asked = stepSince, wants = next; next = [];
     show(step, step.type);
-    if (won && s.phase === 'attack' && !plan) {
-      attackFrom(won); stepSince = asked;   // the board may still show the question when the next touches are made
+    if (won && s.phase === 'attack' && !plan) attackFrom(won);
+    // Touches that answered a question count for what follows it. The board may still show the question when the next ones are made.
+    if (!plan && !away(s.turn) && (won && s.phase === 'attack' || wants.length)) {
+      stepSince = asked;
       for (const p of wants) if (p !== from || to !== null) tap(p);
     }
   };
@@ -494,7 +497,7 @@ function showShare() {
 }
 // A touch on the board, received by the phone of the player to move.
 let stepSince = 0;   // the position where this step of the turn began: a touch made on an older map says nothing about it
-let next = [];   // provinces touched while the game asks how many armies advance
+let next = [], settled = 0;   // next: provinces touched while the phone asks something that the touch answers; settled: when the last army was placed
 function touch(p, seen) {
   if (seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
   if (dlg.open) { if (locked) return; dlg.close(); }
@@ -504,6 +507,19 @@ function touch(p, seen) {
   if (s.phase === 'occupy' && !plan) {
     if (p === null || p === s.occupy.from && !next.length && !net.waiting) return;
     next.push(p); move({ type: 'occupy', n: amount }); return;
+  }
+  // Everything is placed: touching a province that can attack goes on to the attacks. "Revenir aux renforts" undoes it.
+  if (s.phase === 'reinforce' && !s.reinforcements && !G.mustTrade(s) && p !== null) {
+    if (next.length || net.waiting) { next.push(p); return; }
+    // One touch too many while placing is not an attack.
+    if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); return; }
+    if (s.owner[p] === s.turn && s.armies[p] > 1 && G.targets(s, p).length) { next.push(p); move({ type: 'endReinforce' }); return; }
+    note = s.owner[p] !== s.turn ? 'Choisissez une de vos provinces.' : s.armies[p] < 2 ? PROBLEMS.needTwo : 'Aucun ennemi à côté.'; return draw();
+  }
+  // "Un dernier déplacement ?": choosing a province and then an enemy beside it can only mean one more attack.
+  if (s.phase === 'fortify' && p !== null) {
+    if (next.length || net.waiting) { next.push(p); return; }
+    if (from !== null && s.armies[from] > 1 && G.targets(s, from).includes(p)) { next.push(from, p); move({ type: 'back' }); return; }
   }
   tap(p);
 }
@@ -582,7 +598,7 @@ function padView() {
   if (s.phase === 'reinforce') {
     if (G.mustTrade(s)) return { body: `<h2>Échangez d’abord vos cartes</h2>${say || '<p>Vous en avez 5 ou plus.</p>'}`, foot: large('data-pad="next"', 'Échanger des cartes') };
     const n = s.reinforcements, undo = [`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'];
-    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p>${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say}`,
+    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p>${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p>Touchez la province qui attaque.</p>'}`,
       foot: small(undo, n > 1 && ['data-pad="all"', 'Tout placer', step > 1]) + large('data-pad="next"', 'Passer à l’attaque', n > 0) };
   }
   if (plan) {
