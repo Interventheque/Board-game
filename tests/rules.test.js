@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { REGIONS, PROVINCES, LAND, SEA } from '../js/map-data.js';
 import { SHAPES } from '../js/map-shapes.js';
 import * as G from '../js/rules.js';
+import { MAPS } from '../js/maps.js';
+import { setWorld, W } from '../js/world.js';
 
 const seeded = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const dice = (...faces) => () => (faces.shift() - .5) / 6;
@@ -17,6 +19,28 @@ const map = (red, extra) => { const s = board(extra); s.owner = PROVINCES.map((p
 test('board: 33 provinces, 42 land borders, 11 sea routes, all connected', () => {
   assert.deepEqual([PROVINCES.length, SHAPES.length, LAND.length, SEA.length, sum(REGIONS.map(r => r.bonus))], [33, 33, 42, 11, 22]);
   assert.equal(G.reachable({ owner: PROVINCES.map(() => 0) }, 0).length, 32);
+});
+test('every map: 33 provinces in one piece, its drawings, 22 armies of bonuses, and a place for each machine', () => {
+  for (const id of Object.keys(MAPS)) {
+    const m = MAPS[id]; setWorld(id);
+    assert.deepEqual([m.PROVINCES.length, W.SHAPES.length, W.REGION_SHAPES.length, W.signs.length, sum(m.REGIONS.map(r => r.bonus))], [33, 33, m.REGIONS.length, m.REGIONS.length, 22], id);
+    assert.equal(G.reachable({ map: id, owner: Array(33).fill(0) }, 0).length, 32, id);
+    for (const [a, b] of [...m.LAND, ...m.SEA]) for (const way of [`${a}-${b}`, `${b}-${a}`]) assert.ok(W.PLACES[way], `${id} ${way}`);
+    for (const a of [45, 90, 135, 180, 225, 270, 315]) assert.equal(W.TURNED[a].length, 33);
+    const names = m.PROVINCES.map(p => p.name), { goal, region, war, move } = W.lesson, { me, foe, friend, next } = W.guide;
+    for (const n of [...Object.keys(goal[1]), ...Object.keys(region.mine), ...Object.keys(region.foe), ...war.path, war.friend, ...Object.keys(move.armies), ...move.path, me, foe, friend, next, ...Object.keys(W.labels)]) assert.ok(names.includes(n), n);
+    const near = (a, b) => m.NEIGHBOURS[names.indexOf(a)].includes(names.indexOf(b));
+    for (let i = 1; i < 4; i++) assert.ok(near(war.path[i - 1], war.path[i]), `${id} lesson ${i}`);
+    assert.ok(near(me, foe) && near(foe, next) && near(me, friend)); assert.deepEqual(Object.keys(region.mine).sort(), m.IN[region.r].map(p => names[p]).sort());
+  }
+});
+test('a game without a map is Roman, and the borders are those of its own map', () => {
+  assert.equal(G.newGame(seeded(1)).map, 'rome'); assert.equal(G.newGame(seeded(1), { map: 'constructor' }).map, 'rome'); assert.equal(G.newGame(seeded(1), { map: 'china' }).map, 'china');
+  const old = dealt(1); delete old.map; assert.deepEqual(G.neighbours(old), MAPS.rome.NEIGHBOURS);
+  const of = (id, name) => MAPS[id].PROVINCES.findIndex(p => p.name === name), s = { ...board(), map: 'china', phase: 'attack', owner: Array(33).fill(0), armies: Array(33).fill(5) }, [han, chang, jiang, wu] = ['Hanzhong', 'Chang\'an', 'Jiangling', 'Wuling'].map(n => of('china', n));
+  s.owner[chang] = s.owner[wu] = 1;
+  fails(s, { type: 'attack', from: han, to: chang, dice: 1 }, 'badTarget');                                  // the Qinling mountains
+  assert.equal(G.play(s, { type: 'attack', from: jiang, to: wu, dice: 1 }).events[0].type, 'battle');        // a passage over the Yangtze
 });
 test('setup: 11 provinces and 31 armies each, two own and one neutral per turn', () => {
   let s = dealt(5); const first = s.turn; let turns = 0;

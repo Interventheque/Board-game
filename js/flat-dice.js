@@ -1,6 +1,6 @@
 // A throw of dice inside any element: they tumble, then land on the given values.
 // throwDice(box, values, side, { ms }) returns a promise that ends when they lie still.
-const TINT = ['#a3181d', '#1a4a94', '#ece4d2'], EDGE = ['#fff3d6', '#fff3d6', '#33261a'];
+import { TINT, EDGE } from './world.js';
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const REST = [[-14, 0], [9, -18], [21, 4]];
 export const settled = (n, side) => `<svg class="die" viewBox="0 0 34 34" role="img" aria-label="${n}"><rect width="34" height="34" rx="7" fill="${TINT[side]}"/>${PIPS[n].map(k => `<circle cx="${8.5 + (k - 1) % 3 * 8.5}" cy="${8.5 + Math.floor((k - 1) / 3) * 8.5}" r="3" fill="${EDGE[side]}"/>`).join('')}</svg>`;

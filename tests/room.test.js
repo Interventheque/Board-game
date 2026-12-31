@@ -174,3 +174,11 @@ test('a player gives up at any point: their armies stay as Neutres, and the last
     assert.ok(R.finished(room), 'the others finish the game');
   }
 });
+
+test('a room plays on the map it was made for, and an older room is Roman', () => {
+  const rng = seeded(3), room = R.createRoom('ABCDEFGH', { third: 'bot', map: 'china' });
+  assert.deepEqual(room.seats.map(x => x.name), ['Wu', 'Wei', 'Liu Bei']); R.join(room, ''); R.join(room, 'Jay'); assert.deepEqual(room.seats.map(x => x.name), ['Wu', 'Jay', 'Liu Bei']);
+  R.start(room, rng); R.deal(room, rng); assert.equal(room.state.map, 'china'); assert.equal(R.snapshot(room, 0).map, 'china');
+  const old = R.createRoom('ABCDEFGH', { third: 'bot', map: '__proto__' }); assert.equal(old.map, 'rome'); delete old.map;
+  R.join(old, 'A'); R.join(old, 'B'); R.start(old, rng); assert.equal(old.state.map, 'rome'); assert.equal(R.snapshot(old, 0).map, 'rome');
+});

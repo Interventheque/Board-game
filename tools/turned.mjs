@@ -1,13 +1,15 @@
 // Finds where each province name goes when the labels of the map face another side of the table,
-// and writes js/turned.js. Run it again when the map, a name or a shield moves:
-//   node tools/turned.mjs
+// and writes js/turned.js or js/china/turned.js. Run it again when the map, a name or a shield moves:
+//   node tools/turned.mjs rome|china
 import { writeFileSync } from 'node:fs';
-import { PROVINCES } from '../js/map-data.js';
+import { setWorld, W, PROVINCES, TABLE_SIGNS as SHIELD } from '../js/world.js';
+
+const map = process.argv[2] === 'china' ? 'china' : 'rome'; setWorld(map);
 
 // Width of each name at 5.5 units, measured in the browser with getComputedTextLength().
-const WIDTH = [21.4, 16.4, 28.2, 22.2, 28.3, 20.5, 20.7, 16.8, 30.8, 20.6, 13, 32.9, 13.6, 18.9, 14.7, 21.4, 21, 12.6, 16, 24.5, 16.3, 16.7, 11.8, 16.2, 25.9, 11.4, 15.7, 26.2, 19.7, 11.7, 26.2, 21.7, 21];
-const SHIELD = [[30, 104], [88, 184], [164.5, 175], [295, 136], [208, 208], [308, 232], [192, 234]];   // AT_TABLE in js/app.js
-const EDGE = [2, 27, 368, 295];   // TABLE in js/zoom.js
+const WIDTH = { china: [11.7,13.3,20.7,14.9,18.4,17.7,5.4,13.2,15.6,19.4,16.4,21.1,18.9,17.3,20.2,14.7,14.6,12.1,23.3,23.2,20,6,16.8,23.2,20.5,18.6,16.4,22.1,16.9,14,19.4,13.4,16.6],
+  rome: [21.4, 16.4, 28.2, 22.2, 28.3, 20.5, 20.7, 16.8, 30.8, 20.6, 13, 32.9, 13.6, 18.9, 14.7, 21.4, 21, 12.6, 16, 24.5, 16.3, 16.7, 11.8, 16.2, 25.9, 11.4, 15.7, 26.2, 19.7, 11.7, 26.2, 21.7, 21] }[map];
+const { x, y, w, h } = W.table, EDGE = [x, y, x + w, y + h];
 const N = PROVINCES.length;
 // Everything turns together, so the search happens as the reader sees it: there, names, tokens and
 // shields all stand upright, and only the edges of the screen are at an angle.
@@ -19,7 +21,7 @@ function onToken(b, p) {
   const dx = Math.max(b[0] - p.x, 0, p.x - b[2]), dy = Math.max(b[1] - p.y, 0, p.y - b[3]);
   return Math.max(0, 10.7 - dx - dy, Math.min(7.8 - dx, 7.8 - dy));
 }
-const shieldBox = s => [s.x - 11, s.y - 8.5, s.x + 11, s.y + 10.2];
+const shieldBox = map === 'china' ? s => [s.x - 15.5, s.y - 9, s.x + 15.5, s.y + 10.3] : s => [s.x - 11, s.y - 8.5, s.x + 11, s.y + 10.2];
 const outside = (b, a) => [[0, 1], [2, 1], [0, 3], [2, 3]].reduce((t, [i, j]) => { const q = turn({ x: b[i], y: b[j] }, a); return t + Math.max(0, EDGE[0] + 2 - q.x) + Math.max(0, EDGE[1] + 2 - q.y) + Math.max(0, q.x - EDGE[2] + 2) + Math.max(0, q.y - EDGE[3] + 2); }, 0);
 function alone(i, a, c, b, tokens, shields) {
   let cost = 40 * outside(b, a);
@@ -28,7 +30,7 @@ function alone(i, a, c, b, tokens, shields) {
   return cost + (c.y > 0 ? Math.abs(c.y - 14.4) * 1.2 : 26 + Math.abs(c.y + 11) * 1.2) + Math.abs(c.x) * .9 + (1 - c.k) * 130;
 }
 const free = [];
-for (const k of [1, .92, .85, .78]) for (let x = -16; x <= 16; x += 1) for (const y of [13.6, 14.4, 15.2, 16, 17, 18.5, 20, -9.4, -10.4, -11.4, -13]) free.push({ x, y, k });
+for (const k of [1, .92, .85, .78]) for (let x = -19; x <= 19; x += 1) for (const y of [13.6, 14.4, 15.2, 16, 17, 18.5, 20, -9.4, -10.4, -11.4, -13]) free.push({ x, y, k });
 
 function solve(a, tokens, shields) {
   const own = tokens.map((p, i) => free.map(c => { const b = box(p, i, c); return { ...c, b, cost: alone(i, a, c, b, tokens, shields) }; }).sort((p, q) => p.cost - q.cost).slice(0, 700));
@@ -60,5 +62,5 @@ const lines = [45, 90, 135, 180, 225, 270, 315].map(a => {
   console.log(a, bad.length ? bad.join('; ') : 'nothing overlaps', '| above:', at.filter(c => c.y < 0).length, 'smaller:', at.filter(c => c.k < 1).length, 'shifted:', at.filter(c => Math.abs(c.x) > 4).length);
   return `  ${a}: ${JSON.stringify(at.map(c => [c.x, c.y, c.k]))},`;
 });
-writeFileSync(new URL('../js/turned.js', import.meta.url), `// Made by tools/turned.mjs. For each side of the table, where each name goes around its token,
+writeFileSync(new URL(map === 'china' ? '../js/china/turned.js' : '../js/turned.js', import.meta.url), `// Made by tools/turned.mjs. For each side of the table, where each name goes around its token,
 // as its reader sees it: [right, down, size]. The angle is how far the label is turned.\nexport const TURNED = {\n${lines.join('\n')}\n};\n`);

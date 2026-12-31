@@ -1,12 +1,10 @@
 // The hard robot. It values a whole position, imagines chains of conquests with their average
 // losses, and plays the first step of the best chain. Then it looks again after the real dice.
 // Like the others, it sees only the board and its own cards.
-import { REGIONS, PROVINCES } from './map-data.js';
+import { mapOf } from './maps.js';
 import * as G from './rules.js';
 import { odds, chooseCards, regionWish } from './bot.js';
 
-const REGION = PROVINCES.map(p => p.region), IN = REGIONS.map((_, r) => PROVINCES.map((_, p) => p).filter(p => REGION[p] === r));
-const AROUND = IN.map((list, r) => [...new Set(list.flatMap(p => G.NEIGHBOURS[p]))].filter(p => REGION[p] !== r));
 export const T = { horizon: 3.5, risk: .75, provRisk: .5, inner: .65, card: 2.5, gain: .012, nodes: 700, deep: 9, growth: .6, block: 1.4, rival: .3, aim: 2, mass: .1, watch: .1, hope: 1, regain: 1, grudge: .5, read: 1.5, gate: 3, wall: .3, far: .5, self: .5 };
 
 // A region that was just broken comes first. If taking it back is too risky, a region of whoever broke it is the next best thing.
@@ -14,12 +12,12 @@ const weight = (s, me, o, r) => o === me ? 1 + (s.memory.lost.includes(r) ? T.re
 
 // ---------- what a position is worth: the strength of this side against the others
 function value(s, me, card) {
-  const strength = [0, 0, 0], provinces = [0, 0, 0], lead = [0, 0, 0];
-  for (let p = 0; p < PROVINCES.length; p++) { strength[s.owner[p]] += s.armies[p]; provinces[s.owner[p]]++; }
+  const { REGIONS, IN, NEIGHBOURS } = mapOf(s), strength = [0, 0, 0], provinces = [0, 0, 0], lead = [0, 0, 0];
+  for (let p = 0; p < s.owner.length; p++) { strength[s.owner[p]] += s.armies[p]; provinces[s.owner[p]]++; }
   const playing = o => s.sides[o] !== 'neutral' && provinces[o] > 0;
   for (const o of [0, 1, 2]) lead[o] = playing(o) ? Math.max(3, provinces[o] / 3) : 0;
   // The strongest stack that could strike each province in the next turn, with some new armies.
-  const danger = p => { let most = 0; const o = s.owner[p]; for (const q of G.NEIGHBOURS[p]) if (s.owner[q] !== o && playing(s.owner[q])) most = Math.max(most, s.armies[q] + (s.owner[q] === me ? 0 : lead[s.owner[q]] * T.growth)); return most > 1 ? odds(Math.round(most), s.armies[p]).win : 0; };
+  const danger = p => { let most = 0; const o = s.owner[p]; for (const q of NEIGHBOURS[p]) if (s.owner[q] !== o && playing(s.owner[q])) most = Math.max(most, s.armies[q] + (s.owner[q] === me ? 0 : lead[s.owner[q]] * T.growth)); return most > 1 ? odds(Math.round(most), s.armies[p]).win : 0; };
   const risk = s.owner.map((o, p) => playing(o) ? danger(p) : 0), worth = [0, 0, 0];
   for (const o of [0, 1, 2]) if (playing(o)) {
     let gain = 0, safe = 0;
@@ -27,7 +25,7 @@ function value(s, me, card) {
     gain = Math.max(3 - .6 * (safe < 3 ? 1 : 0) + safe * .2, safe);
     for (let r = 0; r < REGIONS.length; r++) if (IN[r].every(p => s.owner[p] === o)) gain += REGIONS[r].bonus * weight(s, me, o, r) * (1 - T.risk * Math.max(...IN[r].map(p => risk[p])));
     let army = 0;
-    s.owner.forEach((x, p) => { if (x === o) army += G.NEIGHBOURS[p].some(q => s.owner[q] !== o) ? s.armies[p] : 1 + (s.armies[p] - 1) * T.inner; });
+    s.owner.forEach((x, p) => { if (x === o) army += NEIGHBOURS[p].some(q => s.owner[q] !== o) ? s.armies[p] : 1 + (s.armies[p] - 1) * T.inner; });
     worth[o] = army + T.horizon * gain + (s.hands[o].length + (o === me && card ? 1 : 0)) * T.card;
   }
   // The region each side seems to be after: where its armies gather, and how close it is to holding it.
@@ -40,6 +38,7 @@ function value(s, me, card) {
 
 // For each region, the part of its bonus this side can hope for: provinces held, and its share of the armies in and around it.
 function aimed(s, o) {
+  const { REGIONS, IN, AROUND } = mapOf(s);
   return REGIONS.map((r, k) => {
     let held = 0, mine = 0, all = 0;
     for (const p of IN[k]) { all += s.armies[p]; if (s.owner[p] === o) { held++; mine += s.armies[p]; } }
@@ -51,11 +50,11 @@ function aimed(s, o) {
 // ---------- chains of conquests starting from one province
 // Returns { value, to }: the average value of the best chain, and its first target (null: stay).
 function chain(s, me, from, budget) {
-  const card = s.conquered, seen = budget;
+  const card = s.conquered, seen = budget, { NEIGHBOURS } = mapOf(s);
   const walk = (at, depth, conquered) => {
     const stay = value(s, me, conquered && !card); let best = { value: stay, to: null };
     if (depth >= T.deep || s.armies[at] < 3 || seen.left <= 0) return best;
-    const list = G.NEIGHBOURS[at].filter(q => s.owner[q] !== me).map(q => ({ q, o: odds(Math.round(s.armies[at]), s.armies[q]) })).filter(x => x.o.win > .35)
+    const list = NEIGHBOURS[at].filter(q => s.owner[q] !== me).map(q => ({ q, o: odds(Math.round(s.armies[at]), s.armies[q]) })).filter(x => x.o.win > .35)
       .sort((a, b) => b.o.win * (s.sides[s.owner[b.q]] === 'neutral' ? .8 : 1) - a.o.win * (s.sides[s.owner[a.q]] === 'neutral' ? .8 : 1)).slice(0, depth < 2 ? 6 : 3);
     for (const { q, o } of list) {
       if (seen.left-- <= 0) break;
@@ -75,9 +74,9 @@ function chain(s, me, from, budget) {
 // What this side remembers of its last turn: the regions broken since, and who holds their provinces now.
 function memory(s, me) {
   const lost = G.broken(s, me);
-  return { lost, by: new Set(lost.flatMap(r => IN[r].map(p => s.owner[p]).filter(o => o !== me))) };
+  return { lost, by: new Set(lost.flatMap(r => mapOf(s).IN[r].map(p => s.owner[p]).filter(o => o !== me))) };
 }
-const copy = s => ({ memory: memory(s, s.turn), sides: s.sides, owner: [...s.owner], armies: [...s.armies], hands: s.hands, conquered: s.conquered });
+const copy = s => ({ map: s.map, memory: memory(s, s.turn), sides: s.sides, owner: [...s.owner], armies: [...s.armies], hands: s.hands, conquered: s.conquered });
 const front = (s, me) => G.owned(s, me).filter(p => G.targets(s, p).length);
 
 // ---------- one move
@@ -126,7 +125,7 @@ export function hardMove(s) {
 // The start: pick one or two regions, mass the armies at their entry points, and answer where the
 // others gather. Neutral armies go in the way of the others' best region.
 function setup(s, me) {
-  const wish = regionWish(s, me), top = (list, score) => list.reduce((b, p) => { const v = score(p); return !b || v > b.v ? { p, v } : b; }, null).p;
+  const { REGION } = mapOf(s), wish = regionWish(s, me), top = (list, score) => list.reduce((b, p) => { const v = score(p); return !b || v > b.v ? { p, v } : b; }, null).p;
   const others = [0, 1, 2].filter(o => o !== me && G.isPlaying(s, o)), theirs = others.map(o => regionWish(s, o));
   if (!s.step.own) return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), neutralWall(s, me, others[0], wish, theirs[0])) };
   const aims = wish.map((w, r) => [w - T.rival * Math.max(...theirs.map(x => x[r])), r]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
@@ -139,11 +138,12 @@ function setup(s, me) {
 
 // Where a neutral army hurts the other side most. Read again at every placement, so the wall follows a change of plan.
 function neutralWall(s, me, foe, wish, theirs) {
+  const { REGIONS, REGION, IN, AROUND, NEIGHBOURS } = mapOf(s);
   // The region it is after: what it held from the deal, and above all where it has been gathering armies since.
   const extra = (o, r) => IN[r].concat(AROUND[r]).reduce((t, p) => t + (s.owner[p] === o ? s.armies[p] - 1 : 0) * (REGION[p] === r ? 1 : .7), 0);
   const total = o => Math.max(6, G.owned(s, o).reduce((t, p) => t + s.armies[p] - 1, 0));
   const plan = REGIONS.map((_, r) => theirs[r] + T.read * extra(foe, r) / total(foe) * theirs[r]), target = plan.indexOf(Math.max(...plan));
-  const stack = (o, p) => Math.max(0, ...G.NEIGHBOURS[p].map(q => s.owner[q] === o ? s.armies[q] - 1 : 0));
+  const stack = (o, p) => Math.max(0, ...NEIGHBOURS[p].map(q => s.owner[q] === o ? s.armies[q] - 1 : 0));
   const neutral = G.owned(s, s.sides.indexOf('neutral')), big = Math.max(...G.owned(s, foe).map(p => s.armies[p] - 1)), gathered = big > total(foe) / 3;
   // Once armies gather in one place, only a wall right in front of them counts. Before that: inside the target,
   // or beside it when no neutral province is inside.

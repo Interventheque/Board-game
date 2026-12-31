@@ -58,6 +58,14 @@ for (const [strong, weak] of [['normal', 'easy'], ['hard', 'normal']]) test(`${s
 test('three robots of different levels finish, in both card games', () => {
   for (const cards of ['soldiers', 'sets']) for (let i = 0; i < 10; i++) game(i, { cards, sides: ['bot', 'bot', 'bot'], levels: ['easy', 'normal', 'hard'] }, [bot, bot, bot]);
 });
+test('on the Three Kingdoms map robots finish too, and each level beats the one below', () => {
+  for (const cards of ['soldiers', 'sets']) for (let i = 0; i < 10; i++) assert.equal(game(i, { map: 'china', cards, sides: ['bot', 'bot', i % 2 ? 'neutral' : 'bot'], levels: ['easy', 'normal', 'hard'] }, [bot, bot, bot]).map, 'china');
+  for (const [strong, weak] of [['normal', 'easy'], ['hard', 'normal']]) {
+    let won = 0; const n = 2 * N;
+    for (let i = 0; i < n; i++) { const me = i % 2, b = [at(weak), at(weak), at(weak)]; b[me] = at(strong); won += game(700 + i, { map: 'china', sides: ['bot', 'bot', 'neutral'] }, b).winner === me; }
+    console.log('china', strong, 'against', weak, 'wins', won, 'of', n); assert.ok(won > n * .55);
+  }
+});
 test('hard and easy do not look at hidden cards', () => {
   const rng = seeded(4); let s = G.play(G.newGame(rng, { sides: ['bot', 'bot', 'bot'], levels: ['hard', 'easy', 'hard'] }), { type: 'deal' }, rng).state;
   for (let i = 0; i < 600 && s.phase !== 'over'; i++) {
@@ -86,11 +94,11 @@ test('the hard robot puts neutral armies in front of a stack that gathers', () =
   for (let i = 0; i < 60; i++) {
     const rng = seeded(900 + i); let s = G.play(G.newGame(rng, { sides: ['human', 'bot', 'neutral'], levels: [null, 'hard', null] }), { type: 'deal' }, rng).state;
     // The person piles everything up in one province with a neutral one beside it.
-    const at = G.owned(s, 0).find(p => G.NEIGHBOURS[p].some(q => s.owner[q] === 2));
+    const at = G.owned(s, 0).find(p => G.neighbours(s)[p].some(q => s.owner[q] === 2));
     while (s.phase === 'setup') {
       const least = G.owned(s, 2).reduce((a, b) => s.armies[a] <= s.armies[b] ? a : b), robot = s.turn === 1 && !s.step.own;
       const a = s.turn === 0 ? { type: 'place', p: s.step.own ? at : least } : botMove(s, rng);
-      if (robot) { all++; near += G.NEIGHBOURS[at].includes(a.p); }
+      if (robot) { all++; near += G.neighbours(s)[at].includes(a.p); }
       s = G.play(s, a, rng).state;
     }
   }

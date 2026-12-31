@@ -1,7 +1,7 @@
 // What happened since each player's last turn. Used on one iPad and by the server.
 // A list of conquests { p, side, by, unread }: `by` took province p from `side`, and `unread` names
 // the players who have not had a turn since. Everything else is worked out from it.
-import { REGIONS } from './map-data.js';
+import { mapOf } from './maps.js';
 import { regionsHeld } from './rules.js';
 
 export function add(news, event, by, sides) {
@@ -28,6 +28,6 @@ export function digest(news, s, me) {
     if (last.side !== me) put(taken, { by: last.by, side: last.side }, p);
   }
   const then = { ...s, owner: before }, sides = [me, ...[0, 1, 2].filter(o => o !== me)].filter(o => s.sides[o] !== 'neutral');
-  const regions = sides.flatMap(side => { const a = regionsHeld(then, side), b = regionsHeld(s, side); return REGIONS.map((_, r) => r).filter(r => a.includes(r) !== b.includes(r)).map(r => ({ side, r, won: b.includes(r) })); });
+  const regions = sides.flatMap(side => { const a = regionsHeld(then, side), b = regionsHeld(s, side); return mapOf(s).REGIONS.map((_, r) => r).filter(r => a.includes(r) !== b.includes(r)).map(r => ({ side, r, won: b.includes(r) })); });
   return { lost, taken, regions, gone: sides.filter(o => before.includes(o) && !s.owner.includes(o)) };
 }

@@ -60,7 +60,7 @@ export class Partie extends DurableObject {
     this.save();
     return seat;
   }
-  info() { return this.room ? { code: this.room.code, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
+  info() { return this.room ? { code: this.room.code, map: this.room.map, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
   join(name) {
     if (!this.room) return { error: 'unknown' };
     const seat = R.join(this.room, name);

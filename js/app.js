@@ -1,7 +1,7 @@
 // Display and touch controls for one shared screen. Every move goes through
 // play() in rules.js; this file never changes the game state itself.
-import { REGIONS, PROVINCES, SEA } from './map-data.js';
-import { SHAPES, REGION_SHAPES } from './map-shapes.js';
+import { setWorld, look as lookOf, W, REGIONS, PROVINCES, SEA, SHAPES, REGION_SHAPES, TURNED, SIGNS, TABLE_SIGNS, TINT, EDGE, PLAIN, ROBOTS, labelAt } from './world.js';
+import { MAPS, mapId } from './maps.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
@@ -12,33 +12,28 @@ import { learn, offer, seen } from './tutorial.js';
 import { tableGuide } from './table-guide.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
-import { TURNED } from './turned.js';
 import { throwDice } from './flat-dice.js';
 import { sendDice } from './dice.js';
 import { diceTable, spots, seatPoint, edgeNear } from './dice-table.js';
 
 const $ = id => document.getElementById(id);
-const SAVE = 'spqr-partie-1', TINT = ['#a3181d', '#1a4a94', '#ece4d2'], EDGE = ['#fff3d6', '#fff3d6', '#33261a'];
+const SAVE = 'spqr-partie-1';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const many = (n, one, more = one + 's') => `${n} ${n > 1 ? more : one}`;
 const armies = n => many(n, 'armée');
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const name = p => PROVINCES[p].name;
 
-// Where each region's shield sits: free space next to the region.
-const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]];
-const AT_TABLE = SHIELD.map((q, k) => ({ 0: [30, 104], 1: [88, 184], 5: [308, 232] })[k] ?? q);   // the closer view of the table has other clear spots
-
 // A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
 let plan = null, planTimer = 0;
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
-let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
+let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
 let stats = blank();   // counts for the victory screen
 let botTimer = 0, fast = false, news = [];   // news: conquests since each player's last turn, see news.js
 let calm = 0;   // until then the main button ignores a second tap: the step has just changed
 let keep = 1;   // "Jusqu'au bout": armies to keep in the attacking province
 let from = null, to = null, amount = 1, step = 1, battle = null, note = '';
-const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassus'];
+const COLOURS = ['rouge', 'bleu', 'blanc'];
 const isBot = side => s.sides[side] === 'bot';
 // Online, `net` is the connection and this device plays only one side. See online.js.
 let net = null;
@@ -77,7 +72,7 @@ function stopScene() { opening = ''; duel = heard = ruled = defendNow = null; fe
 // ---------- playing a move
 function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, news, stats })); } catch {} }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; return d; } } catch {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; d.s.map = mapId(d.s.map); return d; } } catch {}
   return null;
 }
 function move(action) {
@@ -265,10 +260,11 @@ function nextStep() {
   } else botTimer = setTimeout(go, mine ? 0 : hurry ? s.phase === 'setup' ? 25 : 60 : robot ? thinking() : 120);
 }
 const NET = {
-  open, esc, guide: done => tableGuide(ui, done, { rules: () => learn(ui, done) }), close: () => dlg.close(), badge: side => badge(side), cards: () => wish.cards,
+  open, esc, guide: done => tableGuide(ui, done, { rules: () => learn(ui, done) }), close: () => dlg.close(), badge: side => badge(side), choice: () => ({ cards: wish.cards, map: wish.map }), colours: COLOURS,
+  world: useWorld,
   enter(game) { stopScene(); if (isPhone()) motion = ownMotion; net = game; ghost = aimed = null; later = []; clearTimeout(botTimer); },
-  found: () => { if (dlg.open && dlg.querySelector('.hero')) { keepNames(); showStart(); } },
-  leave() { if (isPhone()) motion = ownMotion; net = null; ghost = aimed = null; $('seats').hidden = true; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random); if (old) names = old.names; fresh(); draw(); showStart(); },
+  found: () => { if (dlg.open && dlg.querySelector('.players')) { keepNames(); showStart(); } },
+  leave() { if (isPhone()) motion = ownMotion; net = null; ghost = aimed = null; $('seats').hidden = true; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random, { map: wish.map }); if (old) names = old.names; fresh(); draw(); showStart(); },
   steps: () => { if (isPhone() && dlg.open && !locked && net.inbox.some(x => x.events.some(e => e.type === 'battle' && here(e.defender)))) dlg.close(); nextStep(); },
   shared(side, yes) { open(yes ? `<h2>Téléphone partagé</h2><p>${esc(who(side))} joue maintenant aussi sur ce téléphone. Il vous dira quand le lui passer.</p><div class="row"><button class="gold" data-do="close">Compris</button></div>`
     : `<h2>Pas encore</h2><p>Le téléphone de ${esc(who(side))} semble encore connecté. Fermez le jeu dessus, ou réessayez dans une minute.</p><div class="row"><button class="gold" data-do="close">Fermer</button></div>`); },
@@ -285,7 +281,7 @@ const NET = {
   refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
     stopScene(); fresh(); later = []; next = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
-    s = m.state; names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
+    s = m.state; useWorld(); names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
     const seen = net.dealt; net.dealt = true;   // the phone passed to another player has already shown the deal
@@ -332,22 +328,26 @@ const token = (side, n) => {
   return shape + (n === undefined ? '' : `<text y="3.1" fill="${EDGE[side]}">${n}</text>`);
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
+// The screen follows the map of the game shown: its board, its colours and its words.
+function useWorld(id = s.map) {
+  document.body.dataset.map = mapId(id);
+  if (!setWorld(id)) return;
+  held = lookAt = facing = null; buildMap(); scene.prepare(); zoom.fitTo(W.view, W.table);
+}
 function buildMap() {
-  const grad = TINT.map((c, i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${['#dd4a43', '#4a86d8', '#ffffff'][i]}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${['#6d0c10', '#0d2a5c', '#c3b696'][i]}"/></radialGradient>`).join('');
-  const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" transform="translate(${p.x + (up ? 9 : 0)} ${up ? p.y - 9.4 : p.y + 14.4})">${p.name}</text>`; };
-  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
-    <text class="sea-name" x="250" y="233">MARE NOSTRUM</text><text class="sea-name" x="334" y="134" style="font-size:5.4px">PONTVS<tspan x="334" dy="7">EVXINVS</tspan></text>
-    <text class="sea-name" id="ocean" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
-    <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
+  const F = W.folder, grad = W.colours.map(([light, c, dark], i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`).join('');
+  const label = (p, i) => `<text class="nm" id="n${i}" transform="translate(${p.x + labelAt(p)[0]} ${p.y + labelAt(p)[1]})">${p.name}</text>`;
+  map.setAttribute('aria-label', W.aria);
+  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="${F}relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${W.under}`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
-    + '<g id="spill" pointer-events="none"></g>'
+    + `<g id="spill" pointer-events="none"></g><g pointer-events="none">${W.over}</g>`
     + SEA.map(([a, b], i) => {
       const A = PROVINCES[a], B = PROVINCES[b], d = Math.hypot(B.x - A.x, B.y - A.y), k = 9 / d;
       const x1 = A.x + (B.x - A.x) * k, y1 = A.y + (B.y - A.y) * k, x2 = B.x - (B.x - A.x) * k, y2 = B.y - (B.y - A.y) * k;
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
-    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.85)"><g><path class="body" d="M-12.5-9.500H12.500V1Q12.5 8 0 11.5-12.5 8-12.5 1z"/><path d="M-11.7-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.5">${r.name}</text><text class="rb" y="6.4">+${r.bonus}</text></g></g>`).join('')
+    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SIGNS[k]}) scale(${W.signSize})"><g>${W.sign(r)}</g></g>`).join('')
     + '<g id="plan" pointer-events="none"></g>' + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="stops" pointer-events="none"></g><g id="fx" pointer-events="none"></g></g>';
 }
 function showToken(p, side, n) {
@@ -373,7 +373,7 @@ map.addEventListener('click', e => {
   if (busy) { if (isBoard()) net.send({ t: 'passe' }); return scene.skip(); }
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
-  const shield = (isBoard() ? AT_TABLE : SHIELD).findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
+  const shield = (isBoard() ? TABLE_SIGNS : SIGNS).findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
@@ -458,10 +458,10 @@ function turnLabels() {
   facing = next;
   const names = TURNED[(next % 360 + 360) % 360];
   PROVINCES.forEach((p, i) => {
-    const [dx, dy, k] = names?.[i] ?? (p.name === 'Magna Graecia' ? [9, -9.4, 1] : [0, 14.4, 1]), here = `translate(${p.x}px, ${p.y}px) rotate(${next}deg)`;
+    const [dx, dy, k] = names?.[i] ?? [...labelAt(p), 1], here = `translate(${p.x}px, ${p.y}px) rotate(${next}deg)`;
     $('t' + i).style.transform = here; $('n' + i).style.transform = `${here} translate(${dx}px, ${dy}px) scale(${k})`;
   });
-  AT_TABLE.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(.85)`; });
+  TABLE_SIGNS.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(${W.signSize})`; });
 }
 function turnMap() {
   quarter = (quarter + 1) % 4; keepOptions(); layMap();
@@ -576,7 +576,7 @@ function lossText(b) {
 // What the phone shows now: { body, foot, hit }.
 function padView() {
   const mine = !away(s.turn), me = net.side;
-  if (s.phase === 'over') return { body: `<h2>${esc(who(s.winner))} domine le monde romain</h2>`, foot: large('data-pad="next"', 'Résumé') };
+  if (s.phase === 'over') return { body: `<h2>${esc(who(s.winner))} domine ${W.realm}</h2>`, foot: large('data-pad="next"', 'Résumé') };
   if (s.phase === 'deal' || hidden.size) return { body: `<h2>${opening === 'roll' ? 'Qui commence ?' : here(s.turn) && !net.held.length ? 'Vous commencez !' : `${esc(who(s.turn))} commence !`}</h2><p>Regardez la carte.</p>` };
   if (duel) {
     const { fight, a, d } = duel, D = fight.defender, roll = (list, side) => `<div class="roll" data-throw="${list}" data-side="${side}"></div>`;
@@ -828,7 +828,7 @@ function message() {
     case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : `${f} attaque ${name(to)}.`;
     case 'occupy': return `${name(s.occupy.to)} est conquise !`;
     case 'fortify': return from === null ? 'Un déplacement ? Touchez le départ.' : to === null ? `${f} : touchez l’arrivée.` : `De ${f} vers ${name(to)}.`;
-    default: return `${who(s.winner)} domine le monde romain.`;
+    default: return `${who(s.winner)} domine ${W.realm}.`;
   }
 }
 const FRAME = ['#e0474a', '#4a86d8', '#ece4d2'];
@@ -881,6 +881,7 @@ const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && (!aw
 function shown(p) { const o = transfer(); return s.armies[p] + (ahead.get(p) ?? 0) + (p === o?.to ? amount : p === o?.from ? -amount : 0); }
 function draw(wake = true) {
   if (!s) return;
+  useWorld();
   if (aimed && isBoard() && !busy && aimed.at <= shownSeq && (aimed.plan || performance.now() - touched >= 450)) {
     if (aimed.at === shownSeq) { ({ from, to, plan: ghost } = aimed); if (transfer()) amount = aimed.amount; }
     aimed = null;
@@ -908,7 +909,7 @@ function draw(wake = true) {
   // The three steps of a turn, the current one lit. Before and after the game, a title instead.
   const at = ['reinforce', 'attack', 'fortify'].indexOf(s.phase === 'occupy' ? 'attack' : s.phase), side = s.phase === 'over' ? s.winner : s.turn;
   $('steps').innerHTML = at < 0 ? `<h2>${esc(who(side))} · ${PHASES[s.phase]}</h2>` : `<ol>${['reinforce', 'attack', 'fortify'].map((p, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}>${PHASES[p]}</li>`).join('')}</ol>`;
-  $('hud').style.setProperty('--side', FRAME[side]);
+  $('hud').style.setProperty('--side', FRAME[side]); document.querySelector('.spqr').textContent = W.title;
   $('msg').textContent = message();
   const m = $('main'), hand = s.hands[me()].length - (inAir === me() ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = away(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
   m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
@@ -1046,28 +1047,30 @@ let options = false;   // the card rules, folded away
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
+  useWorld(wish.map);
   const old = load();
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
   const player = side => {
     const kind = wish.sides[side], kinds = side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot'];
     return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
-      kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
-      seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${PLAIN[side].toLowerCase()} ?`)}${
-      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
+      kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${COLOURS[side]}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
+      seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
+      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
-  open(`<div class="hero"><h1>SPQR</h1></div>
-    ${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h3>Nouvelle partie</h3><div class="players">${[0, 1, 2].map(player).join('')}</div>
+  const board = id => `<button data-map="${id}" aria-pressed="${wish.map === id}"><i></i><b>${lookOf(id).name}</b><span>33 provinces · ${lookOf(id).where}</span></button>`;
+  open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
+    <h2>Nouvelle partie</h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
     <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
     keepNames();
     const at = dlg.scrollTop;
-    if (d.cards || d.seat || d.level || d.do === 'options') {
+    if (d.map || d.cards || d.seat || d.level || d.do === 'options') {
+      if (d.map) wish.map = d.map;
       if (d.cards) wish.cards = d.cards;
       if (d.seat) wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k);
       if (d.level) wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l);
@@ -1157,7 +1160,6 @@ function showTurn(e) {
     ${G.mustTrade(s) ? '<p>Vous avez 5 cartes ou plus : il faudra échanger une série.</p>' : ''}
     <div class="row"><button class="gold" data-do="close">Commencer</button></div>`, null, true);
 }
-const ICONS = ['Légionnaire', 'Cavalier', 'Catapulte', 'Joker'];
 const ICON = [
   '<path d="M7 27V15a11 11 0 0 1 22 0v12h-6v-9h-3v11h-4V18h-3v9z"/><path d="M4 9C8 1 28 1 32 9l-3 2C24 5 12 5 7 11z"/>',
   '<path d="M9 31c0-8 5-9 5-13l-6 3-3-4 7-9 4-2 1-4 4 4c7 2 10 9 9 25z"/>',
@@ -1166,14 +1168,14 @@ const ICON = [
 const SOLDIER = '<path d="M13 5C13 1 25 1 25 5l-2 1h-8zM14 7h10v5l-3 3h-4l-3-3zM11 17h16l1 12h-4l-1 13h-3V31h-2v11h-3l-1-13h-4z"/><path d="M4 18h10v14c0 3-5 5-5 5s-5-2-5-5z" stroke="#fffaf0" stroke-width="1.4"/><path d="M30 3l2 5h-1.200v34h-1.600V8H28z"/>';
 function face(id, on) {
   const c = G.card(id), sets = G.cardGame(s) === 'sets';
-  const icon = sets ? `<svg viewBox="0 0 36 34" fill="#6f171b" aria-hidden="true">${ICON[c.symbol]}</svg>`
-    : `<svg viewBox="0 0 ${c.soldiers * 36} 44" fill="#6f171b" aria-hidden="true">${SOLDIER}${c.soldiers > 1 ? `<g transform="translate(36 0)">${SOLDIER}</g>` : ''}</svg>`;
-  let art = '<svg viewBox="0 0 60 30" aria-hidden="true"><text x="30" y="21" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="17" fill="#6f171b">SPQR</text></svg>';
+  const icon = sets ? `<svg viewBox="0 0 36 34" fill="var(--wine)" aria-hidden="true">${ICON[c.symbol]}</svg>`
+    : `<svg viewBox="0 0 ${c.soldiers * 36} 44" fill="var(--wine)" aria-hidden="true">${SOLDIER}${c.soldiers > 1 ? `<g transform="translate(36 0)">${SOLDIER}</g>` : ''}</svg>`;
+  let art = `<svg viewBox="0 0 60 30" aria-hidden="true"><text x="30" y="21" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="17" fill="var(--wine)">${W.mark}</text></svg>`;
   if (c.province >= 0) {
     const b = $('p' + c.province).getBBox(), pad = 3;
     art = `<svg viewBox="${b.x - pad} ${b.y - pad} ${b.width + 2 * pad} ${b.height + 2 * pad}" aria-hidden="true"><path d="${SHAPES[c.province]}" fill="${REGIONS[PROVINCES[c.province].region].color}" stroke="#2b1a12" stroke-width="1"/></svg>`;
   }
-  return `<button class="card" data-card="${id}" aria-pressed="${on}">${art}${icon}<span>${c.province >= 0 ? name(c.province) : ''}<br>${sets ? ICONS[c.symbol] : many(c.soldiers, 'soldat')}</span></button>`;
+  return `<button class="card" data-card="${id}" aria-pressed="${on}">${art}${icon}<span>${c.province >= 0 ? name(c.province) : ''}<br>${sets ? W.symbols[c.symbol] : many(c.soldiers, 'soldat')}</span></button>`;
 }
 function showCards(chosen = [], bonus = null) {
   const hand = s.hands[me()], sets = G.cardGame(s) === 'sets', can = s.phase === 'reinforce' && !away(s.turn), value = G.tradeValue(s, chosen), total = G.soldiers(chosen);
@@ -1272,7 +1274,7 @@ function showRules(back) {
     <h3>But</h3><p>Éliminer tous les autres joueurs en prenant leurs provinces. Il n’est pas nécessaire d’éliminer les Neutres.</p>
     <h3>Début de partie</h3><p>Chacun lance un dé et le plus haut commence. Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
     <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos cartes échangées. L’écusson d’une région prend votre couleur quand son bonus est actif.</p>
-    <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes. « Jusqu’au bout » relance les dés jusqu’à la conquête. Avec « garder au moins 5 », l’attaque s’arrête avant un lancer qui pourrait vous laisser moins de 5 armées. « Campagne » enchaîne les attaques : touchez les provinces à conquérir dans l’ordre, choisissez combien d’armées laisser derrière, puis lancez.</p>
+    <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par ${W.routes}.${W.walls} L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes. « Jusqu’au bout » relance les dés jusqu’à la conquête. Avec « garder au moins 5 », l’attaque s’arrête avant un lancer qui pourrait vous laisser moins de 5 armées. « Campagne » enchaîne les attaques : touchez les provinces à conquérir dans l’ordre, choisissez combien d’armées laisser derrière, puis lancez.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>
     <h3>Cartes</h3><p>Dès votre première conquête du tour, vous gagnez une carte. C’est une seule carte par tour. Les échanges se font pendant les renforts.</p>
     <p><b>1 ou 2 soldats :</b> échangez autant de cartes que vous voulez. Ce n’est jamais obligatoire. Le total de soldats donne les armées : ${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `${n} pour ${v}`).join(', ')}.</p>
@@ -1311,7 +1313,7 @@ function showWin() {
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
   // Around a table the leaves and the wreath are for the map; a phone gives the result, still.
   const petals = motion && !isPhone() ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
-  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : s.quit?.length && new Set(s.owner).size > 1 ? 'Le dernier adversaire s’est rendu' : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
+  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : s.quit?.length && new Set(s.owner).size > 1 ? 'Le dernier adversaire s’est rendu' : W.won} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
     <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(names[side])}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}
@@ -1322,13 +1324,14 @@ function showWin() {
     <div class="row"><button class="gold" data-do="new">${net ? 'Rejouer ensemble' : 'Nouvelle partie'}</button>${net ? '<button data-do="quit">Quitter</button>' : ''}<button data-do="close">${isPhone() ? 'Fermer' : 'Voir la carte'}</button></div>`, d => d.do === 'quit' ? quitOnline() : d.do === 'new' && (net ? net.again() : showStart()));
 }
 
-setLoud(loud); buildMap(); zoom.start(map, $('zoom'), () => motion);
-const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== PLAIN[i] ? n : ''); }
+setLoud(loud); zoom.start(map, $('zoom'), () => motion);
+const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== MAPS[kept.s.map].plain[i] ? n : ''); }
+if (kept) wish.map = kept.s.map;
 if (kept?.s.cards) wish.cards = kept.s.cards;
 if (kept?.s.levels) wish.levels = kept.s.levels.map(l => l ?? 'normal');
 // The last choices made on this screen, even after a game is over.
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.wish?.sides?.length === 3 && o.wish.levels?.length === 3) wish = { cards: 'soldiers', ...o.wish }; if (o?.typed?.length === 3) typed = o.typed.map(String); } catch {}
-s = kept ? kept.s : G.newGame(random); draw();
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.wish?.sides?.length === 3 && o.wish.levels?.length === 3) wish = { ...wish, cards: 'soldiers', ...o.wish }; if (o?.typed?.length === 3) typed = o.typed.map(String); } catch {}
+s = kept ? kept.s : G.newGame(random, { map: wish.map }); draw();
 // An invitation link goes straight to its game.
 const invited = /(partie|retour)=/.test(location.hash + location.search);
 kept || seen() || invited ? showStart() : offer(ui, showStart);

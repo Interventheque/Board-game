@@ -1,6 +1,7 @@
 // "Guide du mode table": what to touch at each step, on the iPad or on the phone. Each picture shows both
 // devices: the one to touch is lit, and the numbers give the order of the touches.
 import { view, arrow, pages } from './tutorial.js';
+import { W, PROVINCES } from './world.js';
 
 const GOLD = '#ffd24a';
 const tap = (n, x, y) => `<g transform="translate(${x} ${y})"><circle r="15" fill="none" stroke="${GOLD}" stroke-width="2" opacity=".7"/><circle r="10.5" fill="${GOLD}" stroke="#3a0c0e" stroke-width="1.6"/><text y="4.6" text-anchor="middle" style="font:800 13px 'Alegreya Sans',Optima,sans-serif" fill="#3b0b0d">${n}</text></g>`;
@@ -16,30 +17,32 @@ function scene(token, { lit, map, armies, marks = {}, screen, onMap = [], onPhon
 }
 
 export function tablePages({ token }) {
-  const box = '55 88 128 96', gaul = { Narbonensis: [0, 7], Cisalpina: [1, 3], Aquitania: [0, 2], Roma: [1, 2] };
+  const { box: [X, Y, WIDE, HIGH], me, foe, friend, next, beyond } = W.guide, box = `${X} ${Y} ${WIDE} ${HIGH}`, near = { [me]: [0, 7], [foe]: [1, 3], [friend]: [0, 2], [next]: [1, 2] };
+  // A finger on a province: just above its number, or `dx`, `dy` from it.
+  const on = (n, name, [dx, dy] = [-2, -28]) => { const p = PROVINCES.find(p => p.name === name), k = 220 / WIDE; return [n, (p.x - X) * k + dx, (p.y - Y) * k + dy]; };
   const big = (n, text) => `<text x="50" y="68" text-anchor="middle" style="font:700 38px Cinzel,Georgia,serif" fill="${GOLD}">${n}</text>${label(50, 84, text, 10)}`;
   const title = (a, b = '') => label(50, 56, a, 11, GOLD, 800) + (b ? label(50, 70, b, 9) : '');
   const duel = (a, b) => `<g class="t" transform="translate(27 66) scale(1.25)">${token(0, a)}</g><path d="M42 66h12" stroke="${GOLD}" stroke-width="3"/><path d="M60 66l-7-4.500v9z" fill="${GOLD}"/><g class="t" transform="translate(74 66) scale(1.25)">${token(1, b)}</g>`;
   return [
-    ['L’iPad et votre téléphone', scene(token, { lit: 'both', map: box, armies: gaul, screen: title('À vous de jouer', 'Vos boutons sont ici') + key(100, 'Attaquer', { gold: true, h: 24 }) + cards }),
+    ['L’iPad et votre téléphone', scene(token, { lit: 'both', map: box, armies: near, screen: title('À vous de jouer', 'Vos boutons sont ici') + key(100, 'Attaquer', { gold: true, h: 24 }) + cards }),
       '<b>L’iPad est la carte.</b> C’est là que vous touchez les provinces, pour tous vos choix.',
       '<b>Votre téléphone est votre main.</b> Il a vos boutons, vos dés et vos cartes. Il s’allume à votre couleur quand c’est à vous.'],
-    ['Votre tour : les renforts', scene(token, { lit: 'ipad', map: box, armies: gaul, marks: { lit: ['Narbonensis', 'Aquitania'] }, screen: big(3, 'armées à placer') + key(112, 'Annuler', { w: 38 }) + key(112, 'Tout placer', { x: 51, w: 40 }) + key(136, 'Passer à l’attaque', { h: 24 }), onMap: [[1, 93, 34]] }),
+    ['Votre tour : les renforts', scene(token, { lit: 'ipad', map: box, armies: near, marks: { lit: [me, friend] }, screen: big(3, 'armées à placer') + key(112, 'Annuler', { w: 38 }) + key(112, 'Tout placer', { x: 51, w: 40 }) + key(136, 'Passer à l’attaque', { h: 24 }), onMap: [on(1, me)] }),
       '<b>1.</b> Sur l’iPad, touchez vos provinces. Chaque toucher y place une armée. Le téléphone compte celles qui restent.',
       'Avec « Tout placer » sur le téléphone, un seul toucher les place toutes. Une fois tout placé, touchez la province qui attaque.'],
-    ['Votre tour : choisir l’attaque', scene(token, { lit: 'ipad', map: box, armies: gaul, marks: { lit: ['Narbonensis'], aim: ['Cisalpina'], over: arrow('Narbonensis', 'Cisalpina') }, screen: duel(7, 3) + key(112, 'Jusqu’au bout', { w: 45 }) + key(112, 'Campagne', { x: 57, w: 34 }) + key(136, 'Attaquer', { gold: true, h: 24 }), onMap: [[1, 93, 34], [2, 156, 25]] }),
+    ['Votre tour : choisir l’attaque', scene(token, { lit: 'ipad', map: box, armies: near, marks: { lit: [me], aim: [foe], over: arrow(me, foe) }, screen: duel(7, 3) + key(112, 'Jusqu’au bout', { w: 45 }) + key(112, 'Campagne', { x: 57, w: 34 }) + key(136, 'Attaquer', { gold: true, h: 24 }), onMap: [on(1, me), on(2, foe)] }),
       '<b>1.</b> Sur l’iPad, touchez votre province. Il faut au moins 2 armées. <b>2.</b> Touchez une province ennemie voisine.',
       'Rien n’est encore lancé. Pour changer d’idée, touchez une autre de vos provinces.'],
-    ['Votre tour : lancer l’attaque', scene(token, { lit: 'phone', map: box, armies: gaul, marks: { lit: ['Narbonensis'], aim: ['Cisalpina'], over: arrow('Narbonensis', 'Cisalpina') }, screen: duel(7, 3) + key(112, 'Jusqu’au bout', { w: 45 }) + key(112, 'Campagne', { x: 57, w: 34 }) + key(136, 'Attaquer', { gold: true, h: 24 }), onPhone: [[3, 50, 168]] }),
+    ['Votre tour : lancer l’attaque', scene(token, { lit: 'phone', map: box, armies: near, marks: { lit: [me], aim: [foe], over: arrow(me, foe) }, screen: duel(7, 3) + key(112, 'Jusqu’au bout', { w: 45 }) + key(112, 'Campagne', { x: 57, w: 34 }) + key(136, 'Attaquer', { gold: true, h: 24 }), onPhone: [[3, 50, 168]] }),
       '<b>3.</b> Sur votre téléphone, touchez « Attaquer ». Les dés partent de votre écran et arrivent sur l’iPad.',
       '« Jusqu’au bout » relance jusqu’à la conquête. « Campagne » enchaîne plusieurs provinces. <b>Quand on vous attaque</b>, votre téléphone s’allume : touchez « Lancer mes dés ».'],
-    ['Après une conquête', scene(token, { lit: 'both', map: box, armies: { ...gaul, Narbonensis: [0, 1], Cisalpina: [0, 5] }, marks: { lit: ['Cisalpina'], aim: ['Roma'] }, screen: title('Cisalpina est à vous !', 'Combien avancent ?') + `<text x="50" y="104" text-anchor="middle" style="font:700 26px Cinzel,Georgia,serif" fill="${GOLD}">5</text>` + key(136, 'Avancer', { gold: true, h: 24 }), onMap: [['ou', 205, 80]], onPhone: [['ou', 50, 168]] }),
+    ['Après une conquête', scene(token, { lit: 'both', map: box, armies: { ...near, [me]: [0, 1], [foe]: [0, 5] }, marks: { lit: [foe], aim: [next] }, screen: title(`${foe} est à vous !`, 'Combien avancent ?') + `<text x="50" y="104" text-anchor="middle" style="font:700 26px Cinzel,Georgia,serif" fill="${GOLD}">5</text>` + key(136, 'Avancer', { gold: true, h: 24 }), onMap: [on('ou', next, beyond)], onPhone: [['ou', 50, 168]] }),
       'Sur votre téléphone, choisissez combien d’armées avancent, puis touchez « Avancer ».',
       '<b>Plus rapide :</b> touchez tout de suite la prochaine province sur l’iPad. Toutes les armées avancent, et l’attaque suivante est déjà choisie.'],
-    ['Votre tour : finir', scene(token, { lit: 'both', map: box, armies: { ...gaul, Aquitania: [0, 6], Narbonensis: [0, 1] }, marks: { lit: ['Aquitania', 'Narbonensis'], over: arrow('Aquitania', 'Narbonensis', 5) }, screen: title('Un dernier', '') + label(50, 69, 'déplacement ?', 11, GOLD, 800) + key(136, 'Déplacer et finir', { gold: true, h: 24 }), onMap: [[1, 46, 34], [2, 93, 34]], onPhone: [[3, 50, 168]] }),
+    ['Votre tour : finir', scene(token, { lit: 'both', map: box, armies: { ...near, [friend]: [0, 6], [me]: [0, 1] }, marks: { lit: [friend, me], over: arrow(friend, me, 5) }, screen: title('Un dernier', '') + label(50, 69, 'déplacement ?', 11, GOLD, 800) + key(136, 'Déplacer et finir', { gold: true, h: 24 }), onMap: [on(1, friend), on(2, me)], onPhone: [[3, 50, 168]] }),
       'Sur votre téléphone, touchez « Finir les attaques ». Vous pouvez ensuite faire un seul déplacement.',
       '<b>1.</b> et <b>2.</b> Sur l’iPad, touchez la province de départ, puis celle d’arrivée. <b>3.</b> Sur le téléphone, touchez « Déplacer et finir ». Rien à déplacer ? Touchez « Finir mon tour ».'],
-    ['Vos cartes', scene(token, { lit: 'phone', map: box, armies: gaul, screen: label(50, 46, '3 armées à placer', 10, GOLD, 800) + `<path d="M9 62H91" stroke="#fff" opacity=".25"/>` + `<g transform="translate(20 -72)">${cards}</g>` + key(104, 'Maintenir pour voir', { h: 22 }) + key(134, 'Échanger', { gold: true, h: 22 }), onPhone: [[1, 88, 98]] }),
+    ['Vos cartes', scene(token, { lit: 'phone', map: box, armies: near, screen: label(50, 46, '3 armées à placer', 10, GOLD, 800) + `<path d="M9 62H91" stroke="#fff" opacity=".25"/>` + `<g transform="translate(20 -72)">${cards}</g>` + key(104, 'Maintenir pour voir', { h: 22 }) + key(134, 'Échanger', { gold: true, h: 22 }), onPhone: [[1, 88, 98]] }),
       'Vos cartes restent cachées. <b>1.</b> Gardez le doigt sur « Maintenir pour voir » pour les regarder à l’abri des autres.',
       'Pendant vos renforts, « Échanger » apparaît quand vos cartes valent des armées. Le menu <b>☰</b> du téléphone garde ce guide, les règles et « Se rendre ».'],
   ];

@@ -1,12 +1,9 @@
 // The computer player. It follows fixed rules of thumb, with no outside service.
 //   botMove(state) -> the next action for the side whose turn it is
 // It only looks at what a person could see: the board and its own cards.
-import { REGIONS, PROVINCES } from './map-data.js';
+import { mapOf } from './maps.js';
 import * as G from './rules.js';
 import { hardMove } from './bot-hard.js';
-
-const IN = REGIONS.map((_, r) => PROVINCES.map((_, p) => p).filter(p => PROVINCES[p].region === r));
-const regionOf = p => PROVINCES[p].region;
 
 // ---------- chance of taking a province, rolling as many dice as allowed until the end
 const ROLLS = {};
@@ -38,21 +35,22 @@ export function odds(a, d) {
 
 // ---------- reading the board
 const total = (s, side) => G.owned(s, side).reduce((t, p) => t + s.armies[p], 0);
-const threat = (s, p, me) => G.NEIGHBOURS[p].reduce((t, q) => t + (s.owner[q] !== me && G.isPlaying(s, s.owner[q]) ? s.armies[q] - 1 : 0), 0);
+const threat = (s, p, me) => G.neighbours(s)[p].reduce((t, q) => t + (s.owner[q] !== me && G.isPlaying(s, s.owner[q]) ? s.armies[q] - 1 : 0), 0);
 
 // How much this side wants each region: its bonus, and how close it is to holding it.
 export function regionWish(s, me) {
+  const { REGIONS, REGION, IN, NEIGHBOURS } = mapOf(s);
   return REGIONS.map((r, k) => {
     let mine = 0, theirs = 0;
     for (const p of IN[k]) s.owner[p] === me ? mine += 2 + s.armies[p] : theirs += 1 + s.armies[p];
-    for (const p of IN[k]) for (const q of G.NEIGHBOURS[p]) if (regionOf(q) !== k && s.owner[q] === me) mine += .4 * s.armies[q];
+    for (const p of IN[k]) for (const q of NEIGHBOURS[p]) if (REGION[q] !== k && s.owner[q] === me) mine += .4 * s.armies[q];
     return r.bonus / Math.sqrt(IN[k].length) * mine / (mine + theirs);
   });
 }
 // What taking `to` is worth.
 const BACK = 1.5;   // how much this robot wants a region back, for each army of its bonus
 function prize(s, me, to, wish) {
-  const k = regionOf(to), side = s.owner[to], rest = IN[k].filter(p => p !== to);
+  const { REGIONS, REGION, IN } = mapOf(s), k = REGION[to], side = s.owner[to], rest = IN[k].filter(p => p !== to);
   let v = 1 + 2.2 * wish[k];
   if (!s.conquered) v += 2.5;                                                   // earns a card
   if (rest.every(p => s.owner[p] === me)) v += 3 * REGIONS[k].bonus;            // completes a region
@@ -84,7 +82,7 @@ function bestAttack(s, extra = 0) {
 }
 // Where a border province needs help: regions already held come first.
 function defend(s, p, me) {
-  const k = regionOf(p), held = IN[k].every(q => s.owner[q] === me);
+  const { REGION, IN } = mapOf(s), k = REGION[p], held = IN[k].every(q => s.owner[q] === me);
   return (threat(s, p, me) - s.armies[p]) * (held ? 1.6 : .7);
 }
 const top = (list, score) => list.reduce((b, p) => { const v = score(p); return !b || v > b.v ? { p, v } : b; }, null)?.p;
@@ -132,13 +130,13 @@ function easyMove(s) {
 // How often the easy robot makes a so-so move: with one opponent, a few are enough to lose.
 const EASY = { slip: { 2: .14, 3: .4 } };
 function normalMove(s) {
-  const me = s.turn, mine = G.owned(s, me), front = mine.filter(p => G.targets(s, p).length);
+  const { REGION } = mapOf(s), me = s.turn, mine = G.owned(s, me), front = mine.filter(p => G.targets(s, p).length);
   if (s.phase === 'setup') {
     const wish = regionWish(s, me);
-    if (s.step.own) return { type: 'place', p: top(front, p => 4 * wish[regionOf(p)] - .5 * s.armies[p] + .25 * Math.min(6, threat(s, p, me)) + .6 * G.targets(s, p).filter(q => regionOf(q) === regionOf(p)).length) };
+    if (s.step.own) return { type: 'place', p: top(front, p => 4 * wish[REGION[p]] - .5 * s.armies[p] + .25 * Math.min(6, threat(s, p, me)) + .6 * G.targets(s, p).filter(q => REGION[q] === REGION[p]).length) };
     // The neutral army goes where it blocks somebody else.
     const wishes = [0, 1, 2].filter(o => o !== me && G.isPlaying(s, o)).map(o => regionWish(s, o));
-    return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), p => Math.max(...wishes.map(w => w[regionOf(p)])) - wish[regionOf(p)] - .15 * s.armies[p]) };
+    return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), p => Math.max(...wishes.map(w => w[REGION[p]])) - wish[REGION[p]] - .15 * s.armies[p]) };
   }
   if (s.phase === 'reinforce') {
     const cards = chooseCards(s);
@@ -147,7 +145,7 @@ function normalMove(s) {
     const worst = top(front, p => defend(s, p, me)), plan = bestAttack(s, s.reinforcements);
     // Shore up a region we hold if it is in real danger, then put the rest behind the best attack.
     const gap = Math.ceil((threat(s, worst, me) - s.armies[worst]) * .6);
-    if (gap > 0 && IN[regionOf(worst)].every(q => s.owner[q] === me)) return { type: 'place', p: worst, n: Math.min(gap, s.reinforcements) };
+    if (gap > 0 && mapOf(s).IN[REGION[worst]].every(q => s.owner[q] === me)) return { type: 'place', p: worst, n: Math.min(gap, s.reinforcements) };
     return { type: 'place', p: plan ? plan.from : worst, n: s.reinforcements };
   }
   if (s.phase === 'attack') {

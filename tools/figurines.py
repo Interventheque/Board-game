@@ -161,6 +161,13 @@ C=[(.70,.07,.09),(.09,.30,.66),(.93,.89,.80)]
 SHEETS={'soldat':(('soldier','walk1','walk2','spear-back','spear-mid','spear-hit'),340,250,1.6,15.5,57.8,0),'bateau':(('ship','ship1','ship2','ship3','ship4'),280,252,1,12,52,1.6),
   'catapulte':(('cata1','cata2','cata3','cata4'),260,216,1,12,46,0),'galere':(('siege1','siege2','siege3','siege4'),320,288,1,13.5,54,1.6)}
 SMALL={'rock':('pierre',72,72,7.2),'wheel':('roue',90,90,9.6),'shard':('planche',120,60,12.6),'arm':('bras',170,170,23),'pot':('pot',90,130,8.4),'flame':('flamme',80,120,7.4)}
+def sheets(out,name):
+    poses,w,h,cx,cz,span,mid=SHEETS[name]; all_=[Image.new('RGBA',(w*8,h*len(poses))) for _ in C]
+    jobs=[(kind,C,w,h,cx,cz,span,24,2,45*k,mid) for kind in poses for k in range(8)]
+    with Pool() as pool:
+        for n,images in enumerate(pool.starmap(render,jobs,1)):
+            for sheet,image in zip(all_,images): sheet.paste(image,(n%8*w,n//8*h))
+    for side,sheet in enumerate(all_): sheet.save(f'{out}/{name}-{side}.png')
 if __name__=='__main__':
     # python3 tools/figurines.py folder small
     # python3 tools/figurines.py folder soldat|bateau|catapulte|galere: one picture per player, one column per direction (east, north-east, north... every 45 degrees), one row per pose
@@ -168,9 +175,4 @@ if __name__=='__main__':
     if name=='small':
         for kind,(file,w,h,span) in SMALL.items(): render(kind,C[:1],w,h,0,2 if kind in('pot','flame') else 0,span)[0].save(f'{out}/{file}.png')
     else:
-        poses,w,h,cx,cz,span,mid=SHEETS[name]; sheets=[Image.new('RGBA',(w*8,h*len(poses))) for _ in C]
-        jobs=[(kind,C,w,h,cx,cz,span,24,2,45*k,mid) for kind in poses for k in range(8)]
-        with Pool() as pool:
-            for n,images in enumerate(pool.starmap(render,jobs,1)):
-                for sheet,image in zip(sheets,images): sheet.paste(image,(n%8*w,n//8*h))
-        for side,sheet in enumerate(sheets): sheet.save(f'{out}/{name}-{side}.png')
+        sheets(out,name)
