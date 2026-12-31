@@ -86,3 +86,38 @@ test('the robot plays at the chosen level, never the hard one', () => {
     assert.deepEqual(room.state.levels, [null, null, got]);
   }
 });
+
+test('around a table the board has a key, holds no seat, cannot play and sees no cards', () => {
+  const room = R.createRoom('ABCDEFGH', { third: 'neutral', table: true });
+  assert.equal(R.sideOf(room, room.board), R.BOARD);
+  assert.deepEqual([R.join(room, 'A').side, R.join(room, 'B').side], [0, 1]);
+  R.start(room, seeded(1)); R.deal(room, seeded(2));
+  room.state.hands = [[1, 2], [3], []];
+  const seen = R.snapshot(room, R.BOARD);
+  assert.deepEqual(seen.state.hands, [[null, null], [null], []]);
+  assert.ok(!JSON.stringify(seen).includes(room.board) && !JSON.stringify(seen).includes(room.seats[0].token));
+  assert.throws(() => R.act(room, R.BOARD, { type: 'place', p: 0 }), code('notYourTurn'));
+  assert.equal(R.sideOf(R.createRoom('ABCDEFGH', {}), null), -1, 'an ordinary game has no board');
+});
+
+test('what a phone shows on the board keeps only known fields and real provinces', () => {
+  assert.deepEqual(R.aim({ at: 4, from: 2, to: 99, amount: 3, text: '<b>', plan: { start: 2, path: [5, 'x', -1], running: 1 } }),
+    { t: 'vise', at: 4, from: 2, to: null, amount: 3, plan: { start: 2, path: [5, 0, 0], taken: 0, running: false } });
+  assert.equal(R.aim({}).plan, null);
+});
+
+test('around a table a robot takes a seat at any time, for a while or until the end', () => {
+  const { room, rng } = open('human', 3);
+  while (room.state.phase !== 'reinforce') { const s = room.state; R.act(room, s.turn, botMove(s), rng); }
+  const side = room.state.turn, other = (side + 1) % 3;
+  R.act(room, side, { type: 'place', p: G.owned(room.state, side)[0], n: 1 }, rng);
+  const steps = R.relieve(room, side, 'temp', 'easy', rng);
+  assert.ok(steps.length && steps.every(x => x.by === side), 'it finishes the turn that had begun');
+  assert.equal(room.state.turn, other); assert.equal(room.state.levels[side], 'easy');
+  assert.deepEqual(R.relieve(room, side, null), []);
+  assert.equal(room.seats[side].robot, false);
+  R.relieve(room, side, 'perm', 'normal', rng);
+  assert.throws(() => R.relieve(room, side, null), code('wrongPhase'), 'for good means for good');
+  R.relieve(room, (side + 2) % 3, 'temp', 'normal', rng);
+  assert.throws(() => R.relieve(room, other, 'temp', 'normal', rng), code('wrongPhase'), 'one person stays');
+});

@@ -6,6 +6,12 @@ const middle = { x: BASE.x + BASE.w / 2, y: BASE.y + BASE.h / 2 }, clamp = (v, a
 
 let map = null, bar = null, view = { z: 1, ...middle }, motion = () => 1, frame = 0, moved = false;
 const fingers = new Map();
+// At a table the whole map may be upside down; the view itself never turns.
+let over = false, locked = false;
+// Everyone around a table needs the whole map, so there it keeps its normal size.
+export const lock = on => { locked = on; if (on) { fingers.clear(); moved = false; put({ z: 1, ...middle }); } };
+export const flip = on => { over = on; };
+const seenAt = p => over ? { x: 2 * middle.x - p.x, y: 2 * middle.y - p.y } : p;
 
 // Map units shown at 1 on this screen: the normal view, and what is beside it.
 function shown() { const r = map.getBoundingClientRect(), k = Math.min(r.width / BASE.w, r.height / BASE.h) || 1; return { w: r.width / k, h: r.height / k, k, r }; }
@@ -36,11 +42,14 @@ const under = (v, x, y) => { const { k, r } = shown(); return { x: v.x + (x - r.
 function around(v, z, p, x, y) { const { k, r } = shown(); return { z, x: p.x - (x - r.left - r.width / 2) / k / z, y: p.y - (y - r.top - r.height / 2) / k / z }; }
 const near = z => Math.abs(z - 1) < .07 ? 1 : z;
 
+// A hand resting on the screen touches much more of it than a fingertip.
+export const isPalm = e => e.pointerType === 'touch' && Math.max(e.width, e.height) > 75;
 // After a drag or a pinch, the tap that ends it must not choose a province.
 export const wasMoved = () => moved;
 // Brings points of the map into sight when it is enlarged.
 export function reveal(points) {
   if (!map || view.z <= 1 || !points.length) return Promise.resolve();
+  points = points.map(seenAt);
   const { w, h, r, k } = shown(), hud = document.getElementById('hud').getBoundingClientRect(), half = [w / view.z / 2 - 14, h / view.z / 2 - 16];
   const seen = p => { const x = r.left + r.width / 2 + (p.x - view.x) * view.z * k, y = r.top + r.height / 2 + (p.y - view.y) * view.z * k; return Math.abs(p.x - view.x) < half[0] && Math.abs(p.y - view.y) < half[1] && !(x > hud.left - 12 && x < hud.right + 12 && y > hud.top && y < hud.bottom + 24); };
   if (points.every(seen)) return Promise.resolve();
@@ -60,7 +69,7 @@ export function start(svg, buttons, speed) {
     grab = f.length ? { p: under(view, x, y), z: view.z, gap: f.length > 1 ? Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y) : 0, x, y } : null;
   };
   map.addEventListener('pointerdown', e => {
-    if (e.button) return;
+    if (e.button || locked) return;
     if (!fingers.size) moved = false;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cancelAnimationFrame(frame);
     if (fingers.size > 1) moved = true;
@@ -81,7 +90,7 @@ export function start(svg, buttons, speed) {
   const lift = e => { if (!fingers.delete(e.pointerId)) return; if (next) { put(next); next = view; } hold(); if (!fingers.size && near(view.z) === 1 && view.z !== 1) glide({ z: 1, ...middle }, 120); };
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
   map.addEventListener('wheel', e => {
-    e.preventDefault(); cancelAnimationFrame(frame);
+    e.preventDefault(); if (locked) return; cancelAnimationFrame(frame);
     const z = clamp(view.z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? .012 : .004)), STEPS[0], MOST); put(around(view, z, under(view, e.clientX, e.clientY), e.clientX, e.clientY));
   }, { passive: false });
   addEventListener('resize', () => put(view));

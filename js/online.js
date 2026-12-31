@@ -6,15 +6,22 @@
 //   ui.status()                  the connection or the players present changed
 //   ui.refused(code)             the server turned a move down
 //   ui.leave()                   back to the start screen
+//   ui.touch(p), ui.skip(), ui.pace(v)    at a table, on a phone: what the board passes on
+//   ui.rolled(seq), ui.judged(seq, k)      at a table: the defender has thrown their dice; the board has compared them
+//   ui.aim(choice)               at a table, on the board: what the player to move has chosen
+//   ui.shared(side, yes)         a phone asked to play for someone whose own phone is off
+//   ui.places(done)              ask each player, on the board, where they sit
 //   ui.open, ui.close, ui.esc, ui.badge    dialogs, from app.js
+import { qr } from './qr.js';
+export const BOARD = 3;   // the side of the device that shows the map of a table game
 const API = new URL('../api/', import.meta.url), KEYS = 'spqr-en-ligne';
 let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal';
 
 // Keys of the seats this device holds, newest first: [{ code, token }]
 const keys = () => { try { const l = JSON.parse(localStorage.getItem(KEYS)); return Array.isArray(l) ? l : []; } catch { return []; } };
+const save = (code, token, with1) => store([{ code, token, with: with1 }, ...keys().filter(k => k.code !== code)]);
 const store = list => { try { localStorage.setItem(KEYS, JSON.stringify(list.slice(0, 10))); } catch {} };
 const forget = code => store(keys().filter(k => k.code !== code));
-const remember = (code, token) => store([{ code, token }, ...keys().filter(k => k.code !== code)]);
 export const lastCode = () => server && keys()[0]?.code || null;
 export const available = () => server;
 
@@ -41,8 +48,9 @@ const TROUBLE = {
 
 // ---------- the connection
 class Game {
-  constructor(code, token) {
-    Object.assign(this, { code, token, side: -1, seats: [], left: [], robots: [], seq: -1, inbox: [], online: false, waiting: false, closed: false, tries: 0, started: false });
+  // others: keys of the other seats this phone holds, around a table; held: their sides.
+  constructor(code, token, others = []) {
+    Object.assign(this, { code, token, others, held: [], side: -1, seats: [], left: [], robots: [], kept: [], table: false, board: true, seq: -1, inbox: [], online: false, waiting: false, closed: false, tries: 0, started: false });
     this.wake = () => document.visibilityState === 'visible' && this.check();
     document.addEventListener('visibilitychange', this.wake); addEventListener('online', this.wake);
     // While someone else has to play, also ask whether they are still there.
@@ -53,11 +61,16 @@ class Game {
     clearTimeout(this.retry); clearTimeout(this.pong);
     const url = new URL(`parties/${this.code}/ws`, API); url.protocol = url.protocol.replace('http', 'ws');
     const ws = this.ws = new WebSocket(url);
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'bonjour', token: this.token }));
+    ws.onopen = () => ws.send(this.greeting());
     ws.onmessage = e => { if (ws === this.ws) { clearTimeout(this.pong); if (e.data !== 'pong') this.receive(JSON.parse(e.data)); } };
     ws.onclose = () => { if (ws === this.ws) this.dropped(); };
     this.pong = setTimeout(() => this.dropped(), 10000);
   }
+  greeting() { return JSON.stringify({ t: 'bonjour', token: this.token, ...(this.others.length ? { avec: this.others } : {}) }); }
+  greet() { save(this.code, this.token, this.others); if (this.online) this.ws.send(this.greeting()); }
+  // The phone passes to the next player who shares it.
+  handTo(side) { const i = this.held.indexOf(side); if (i < 0 || !this.online) return; this.others.push(this.token); this.token = this.others.splice(i, 1)[0]; this.greet(); }
+  hold(token) { if (token !== this.token && !this.others.includes(token)) this.others.push(token); this.greet(); }
   dropped() {
     clearTimeout(this.pong); clearTimeout(this.retry);
     const old = this.ws; this.ws = null; try { old?.close(); } catch {}
@@ -76,7 +89,8 @@ class Game {
   receive(m) {
     if (m.t === 'inconnu') { this.leave(); forget(this.code); ui.leave(); return trouble('unknown'); }
     if (m.t === 'etat') {
-      const same = this.started && m.seq === this.seq;
+      this.table = !!m.table;
+      const same = this.started && m.seq === this.seq && m.side === this.side; if (m.held) this.held = m.held;
       Object.assign(this, { online: true, tries: 0, waiting: false, side: m.side, seats: m.seats, level: m.level });
       if (!m.state) return lobby();
       if (same) return ui.steady();
@@ -88,12 +102,23 @@ class Game {
       return ui.steps();
     }
     if (m.t === 'presents') {
-      this.robots = m.robots; this.left = m.left.map(ms => ms === null ? null : Date.now() + ms);
+      this.robots = m.robots; this.kept = m.kept ?? []; this.board = m.board !== false; this.told = ''; ui.present?.(); this.left = m.left.map(ms => ms === null ? null : Date.now() + ms);
       clearTimeout(this.soon); const next = Math.min(...this.left.filter(t => t > Date.now()));
       if (next < Infinity) this.soon = setTimeout(() => ui.status(), next - Date.now() + 500);
       return this.started ? ui.status() : undefined;
     }
     if (m.t === 'refus') { this.waiting = false; ui.refused(m.code); }
+    if (m.t === 'partage') { if (m.token) this.hold(m.token); ui.shared(m.side, !!m.token); }
+    if (m.t === 'repris') {
+      if (m.side === this.side) this.token = this.others.shift(); else { const i = this.held.indexOf(m.side); if (i >= 0) this.others.splice(i, 1); }
+      this.greet();
+    }
+    if (m.t === 'touche') ui.touch(m.p, m.at);
+    if (m.t === 'passe') ui.skip();
+    if (m.t === 'lance') ui.rolled(m.at);
+    if (m.t === 'juge') ui.judged(m.at, m.k);
+    if (m.t === 'allure') ui.pace(m.v, m.d);
+    if (m.t === 'vise') ui.aim(m);
   }
   isAway(side) { return (this.left[side] ?? null) !== null && !this.inbox.length; }
   canReplace(side) { return this.online && this.isAway(side) && this.left[side] <= Date.now(); }
@@ -103,6 +128,9 @@ class Game {
     if (!this.online || this.waiting || this.inbox.length) return false;
     this.waiting = true; this.ws.send(JSON.stringify({ t: 'coup', seq: this.seq, action })); return true;
   }
+  // At a table: the board sends touches and the speed of the animations, a phone sends what its player chose.
+  send(message) { if (this.online) this.ws.send(JSON.stringify(message)); }
+  aim(choice) { const text = JSON.stringify({ t: 'vise', ...choice }); if (this.online && text !== this.told) { this.told = text; this.ws.send(text); } }
   again() { if (this.online) this.ws.send(JSON.stringify({ t: 'revanche' })); }
   leave() {
     this.closed = true; clearTimeout(this.retry); clearTimeout(this.pong); clearTimeout(this.soon); clearInterval(this.beat);
@@ -112,10 +140,10 @@ class Game {
     history.replaceState(null, '', location.pathname);
   }
 }
-function enter(code, token) {
-  game?.leave(); remember(code, token);
+function enter(code, token, others = []) {
+  game?.leave(); save(code, token, others);
   history.replaceState(null, '', `?partie=${code}`);
-  game = new Game(code, token);
+  game = new Game(code, token, others);
   ui.enter(game);
   ui.open('<h2>Partie en ligne</h2><p>Connexion…</p><div class="row"><button data-do="quit">Quitter</button></div>', quit, true);
 }
@@ -129,32 +157,34 @@ const nameField = () => `<h3>Votre nom</h3><input type="text" id="me" maxlength=
 const readName = () => { name = document.getElementById('me')?.value.trim() ?? name; };
 const LEVELS = { easy: 'Facile', normal: 'Normal' };
 const THIRD = { human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'], bot: ['Robot', 'Deux joueurs contre un robot.'], neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'] };
-export function showOnline() {
+const tableHelp = 'Posez cet iPad à plat au milieu de la table : il montre seulement la carte. Chaque joueur prend son téléphone, avec ses boutons et ses cartes.';
+export function showOnline(table = false) {
   const typed = document.getElementById('code')?.value ?? '';
-  ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes.</p>${nameField()}
+  ui.open(`<h2>${table ? 'Mode table' : 'Jouer en ligne'}</h2><p>${table ? tableHelp : 'Chacun joue sur son propre appareil. Vos cartes restent secrètes.'}</p>${table ? '' : nameField()}
     <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
     ${third === 'bot' ? `<h3>Niveau du robot</h3><div class="seg">${Object.entries(LEVELS).map(([k, title]) => `<button data-level="${k}" aria-pressed="${k === level}">${title}</button>`).join('')}</div>` : ''}
-    <div class="row"><button class="gold" data-do="create" style="flex:1">Créer une partie</button></div>
-    <h3>Vous avez reçu un code ou un lien ?</h3><div class="join"><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code de la partie" aria-label="Code ou lien de la partie" value="${ui.esc(typed)}"><button data-do="join">Rejoindre</button></div>
+    <div class="row"><button class="gold" data-do="create" style="flex:1">${table ? 'Préparer la table' : 'Créer une partie'}</button></div>
+    ${table ? '' : `<h3>Vous avez reçu un code ou un lien ?</h3><div class="join"><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code de la partie" aria-label="Code ou lien de la partie" value="${ui.esc(typed)}"><button data-do="join">Rejoindre</button></div>`}
     <div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
-    if (d.third) { third = d.third; return showOnline(); }
-    if (d.level) { level = d.level; return showOnline(); }
+    if (d.third) { third = d.third; return showOnline(table); }
+    if (d.level) { level = d.level; return showOnline(table); }
     if (d.do === 'back') return ui.leave();
     if (d.do === 'join') { const link = readLink(document.getElementById('code').value); return link ? follow(link) : trouble('code'); }
     b.disabled = true;
-    const r = await call('parties', { name, third, level, cards: ui.cards() });
-    r.error ? trouble(r.error) : enter(r.code, r.token);
+    const r = await call('parties', { name, third, level, cards: ui.cards(), table });
+    r.error ? trouble(r.error, () => showOnline(table)) : enter(r.code, r.token);
   }, true);
 }
 // Opens a game: straight in with a key, otherwise by taking a free seat.
-async function follow({ code, token = keys().find(k => k.code === code)?.token }) {
+async function follow({ code, token }) {
+  const own = keys().find(k => k.code === code); if (!token && own) return enter(code, own.token, own.with);
   if (token) return enter(code, token);
   const r = await call(`parties/${code}`);
   if (r.error) return trouble(r.error);
   if (r.seats.every(x => x.taken)) return trouble('full');
   const hosts = r.seats.filter(x => x.kind === 'human' && x.taken).map(x => ui.esc(x.name));
-  ui.open(`<h2>Invitation</h2><p>${hosts.join(' et ')} vous ${hosts.length > 1 ? 'invitent' : 'invite'} à une partie de SPQR.</p>${nameField()}
+  ui.open(`<h2>Invitation</h2><p>${r.table ? 'Prenez place à la table. La carte est sur l’iPad, et ce téléphone servira à vos boutons et à vos cartes.' : `${hosts.join(' et ')} vous ${hosts.length > 1 ? 'invitent' : 'invite'} à une partie de SPQR.`}</p>${nameField()}
     <div class="row"><button class="gold" data-do="join" style="flex:1">Rejoindre la partie</button><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
     if (d.do !== 'join') { history.replaceState(null, '', location.pathname); return ui.leave(); }
@@ -174,11 +204,29 @@ async function share(url, title, button) {
 const linkBox = '<input type="text" id="link" readonly hidden aria-label="Lien à copier" style="margin-top:12px">';
 function lobby() {
   const { code, seats, side } = game;
+  const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
+  if (side === BOARD && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
+  if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><div class="table-lobby">${qr(inviteLink(code))}<div><p>Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
+    <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), 'Partie de SPQR', b) : quit(d), true);
+  if (game.table) return ui.open(`<h2>Vous êtes à la table</h2><p>${seats.every(x => x.taken) ? 'Regardez l’iPad : chacun y touche sa place.' : 'En attente des autres joueurs.'}</p><ul class="who">${people}</ul>
+    <div class="row">${seats.some(x => !x.taken) ? '<button data-do="add">Ajouter un joueur sur ce téléphone</button>' : ''}<button data-do="quit">Quitter</button></div>`, d => d.do === 'add' ? addPlayer() : quit(d), true);
   ui.open(`<h2>En attente des joueurs</h2><p>Envoyez l’invitation. La partie commence dès que tout le monde est là.</p>
     <p class="code">${showCode(code)}</p>
     <div class="row" style="margin-top:8px"><button class="gold" data-do="share" style="flex:1">Envoyer l’invitation</button></div>${linkBox}
-    <ul class="who">${seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.level].toLowerCase()})` : i === side ? ' (vous)' : ''}` : 'Place libre'}</span></li>`).join('')}</ul>
+    <ul class="who">${people}</ul>
     <div class="row"><button data-do="quit">Quitter</button></div>`, (d, b) => d.do === 'share' ? share(inviteLink(code), 'Partie de SPQR', b) : quit(d), true);
+}
+// Around a table: two players on one phone, for someone who has none.
+function addPlayer() {
+  const mine = game;
+  ui.open(`<h2>Un joueur de plus</h2><p>Vous partagez ce téléphone. À chaque tour, il demande de passer à l’autre joueur, et les cartes restent cachées.</p><h3>Son nom</h3><input type="text" id="me" maxlength="12" autocomplete="off" aria-label="Son nom">
+    <div class="row"><button class="gold" data-do="add" style="flex:1">Ajouter</button><button data-do="back">Retour</button></div>`, async (d, b) => {
+    if (d.do !== 'add') return lobby();
+    const name = document.getElementById('me').value.trim(); b.disabled = true;
+    const seat = await call(`parties/${mine.code}/rejoindre`, { name });
+    if (game !== mine) return;
+    seat.error ? trouble(seat.error, lobby) : mine.hold(seat.token);
+  }, true);
 }
 export function showDevice(back) {
   ui.open(`<h2>Changer d’appareil</h2><p>Ce lien personnel ouvre votre place dans cette partie, avec vos cartes. Gardez-le pour vous.</p><p>Il sert aussi si vous passez de Safari à l’icône de l’écran d’accueil : collez-le dans « Jouer en ligne ».</p>
