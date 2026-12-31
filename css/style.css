@@ -354,30 +354,41 @@ body.board[data-map=china][data-quarter="3"] #tools { left: auto; right: calc(26
 @media (min-width: 700px) and (min-height: 560px) { .where { font-size: 22px; } .where svg { width: 54px; height: 54px; } }
 @media (max-height: 480px) { .lesson.devices { height: 118px; margin-block: 8px; } }
 
-/* The Three Kingdoms: rose and plum, jade water. */
-body[data-map=china] { --gold: #f3cb7d; --wine: #7c1f47; --cream: #ffeef0; --ink: #3a1626; --red: #b8182f; --blue: #1c4b94; --panel: #8d2f55; --panel2: #4f1434; --veil: #4f1434e8; --btn: #3f0f2a; --weave: #7a2549; --deep: #1f5560; --line: #cf9f62; --line2: #cf9f6266; --paper: #fbe9e2; --card: #fffaf4; --glow: #c43a68; --tall: calc(279 / 402); }
-:root:has(body[data-map=china]) { background: #1f5560; }
-[data-map=china] .shield .body { fill: #7a5767; stroke: #f1dcd3; stroke-width: .9; } [data-map=china] .shield.held .body { stroke: #f3c75c; }
-.rod { fill: none; stroke: #d9b8ac; stroke-width: 1.7; stroke-linecap: round; } .held .rod { stroke: #f3c75c; }
-[data-map=china] .shield .rn { font-size: 4.7px; } [data-map=china] .shield .rb { font-size: 7.4px; }
-[data-map=china] .nm { fill: #35101f; stroke: #fff0e6; } [data-map=china] .p { stroke: #fff1e2; } [data-map=china] .wild { fill: #6b4a45; } [data-map=china] .route { stroke: #fff6ea; stroke-width: 1.35; stroke-dasharray: 4 2.6; }
+/* The Three Kingdoms: red lacquer and gold around a painted silk map. */
+body[data-map=china] { --gold: #e8bf68; --wine: #7c1613; --cream: #fff3dc; --ink: #2c1713; --red: #b8182f; --blue: #1c4b94; --panel: #7c1613; --panel2: #430a0d; --veil: #4a0c0de8; --btn: #5b0e10; --weave: #5b0e10; --deep: #6a9a8f; --line: #b98635; --line2: #b9863566; --paper: #f6e8ca; --card: #fffaee; --glow: #b5342f; --f: 14px; --tall: calc(279 / 402); }
+:root:has(body[data-map=china]) { background: #2c0d0b; }
+[data-map=china] .shield text { fill: #4a2a1c; stroke: #fff4da; stroke-width: .8px; stroke-opacity: .7; paint-order: stroke; stroke-linejoin: round; }
+[data-map=china] .shield .rn { font-size: 4.7px; letter-spacing: .2px; } [data-map=china] .shield .rb { font-size: 8.2px; }
+/* A whole region held: its bonus takes the colour of that player. */
+[data-map=china] .shield.held text { stroke-width: 1.3px; stroke-opacity: 1; } [data-map=china] .shield[data-side="0"] text { fill: #a3121f; } [data-map=china] .shield[data-side="1"] text { fill: #143f86; } [data-map=china] .shield[data-side="2"] text { fill: #fffdf4; stroke: #33191f; }
+[data-map=china] .nm { fill: #2c1713; stroke: #fbeed0; stroke-width: 2.1px; stroke-opacity: 1; } [data-map=china] .p { stroke: #fbf0d4; stroke-width: .95; } [data-map=china] .route { stroke: #8d1f1c; stroke-width: 1.3; stroke-dasharray: 3.4 2.2; }
+[data-map=china] .sea-name { font-family: "Kaushan Script", Georgia, serif; font-weight: 400; letter-spacing: .3px; fill: #1f4a46; fill-opacity: .9; } [data-map=china] .wild { fill: #6d5033; }
+/* The frame: gold lines and a band in the colour of the player to move, around the screen; gold corners on the panel. */
+body[data-map=china]:not(.phone) #game::after { content: ''; position: fixed; inset: 0; z-index: 1; border: 0; pointer-events: none; box-shadow: inset 0 0 0 calc(var(--f) * .42) #2c0d0b, inset 0 0 0 calc(var(--f) * .42 + 1.5px) #c9953f, inset 0 0 0 var(--f) var(--band, #7c1613), inset 0 0 0 calc(var(--f) + 1.5px) #c9953f, inset 0 0 18px var(--f) #3a1d0a40; transition: box-shadow .5s; }
+body[data-map=china] :is(#hud, #act, #zoom, #tools, #say) { z-index: 2; }
+body[data-map=china]:not(.board) :is(#hud, #act) { border: 0; border-radius: 4px; background: radial-gradient(120% 60% at 30% 0, #ffffff1c, transparent 60%), linear-gradient(100deg, #7c1613, #5b0e10 45%, #741412 75%, #430a0d); box-shadow: inset 0 0 0 2px #2a0708, inset 0 0 0 3.5px #d9a94e, inset 0 0 0 6px #4a0c0d, inset 0 0 0 7px #b98635, 0 8px 22px #1a0905b0; }
+body[data-map=china]:not(.board) :is(#hud, #act)::before { content: ''; position: absolute; inset: -2px; pointer-events: none; border: 26px solid transparent; border-image: url(../img/china/cadre.svg) 40; }
+body[data-map=china] .spqr { font: 400 28px/1 "Kaushan Script", Georgia, serif; letter-spacing: .5px; color: #f0cd7c; text-shadow: 0 2px 2px #2a0506; }
+body[data-map=china] #steps ol { font-family: "Kaushan Script", Georgia, serif; font-weight: 400; } body[data-map=china] #steps li { background: #2c0709a0; color: #e6c9a0; } body[data-map=china] #steps li.on { background: linear-gradient(#f3d58a, #d9a548); color: #4a0c0d; }
+body[data-map=china] #scores .score.on { background: #2c0709b0; box-shadow: inset 0 0 0 1.5px #d9a94e; }
+body[data-map=china]:not(.phone) dialog { border-radius: 5px; border: 3px solid #2c0d0b; box-shadow: inset 0 0 0 2px #c9953f, inset 0 0 0 7px #7c1613, inset 0 0 0 8.5px #c9953f, 0 20px 60px #000a; }
 /* The three leaders stand on the map: Kuaiji, Yanmen, Chengdu. */
 body[data-map=china] .stand::before { background: url(../img/china/relief.jpg) -870px -640px / 1875px 1125px; } body[data-map=china] .side1 .stand::before { background-position: -640px -100px; } body[data-map=china] .side2 .stand::before { background-position: -290px -480px; }
 body[data-map=china] .stand i { width: 168px; height: 168px; margin-left: -84px; bottom: -9px; background: url(../img/china/chef-0.webp) center / contain no-repeat; } body[data-map=china] .side1 .stand i { background-image: url(../img/china/chef-1.webp); } body[data-map=china] .side2 .stand i { background-image: url(../img/china/chef-2.webp); background-position: center; }
-.petal { fill: #ffc4d0; opacity: .85; } .dimmed .peak { opacity: .8; }
-.legend rect { fill: #fff3ea; opacity: .88; } .legend text { font: 700 4.4px "Alegreya Sans", sans-serif; fill: #35101f; } .legend path { stroke: #8d2f55; stroke-width: 1.4; stroke-dasharray: 3 2; stroke-linecap: round; }
+.dimmed .peak { opacity: .8; }
 /* Its free corner is at the bottom right: the panel is narrow and tall there, and the zoom stands above it. */
 @media (min-aspect-ratio: 129/100) {
-  body[data-map=china] #hud { top: auto; bottom: calc(8px + var(--b)); width: max(212px, min(330px, 26.6vw)); grid-template: none / minmax(0, 1fr); gap: 7px; padding: 8px 10px 10px; }
-  body[data-map=china] .head { flex-direction: column; align-items: stretch; gap: 4px; } body[data-map=china] .spqr { font-size: 18px; text-align: center; padding: 1px 0 0; } body[data-map=china] #scores { flex: 1; flex-direction: column; gap: 1px; }
+  body[data-map=china] #hud { top: auto; right: calc(var(--f) - 2px + var(--r)); bottom: calc(var(--f) - 2px + var(--b)); width: max(220px, min(330px, 26.6vw)); grid-template: none / minmax(0, 1fr); gap: 7px; padding: 13px 14px 14px; }
+  body[data-map=china] .head { flex-direction: column; align-items: stretch; gap: 4px; } body[data-map=china] .spqr { text-align: center; padding: 1px 0 0; } body[data-map=china] #scores { flex: 1; flex-direction: column; gap: 1px; }
   body[data-map=china] #scores .score { min-height: 32px; padding: 2px 8px 2px 5px; font-size: 15px; } body[data-map=china] #scores .score + .score { margin-left: 0; } body[data-map=china] #scores .score + .score::before { display: none; }
   body[data-map=china] .score > span { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; } body[data-map=china] .score b { font-size: 16px; } body[data-map=china] .has { flex: none; margin: 0; font-size: 14px; } body[data-map=china] .has svg { width: 13px; margin: 0 2px 0 5px; }
-  body[data-map=china] #steps ol { font-size: 11px; } body[data-map=china] #msg { font-size: 15px; }
+  body[data-map=china] #steps ol { font-size: 13px; } body[data-map=china] #msg { font-size: 15px; }
   body[data-map=china] .keys { grid-area: auto; gap: 5px; } body[data-map=china] #main { flex: 1; width: auto; padding-inline: 6px; font-size: 16px; } body[data-map=china] #menu, body[data-map=china] #back, body[data-map=china] #undo { width: 42px; padding-inline: 8px; } body[data-map=china] #cards { padding-inline: 8px; }
-  body[data-map=china] #act.right { left: calc(8px + var(--l)); right: auto; bottom: auto; top: calc(8px + var(--t)); }
-  body[data-map=china] #zoom, body[data-map=china] #act.right:not([hidden]) ~ #zoom { left: auto; right: calc(8px + var(--r)); bottom: calc(276px + var(--b)); flex-direction: column; }
+  body[data-map=china] #act.right { left: calc(var(--f) + 4px + var(--l)); right: auto; bottom: auto; top: calc(var(--f) + 4px + var(--t)); }
+  body[data-map=china]:not(.board) #act { padding: 14px 15px; } body[data-map=china]:not(.board) #act:not(.right) { left: calc(var(--f) + 4px + var(--l)); bottom: calc(var(--f) + 4px + var(--b)); }
+  body[data-map=china] #zoom, body[data-map=china] #act.right:not([hidden]) ~ #zoom { left: auto; right: calc(var(--f) + 6px + var(--r)); bottom: calc(300px + var(--b)); flex-direction: column; }
 }
-@media (max-aspect-ratio: 129/100) { body[data-map=china]:not(.board) #zoom, body[data-map=china]:not(.board) #act.right:not([hidden]) ~ #zoom { left: auto; right: 6px; top: calc(100vw * var(--tall) - 6px + var(--t)); transform: translateY(-100%); flex-direction: column; } }
-@media (min-aspect-ratio: 129/100) and (max-height: 480px) { body[data-map=china] .spqr { display: none; } body[data-map=china] #hud { width: max(196px, 23.5vw); padding: 6px 8px 8px; gap: 5px; } body[data-map=china] #steps ol { font-size: 8.5px; } body[data-map=china] #scores .score { min-height: 28px; } body[data-map=china] .keys button { min-height: 44px; } body[data-map=china] #zoom { bottom: calc(100% - 158px); } }
+@media (max-aspect-ratio: 129/100) { body[data-map=china]:not(.board) { --f: 8px; } body[data-map=china]:not(.board) :is(#hud, #act) { position: relative; inset: auto; margin-inline: 14px; padding: 13px 14px 14px; } body[data-map=china]:not(.board) #zoom, body[data-map=china]:not(.board) #act.right:not([hidden]) ~ #zoom { left: auto; right: 14px; top: calc(100vw * var(--tall) - 6px + var(--t)); transform: translateY(-100%); flex-direction: column; } }
+@media (min-aspect-ratio: 129/100) and (max-height: 480px) { body[data-map=china] .spqr { display: none; } body[data-map=china] { --f: 8px; } body[data-map=china] #hud { width: max(200px, 23.5vw); padding: 9px 10px 10px; gap: 5px; } body[data-map=china] #steps ol { font-size: 10px; } body[data-map=china] #scores .score { min-height: 28px; } body[data-map=china] .keys button { min-height: 44px; } body[data-map=china] #zoom { bottom: calc(100% - 146px); } }
 @media (max-width: 700px) { dialog .maps button { align-content: start; } }
 .name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; } .name small { font: 700 17px/1.2 'Alegreya Sans', sans-serif; letter-spacing: 0; opacity: .8; }

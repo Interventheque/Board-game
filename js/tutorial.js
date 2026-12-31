@@ -18,7 +18,7 @@ export const arrow = (a, b, bend = 8) => {
   const line = `M${from}Q${c} ${base}`, head = `M${tip}L${base[0] - u[1] * 3.4} ${base[1] + u[0] * 3.4}L${base[0] + u[1] * 3.4} ${base[1] - u[0] * 3.4}Z`;
   return `<g stroke-linecap="round" stroke-linejoin="round"><path d="${line}" fill="none" stroke="#3a0c0e" stroke-width="4.4"/><path d="${head}" fill="#3a0c0e" stroke="#3a0c0e" stroke-width="2.4"/><path d="${line}" fill="none" stroke="#ffd24a" stroke-width="2.2"/><path d="${head}" fill="#ffd24a"/></g>`;
 };
-const shield = (x, y, r, side) => `<g class="shield held" transform="translate(${x} ${y})" style="--held:url(#g${side})">${W.sign(REGIONS[r])}</g>`;
+const shield = (x, y, r, side) => `<g class="shield held" data-side="${side}" transform="translate(${x} ${y})" style="--held:url(#g${side})">${W.sign(REGIONS[r])}</g>`;
 
 function screens({ token, die }) {
   const { goal, region, war, move } = W.lesson, [a, b, c, d] = war.path, side = (armies, k) => Object.fromEntries(Object.entries(armies).map(([name, n]) => [name, [k, n]]));
@@ -29,7 +29,7 @@ function screens({ token, die }) {
       'Prenez les provinces des autres joueurs jusqu’au dernier. À votre tour, vous faites trois choses : <b>renforts, attaque, fortification</b>.'],
     ['1. Les renforts', view(token, region.box, { ...side(region.mine, 0), ...side(region.foe, 1) }, { lit: Object.keys(region.mine), over: shield(...region.at, region.r, 0) }),
       'Vous recevez <b>1 armée par groupe de 3 provinces</b>, et au moins 3. Touchez vos provinces pour les placer.',
-      `Une région entière donne un <b>bonus à chaque tour</b>. Son écusson prend alors votre couleur : ici, ${REGIONS[region.r].name} rapporte ${REGIONS[region.r].bonus} armées de plus.`],
+      `Une région entière donne un <b>bonus à chaque tour</b>. ${W.kingdoms ? "Le nombre écrit sur la carte" : "Son écusson"} prend alors votre couleur : ici, ${REGIONS[region.r].name} rapporte ${REGIONS[region.r].bonus} armées de plus.`],
     ['2. L’attaque', view(token, war.box, { [a]: [0, 7], [b]: [1, 3], [war.friend]: [0, 2], [c]: [1, 2] }, { lit: [a], aim: [b], over: arrow(a, b) }) + `<div class="dice">${dice([6, 4, 2], 0)}<b>contre</b>${dice([5, 4], 1)}</div>`,
       `Touchez votre province, puis une voisine. Il faut au moins 2 armées. ${W.dash}`,
       'On compare le plus haut dé de chacun, puis le deuxième. <b>À égalité, le défenseur gagne.</b> Ici, chacun perd une armée.'],

@@ -323,7 +323,7 @@ function onBattle(b, marks, machine) {
 // ---------- map
 const map = $('map');
 const token = (side, n) => {
-  const a = `fill="url(#g${side})" stroke="${EDGE[side]}" stroke-width="1.1"`;
+  const a = `fill="url(#g${side})" stroke="${W.rim ?? EDGE[side]}" stroke-width="1.1"`;
   const shape = side === 0 ? `<circle r="7.6" ${a}/>` : side === 1 ? `<rect x="-7" y="-7" width="14" height="14" rx="2" ${a}/>` : `<path d="M0-9.8L9.8 0 0 9.8-9.8 0Z" ${a}/>`;
   return shape + (n === undefined ? '' : `<text y="3.1" fill="${EDGE[side]}">${n}</text>`);
 };
@@ -381,7 +381,7 @@ map.addEventListener('click', e => {
   if (busy) { if (isBoard()) net.send({ t: 'passe' }); return scene.skip(); }
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
-  const shield = (isBoard() ? TABLE_SIGNS : SIGNS).findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
+  const shield = (isBoard() ? TABLE_SIGNS : SIGNS).findIndex(([x, y]) => Math.abs(q.x - x) < (W.signBox?.[0] ?? 13) && Math.abs(q.y - y) < (W.signBox?.[1] ?? 11.5));
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
@@ -917,7 +917,7 @@ function draw(wake = true) {
   // The three steps of a turn, the current one lit. Before and after the game, a title instead.
   const at = ['reinforce', 'attack', 'fortify'].indexOf(s.phase === 'occupy' ? 'attack' : s.phase), side = s.phase === 'over' ? s.winner : s.turn;
   $('steps').innerHTML = at < 0 ? `<h2>${esc(who(side))} · ${PHASES[s.phase]}</h2>` : `<ol>${['reinforce', 'attack', 'fortify'].map((p, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}>${PHASES[p]}</li>`).join('')}</ol>`;
-  $('hud').style.setProperty('--side', FRAME[side]);
+  $('hud').style.setProperty('--side', FRAME[side]); document.body.style.setProperty('--band', TINT[side]);
   $('msg').textContent = message();
   const m = $('main'), hand = s.hands[me()].length - (inAir === me() ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = away(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
   m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
@@ -981,7 +981,8 @@ function drawRegions() {
   now.forEach((o, k) => {
     const line = $('h' + k), shield = $('s' + k), fresh = held && held[k] !== o && o !== null;
     line.style.stroke = o === null ? 'none' : TINT[o]; shield.classList.toggle('held', o !== null);
-    shield.querySelector('.body').style.fill = o === null ? '' : `url(#g${o})`; shield.querySelector('.rb').style.fill = o === null ? '' : EDGE[o];
+    shield.dataset.side = o ?? '';
+    const body = shield.querySelector('.body'); if (body) { body.style.fill = o === null ? '' : `url(#g${o})`; shield.querySelector('.rb').style.fill = o === null ? '' : EDGE[o]; }
     if (o === null) { line.classList.remove('glow'); shield.classList.remove('glow'); }
     if (fresh && greatest !== 'end') sound('region');
     if (fresh && motion) for (const n of [line, shield]) { n.classList.remove('glow'); void n.getBoundingClientRect(); n.classList.add('glow'); }

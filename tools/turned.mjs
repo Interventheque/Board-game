@@ -21,7 +21,7 @@ function onToken(b, p) {
   const dx = Math.max(b[0] - p.x, 0, p.x - b[2]), dy = Math.max(b[1] - p.y, 0, p.y - b[3]);
   return Math.max(0, 10.7 - dx - dy, Math.min(7.8 - dx, 7.8 - dy));
 }
-const shieldBox = map === 'china' ? s => [s.x - 15.5, s.y - 9, s.x + 15.5, s.y + 10.3] : s => [s.x - 11, s.y - 8.5, s.x + 11, s.y + 10.2];
+const shieldBox = map === 'china' ? s => [s.x - 11.5, s.y - 5.2, s.x + 11.5, s.y + 6.4] : s => [s.x - 11, s.y - 8.5, s.x + 11, s.y + 10.2];
 const outside = (b, a) => [[0, 1], [2, 1], [0, 3], [2, 3]].reduce((t, [i, j]) => { const q = turn({ x: b[i], y: b[j] }, a); return t + Math.max(0, EDGE[0] + 2 - q.x) + Math.max(0, EDGE[1] + 2 - q.y) + Math.max(0, q.x - EDGE[2] + 2) + Math.max(0, q.y - EDGE[3] + 2); }, 0);
 function alone(i, a, c, b, tokens, shields) {
   let cost = 40 * outside(b, a);
