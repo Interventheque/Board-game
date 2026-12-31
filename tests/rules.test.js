@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { REGIONS, PROVINCES, LAND, SEA } from '../js/map-data.js';
+import { SHAPES } from '../js/map-shapes.js';
+import * as G from '../js/rules.js';
+
+const seeded = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const dice = (...faces) => () => (faces.shift() - .5) / 6;
+const id = name => PROVINCES.findIndex(p => p.name === name);
+const sum = l => l.reduce((a, b) => a + b, 0);
+const fails = (s, a, code) => assert.throws(() => G.play(s, a), e => e.code === code);
+const board = (extra = {}) => ({ ...G.play(G.newGame(seeded(1)), { type: 'autoSetup' }, seeded(2)).state, turn: 0, ...extra });
+// Everything Blue except the named provinces, which are Red.
+const map = (red, extra) => { const s = board(extra); s.owner = PROVINCES.map((p, i) => red.includes(p.name) ? 0 : 1); s.armies = PROVINCES.map(() => 3); return s; };
+
+test('board: 33 provinces, 42 land borders, 11 sea routes, all connected', () => {
+  assert.deepEqual([PROVINCES.length, SHAPES.length, LAND.length, SEA.length, sum(REGIONS.map(r => r.bonus))], [33, 33, 42, 11, 22]);
+  assert.equal(G.reachable({ owner: PROVINCES.map(() => 0) }, 0).length, 32);
+});
+test('setup: 11 provinces and 31 armies each, two own and one neutral per turn', () => {
+  let s = G.newGame(seeded(5)); const first = s.turn; let turns = 0;
+  for (const o of [0, 1, 2]) assert.equal(G.owned(s, o).length, 11);
+  while (s.phase === 'setup') {
+    const me = s.turn, mine = G.owned(s, me)[0];
+    fails(s, { type: 'place', p: G.owned(s, 1 - me)[0] }, 'notYours');
+    s = G.play(s, { type: 'place', p: mine }).state; s = G.play(s, { type: 'place', p: mine }).state;
+    fails(s, { type: 'place', p: mine }, 'placeNeutral');
+    s = G.play(s, { type: 'place', p: G.owned(s, 2)[0] }).state; turns++;
+  }
+  assert.equal(turns, 20); assert.equal(s.turn, first); assert.equal(s.phase, 'reinforce');
+  for (const o of [0, 1, 2]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 31);
+  assert.equal(s.reinforcements, 3 + sum(G.regionsHeld(s, first).map(r => REGIONS[r].bonus)));
+});
+test('quick setup also gives 31 each, even after some manual placements', () => {
+  let s = G.newGame(seeded(8)); s = G.play(s, { type: 'place', p: G.owned(s, s.turn)[0] }).state;
+  s = G.play(s, { type: 'autoSetup' }, seeded(1)).state;
+  for (const o of [0, 1, 2]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 31);
+});
+test('income: a third of provinces, at least 3, plus regions', () => {
+  assert.equal(G.income(map(['Roma']), 0).total, 3);
+  assert.equal(G.income(map(['Gallaecia', 'Lusitania', 'Baetica', 'Tarraconensis']), 0).total, 5);
+  assert.equal(G.income(map([]), 1).total, 11 + 22);
+});
+test('dice: highest pairs, defender wins ties', () => {
+  const s = map(['Roma'], { phase: 'attack' }); s.armies[id('Roma')] = 5;
+  const go = (d, ...f) => G.play(s, { type: 'attack', from: id('Roma'), to: id('Cisalpina'), dice: d }, dice(...f)).events[0];
+  let b = go(3, 6, 1, 5, 5, 5); assert.deepEqual([b.attack, b.lostA, b.lostD], [[6, 5, 1], 1, 1]);
+  b = go(3, 4, 4, 4, 4, 4); assert.deepEqual([b.lostA, b.lostD], [2, 0]);
+  b = go(1, 6, 5, 2); assert.deepEqual([b.lostA, b.lostD], [0, 1]);
+});
+test('attack: limits', () => {
+  const s = map(['Roma'], { phase: 'attack' }), from = id('Roma');
+  fails(s, { type: 'attack', from, to: id('Cisalpina'), dice: 3 }, 'badDice');
+  fails(s, { type: 'attack', from, to: id('Pannonia'), dice: 1 }, 'badTarget');
+  s.armies[from] = 1; fails(s, { type: 'attack', from, to: id('Cisalpina'), dice: 1 }, 'needTwo');
+});
+test('conquest: move at least the dice rolled, then draw one card at the end', () => {
+  let s = map(['Roma'], { phase: 'attack' }); const from = id('Roma'), to = id('Cisalpina');
+  s.armies[from] = 8; s.armies[to] = 1;
+  s = G.play(s, { type: 'attack', from, to, dice: 3 }, dice(6, 6, 6, 1)).state;
+  assert.deepEqual(s.occupy, { from, to, min: 3, max: 7 });
+  fails(s, { type: 'occupy', n: 2 }, 'badNumber'); fails(s, { type: 'occupy', n: 8 }, 'badNumber'); fails(s, { type: 'endAttack' }, 'wrongPhase');
+  s = G.play(s, { type: 'occupy', n: 5 }).state;
+  assert.deepEqual([s.armies[from], s.armies[to], s.owner[to], s.phase], [3, 5, 0, 'attack']);
+  s = G.play(G.play(s, { type: 'endAttack' }).state, { type: 'endTurn' }).state;
+  assert.deepEqual([s.hands[0].length, s.hands[1].length, s.turn], [1, 0, 1]);
+});
+test('fortify: any connected province, one move, leaves one army', () => {
+  const s = map(['Roma', 'Cisalpina', 'Raetia', 'Judaea'], { phase: 'fortify' }), from = id('Roma');
+  fails(s, { type: 'fortify', from, to: id('Judaea'), n: 1 }, 'notConnected'); fails(s, { type: 'fortify', from, to: id('Raetia'), n: 3 }, 'badNumber');
+  const r = G.play(s, { type: 'fortify', from, to: id('Raetia'), n: 2 }).state;
+  assert.deepEqual([r.armies[from], r.armies[id('Raetia')], r.turn, r.phase, r.hands[0].length], [1, 5, 1, 'reinforce', 0]);
+});
+test('cards: sets, values, +2 armies once per turn, forced trade at 5', () => {
+  assert.ok(G.isSet([0, 3, 6]) && G.isSet([0, 1, 2]) && G.isSet([0, 3, 33]) && G.isSet([0, 33, 34]));
+  assert.ok(!G.isSet([0, 3, 1]) && !G.isSet([0, 0, 0]) && !G.isSet([0, 1]));
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(G.setValue), [4, 6, 8, 10, 12, 15, 20, 25]);
+  let s = map(PROVINCES.slice(0, 9).map(p => p.name), { phase: 'reinforce', reinforcements: 3 }); s.hands[0] = [0, 3, 6, 1, 4, 7];
+  fails(s, { type: 'place', p: 0 }, 'mustTrade'); fails(s, { type: 'trade', cards: [0, 3, 9] }, 'badSet');
+  s = G.play(s, { type: 'trade', cards: [0, 3, 6], bonus: 3 }).state;
+  assert.deepEqual([s.armies[3], s.armies[0], s.reinforcements, s.hands[0].length], [5, 3, 7, 3]);
+  s = G.play(s, { type: 'trade', cards: [1, 4, 7] }).state;
+  assert.deepEqual([s.armies[1], s.reinforcements], [3, 13]);
+  fails(s, { type: 'endReinforce' }, 'armiesLeft');
+});
+test('placements can be taken back', () => {
+  let s = map(['Roma'], { reinforcements: 3 }); s = G.play(s, { type: 'place', p: id('Roma'), n: 2 }).state;
+  s = G.play(s, { type: 'undo' }).state; assert.deepEqual([s.armies[id('Roma')], s.reinforcements], [3, 3]);
+  fails(s, { type: 'undo' }, 'nothingToUndo');
+});
+test('win: taking the last enemy province, neutral may remain', () => {
+  let s = map(['Roma'], { phase: 'attack' }); s.owner = s.owner.map((o, i) => i === id('Roma') ? 0 : i === id('Cisalpina') ? 1 : 2);
+  s.armies[id('Roma')] = 9; s.armies[id('Cisalpina')] = 1;
+  s = G.play(s, { type: 'attack', from: id('Roma'), to: id('Cisalpina'), dice: 3 }, dice(6, 6, 6, 1)).state;
+  assert.deepEqual([s.phase, s.winner], ['over', 0]);
+});
+test('three players: 28 armies each, one per turn; cards of an eliminated player', () => {
+  const three = ['human', 'bot', 'human'];
+  let s = G.newGame(seeded(3), three), turns = 0;
+  while (s.phase === 'setup') { s = G.play(s, { type: 'place', p: G.owned(s, s.turn)[0] }).state; turns++; }
+  assert.equal(turns, 51);
+  for (const o of [0, 1, 2]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 28);
+  s = map(['Roma'], { phase: 'attack', sides: three }); s.owner = s.owner.map((o, i) => i === id('Roma') ? 0 : i === id('Cisalpina') ? 1 : 2);
+  s.armies[id('Roma')] = 9; s.armies[id('Cisalpina')] = 1; s.hands = [[0, 3, 6], [1, 4, 7], [2]];
+  s = G.play(s, { type: 'attack', from: id('Roma'), to: id('Cisalpina'), dice: 3 }, dice(6, 6, 6, 1)).state;
+  s = G.play(s, { type: 'occupy', n: 4 }).state;
+  assert.deepEqual([s.phase, s.hands[0].length, s.hands[1].length, s.winner], ['reinforce', 6, 0, null]);
+  fails(s, { type: 'endReinforce' }, 'mustTrade');
+  s = G.play(s, { type: 'trade', cards: [0, 3, 6] }).state; s = G.play(s, { type: 'place', p: id('Roma'), n: s.reinforcements }).state;
+  s = G.play(G.play(G.play(s, { type: 'endReinforce' }).state, { type: 'endAttack' }).state, { type: 'endTurn' }).state;
+  assert.deepEqual([s.turn, s.hands[0].length], [2, 4]);
+});
+for (const sides of [G.CLASSIC, ['human', 'human', 'human']]) test('200 full games finish with legal counts: ' + sides, () => {
+  let rounds = 0, reshuffles = 0;
+  for (let g = 0; g < 200; g++) {
+    const rng = seeded(g); let s = G.play(G.newGame(rng, sides), { type: 'autoSetup' }, rng).state, steps = 0;
+    const act = a => { s = G.play(s, a, rng).state; };
+    while (s.phase !== 'over') {
+      assert.ok(++steps < 20000, 'game does not finish');
+      const me = s.turn, mine = G.owned(s, me);
+      assert.ok(s.armies.every((n, p) => n >= 1 || s.occupy?.to === p)); assert.equal(s.hands.flat().length + s.deck.length + s.discard.length, 35);
+      if (s.phase === 'reinforce') {
+        const set = G.findSet(s.hands[me]); if (set) { act({ type: 'trade', cards: set }); continue; }
+        const front = mine.filter(p => G.targets(s, p).length); if (s.reinforcements) act({ type: 'place', p: front[Math.floor(rng() * front.length)], n: s.reinforcements });
+        act({ type: 'endReinforce' });
+      } else if (s.phase === 'occupy') act({ type: 'occupy', n: s.occupy.max });
+      else if (s.phase === 'attack') {
+        const o = mine.filter(p => s.armies[p] > 3).flatMap(from => G.targets(s, from).map(to => ({ from, to }))).filter(m => s.armies[m.from] > s.armies[m.to] + 1);
+        if (o.length) act({ type: 'attack', ...o[Math.floor(rng() * o.length)], all: true }); else act({ type: 'endAttack' });
+      } else {
+        const from = mine.filter(p => s.armies[p] > 1 && !G.targets(s, p).length)[0], to = from !== undefined && G.reachable(s, from).find(p => G.targets(s, p).length);
+        if (to !== undefined && to !== false) act({ type: 'fortify', from, to, n: s.armies[from] - 1 }); else act({ type: 'endTurn' });
+      }
+    }
+    rounds += s.round;
+  }
+  console.log('average turns per game', rounds / 200);
+});

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SPQR, la conquête</title>
+<meta name="claude:search" content="Turn-based conquest board game in French for two players sharing one iPad, played by classic Risk-style rules on a relief map of the Roman world with 33 provinces. Players place armies, roll dice to attack, trade cards and hold regions for bonuses. Real coastlines and mountains, dark blue sea, crimson and gold panels.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SPQR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0d3049">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Cinzel:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="game">
+  <svg id="map" viewBox="0 0 380 300" role="application" aria-label="Carte du monde romain"></svg>
+  <section id="hud" aria-label="Partie en cours">
+    <div class="top"><h1>SPQR</h1><div id="scores"></div></div>
+    <div id="say" aria-live="polite"><h2 id="phase"></h2><p id="msg"></p></div>
+    <div class="row"><button id="main" class="gold"></button><button id="undo">Annuler</button><button id="cards">Cartes</button><button id="menu">Menu</button></div>
+  </section>
+  <aside id="regions" aria-label="Bonus des régions"></aside>
+  <section id="act" aria-live="polite" hidden></section>
+</main>
+<dialog id="dlg"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

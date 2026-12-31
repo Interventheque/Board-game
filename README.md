@@ -1,0 +1,19 @@
+# SPQR, la conquête
+
+Jeu de conquête au tour par tour sur une carte du monde romain, pour deux joueurs sur le même iPad. Les règles suivent celles du Risk classique à deux joueurs, avec une armée neutre qui ne fait que se défendre.
+
+**Jouer : https://interventheque.github.io/Board-game/**
+
+Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partager, puis « Sur l'écran d'accueil ».
+
+## Fichiers
+
+- `js/rules.js` : les règles, sans affichage. Elles pourront tourner sur un serveur pour la version en ligne. Elles acceptent déjà un troisième joueur.
+- `js/map-data.js` : régions, provinces, frontières et routes maritimes.
+- `js/map-shapes.js` et `img/map.jpg` : le dessin de la carte.
+- `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
+- `tests/` : vérification des règles, avec `npm test`.
+
+## Sources de la carte
+
+Côtes : Natural Earth (domaine public). Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen sur AWS, d'après SRTM, GMTED2010 et ETOPO1.
