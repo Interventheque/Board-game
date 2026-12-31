@@ -93,6 +93,8 @@ export const SOUNDS = {
   crack: [.5, (c, to, t) => recording(c, to, t, 'crack', .95)],
   // The siege galley: its pot of fire breaks and burns, and at last its own tower does.
   ignite: [.12, (c, to, t) => recording(c, to, t, 'ignite', .95)],
+  // A ship's ram against the shore: wood and water.
+  ram: [.2, (c, to, t) => recording(c, to, t, 'ram', .8)],
   burn: [.5, (c, to, t) => recording(c, to, t, 'burn', .95)],
   card: [.2, (c, to, t) => hiss(c, to, t, { f: 900, end: 4200, q: 1.1, length: .24, attack: .1, level: .8 })],
   conquest: [.9, (c, to, t) => tune(c, to, t, [[0, G4, .13], [.14, C5, .13], [.28, E5, .42]], .13)],

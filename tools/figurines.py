@@ -16,16 +16,27 @@ def rot(p,c,deg,ax):
     a=np.radians(deg);q=p-c;i,j=[(1,2),(2,0),(0,1)][ax];o=q.copy();o[...,i]=np.cos(a)*q[...,i]+np.sin(a)*q[...,j];o[...,j]=-np.sin(a)*q[...,i]+np.cos(a)*q[...,j];return o
 def sm(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1); return b*(1-h)+a*h-k*h*(1-h)
 # world: x right, y away from the viewer, z up. Materials: 0 player's colour, 1 gold, 2 skin, 3 leather/wood, 4 steel, 5 sail, 6 dark wood
-def soldier(p):
+STRIKE={'up':([-6.6,-3.4,19.5],[-5.6,-4.2,25],[-10.5,-4.6,35]),'over':([-3.2,-4.6,22],[1.2,-5.6,26.2],[7.5,-6,34.4]),'hit':([1,-5.4,20.2],[6,-6.4,20.6],[17,-6.2,18.2])} # elbow, hand, tip of the sword
+def soldier(p,step=0,sword=None):
+    # step: the leg in front while marching, 1 or -1. sword: arm of the fight, instead of the spear.
     out=[]
     out.append((cyl(p,[0,0,1],7.2,1.1,.6),0))
-    legs=np.minimum(cap(p,[-2,.6,2],[-1.3,0,9],1.5,1.9),cap(p,[2.6,-.4,2],[1.3,0,9],1.5,1.9)); feet=np.minimum(ell(p,[-1.4,.2,2.6],[2.4,1.6,1.1]),ell(p,[3.3,-.8,2.6],[2.4,1.6,1.1]))
+    a,b,za,zb=(-2,2.6,2,2) if not step else (5.2,-4.2,3.4,2.2) if step>0 else (-4.4,5.6,2.2,3.4)
+    if sword: a,b=-3.6,3.8
+    legs=np.minimum(cap(p,[a,.8,za],[-1.1,.4,9],1.5,1.9),cap(p,[b,-.8,zb],[1.1,-.4,9],1.5,1.9)); feet=np.minimum(ell(p,[a+.7,.6,za+.6],[2.4,1.6,1.1]),ell(p,[b+.7,-1,zb+.6],[2.4,1.6,1.1]))
     out.append((legs,2)); out.append((feet,3))
     q=p-np.array([0,0,10]); rr=L(q[...,:2]*np.array([1,1.25]),axis=-1); a=np.arctan2(q[...,1],q[...,0]); skirt=np.maximum((rr-(4.1-.33*q[...,2])-.22*np.cos(a*14))*.8,np.abs(q[...,2])-2.6); out.append((skirt,0))
     body=sm(ell(p,[0,0,16],[4.1,3.3,4.6]),ell(p,[0,0,12.7],[3.5,3,2]),1.2); body=body-.13*np.cos(p[...,2]*4.2); out.append((body,4))
     out.append((np.minimum(ell(p,[-3.6,-.6,18.6],[2,2.2,1.8]),ell(p,[3.6,.3,18.6],[2,2.2,1.8])),4))
-    arm=np.minimum(cap(p,[-4,-1,18],[-6.6,-2.4,14.6],1.3),cap(p,[-6.6,-2.4,14.6],[-6.9,-4,17],1.15)); out.append((arm,2))
-    out.append((cap(p,[-7.4,-4,2.5],[-6.6,-4,30],.5),3)); q=p-np.array([-6.5,-4,31.5]); out.append((np.maximum((L(q[...,:2],axis=-1)-.95*(1-(q[...,2]+1.5)/5.2))*.8,np.abs(q[...,2]-1)-2.6),4))
+    if sword:
+        elbow,hand,tip=(np.array(v,float) for v in STRIKE[sword]); u=(tip-hand)/L(tip-hand); side=np.cross(u,[0,1,0])
+        out.append((np.minimum(cap(p,[-3.4,-1.6,18.4],elbow,1.35),cap(p,elbow,hand,1.2)),2))
+        out.append((np.minimum(cap(p,hand-u*1.6,hand+u*1.4,.5),ell(p,hand-u*2.1,[.95,.95,.95])),1)); out.append((cap(p,hand+u*1.7-side*1.9,hand+u*1.7+side*1.9,.62),1))
+        q=p-hand; along=q@u; w=np.abs(q@side); thick=np.abs(q[...,1]-along*u[1]); n=L(tip-hand)
+        out.append((np.maximum(np.maximum(w-np.minimum(1.05,(n-along)*.55),thick-.42),np.maximum(1.8-along,along-n))*.7,4))
+    else:
+        arm=np.minimum(cap(p,[-4,-1,18],[-6.6,-2.4,14.6],1.3),cap(p,[-6.6,-2.4,14.6],[-6.9,-4,17],1.15)); out.append((arm,2))
+        out.append((cap(p,[-7.4,-4,2.5],[-6.6,-4,30],.5),3)); q=p-np.array([-6.5,-4,31.5]); out.append((np.maximum((L(q[...,:2],axis=-1)-.95*(1-(q[...,2]+1.5)/5.2))*.8,np.abs(q[...,2]-1)-2.6),4))
     out.append((ell(p,[.6,-.2,23],[2.9,2.9,3.2]),2))
     helm=np.maximum(ell(p,[.1,0,24],[3.7,3.6,3.9]),-(p[...,2]-23.2+.35*np.maximum(p[...,0],-2)*0)); helm=np.minimum(helm,ell(p,[-2.6,.2,21.9],[1.7,3,1.7])); helm=np.minimum(helm,ell(p,[-.3,-2.9,21.7],[1.2,.7,2])); helm=np.minimum(helm,ell(p,[2.6,-.2,23.7],[2.4,3,.6])); out.append((helm,1))
     q=p-np.array([-.4,0,24.6]); r=L(q[...,[0,2]],axis=-1); an=np.arctan2(q[...,2],q[...,0]); crest=np.maximum(np.maximum(np.abs(r-5)-1.75-.12*np.cos(an*22),np.abs(q[...,1])-1.1),-(q[...,2]+.6-.35*np.abs(q[...,0])*(q[...,0]<0)*2)); out.append((crest-.15,0))
@@ -34,7 +45,8 @@ def soldier(p):
     rimd=np.maximum(sh-.35,-np.maximum(np.abs(q[...,0])-3.3,np.abs(q[...,2])-5.5)); out.append((sh-.15,0)); out.append((rimd,1))
     out.append((ell(q,[0,-.5,0],[1.35,1.2,1.35]),1)); out.append((np.minimum(cap(q,[0,-.55,-4.6],[0,-.55,4.6],.36),cap(q,[-3,.1,0],[3,.1,0],.36)),1))
     return out
-def ship(p):
+def ship(p,oar=(-1.7,.3),wind=1):
+    # oar: where the blades are, along and up. wind: how full the sail is.
     p=p.copy(); far=p[...,1]>0 # both sides alike
     out=[]; x,y,z=p[...,0],p[...,1],p[...,2]
     w=4.6*np.sqrt(np.clip(1-(np.abs(x)/17.5)**2.6,0,1)); keel=6.5*(np.abs(x)/17.5)**5; top=6+.012*x*x; 
@@ -45,11 +57,13 @@ def ship(p):
     out.append((cap(p,[16.6,0,6],[18.8,0,11.5],1.6,1),3)); out.append((cap(p,[16,0,1.8],[22.3,0,1.6],1.5,.35),1)); s=p*np.array([1,-1,1])*far[...,None]+p*~far[...,None]; out.append((ell(s,[15.3,-2.4,4.7],[1.1,.7,.9]),5))
     out.append((cap(p,[0,0,2],[0,0,29],.65,.5),6)); out.append((cap(p,[-10.5,-.8,26.4],[10.5,-.8,26.4],.6),6))
     # sail: billowing toward the viewer
-    u=x/10.; v=(z-17.6)/8.6; bill=-1-3.4*np.clip(1-u*u,0,1)*np.clip(1-v*v,0,1)**.7; half=9.6+.9*v*-1; sail=np.maximum((np.abs(y-bill)-.32)*.6,np.maximum(np.abs(x)-half,np.abs(z-17.6)-8.6)); stripe=(np.abs((x+3.2*50)%6.4-3.2)<1.6)
+    u=x/10.; v=(z-17.6)/8.6; bill=-1-3.4*wind*np.clip(1-u*u,0,1)*np.clip(1-v*v,0,1)**.7; half=9.6+.9*v*-1; sail=np.maximum((np.abs(y-bill)-.32)*.6,np.maximum(np.abs(x)-half,np.abs(z-17.6)-8.6)); stripe=(np.abs((x+3.2*50)%6.4-3.2)<1.6)
     out.append((np.where(stripe,sail,sail+.02),0)); out.append((np.where(stripe,sail+.02,sail),5))
     q=np.stack([x,(y-bill)*1.,z-18],-1); out.append((np.maximum(L(q[...,[0,2]],axis=-1)-3.1,(np.abs(q[...,1])-.62)*.6),1))
     q=np.stack([x,y-bill,z-18],-1); out.append((ell(q,[0,-.5,0],[1.7,.8,1.7]),1))
-    q=s.copy(); q[...,0]=x-np.clip(np.round(x/3.3),-3,3)*3.3; out.append((cap(q,[0,-4,3.6],[-1.7,-9.5,.3],.42,.62),3))
+    q=s.copy(); near=np.round((x-oar[0]*.5)/3.3); oars=[]
+    for k in (-1,0,1): q[...,0]=x-np.clip(near+k,-3,3)*3.3; oars.append(cap(q,[0,-4,3.6],[oar[0],-9.5,oar[1]],.42,.62))
+    out.append((np.min(oars,0),3))
     q=p-np.array([0,0,29.5]); out.append((np.maximum(np.abs(q[...,1])-.25,np.maximum(np.abs(q[...,2])-1.4*(1-q[...,0]/5.5),np.maximum(-q[...,0],q[...,0]-5.5))*.8),0))
     return out
 def catapult(p,angle=126,stone=True):
@@ -93,7 +107,8 @@ def wheel(p):
     r=L(p[...,[0,2]],axis=-1); h=np.abs(p[...,1]); a=np.arctan2(p[...,2],p[...,0]); w=np.abs(np.sin(a*2))*r*.5
     return [(np.maximum(np.abs(r-3.4)-.75,h-.75)-.1,3),(np.maximum(np.maximum(w-.45,r-3.2),h-.42)*.8,3),(ell(p,[0,0,0],[1.2,1.3,1.2]),1)]
 def shard(p): return [(np.maximum(box(p,[0,0,0],[5.5,1,1.3],.2),np.abs(p[...,0]+p[...,2]*.9)-4.6),3)]
-KINDS={**{f'siege{n}':(lambda p,a=a,l=l:siege(p,a,l)) for n,(a,l) in enumerate(((116,1),(140,1),(98,1),(82,0)),1)},'soldier':soldier,'ship':ship,'rock':rock,'wheel':wheel,'shard':shard,'pot':fire,'flame':lambda p:fire(p-np.array([0,0,-3]))[2:],'arm':lambda p:arm(p+np.array([-6.8,0,14.3])),
+KINDS={**{f'siege{n}':(lambda p,a=a,l=l:siege(p,a,l)) for n,(a,l) in enumerate(((116,1),(140,1),(98,1),(82,0)),1)},'soldier':soldier,'walk1':lambda p:soldier(p,1),'walk2':lambda p:soldier(p,-1),**{'sword-'+k:(lambda p,k=k:soldier(p,0,k)) for k in STRIKE},
+  'ship':ship,**{f'ship{n}':(lambda p,o=o,w=w:ship(p,o,w)) for n,(o,w) in enumerate((((3.4,.6),1.15),((0,-.5),1.3),((-3.8,.4),1.15),((-.4,3.2),1)),1)},'rock':rock,'wheel':wheel,'shard':shard,'pot':fire,'flame':lambda p:fire(p-np.array([0,0,-3]))[2:],'arm':lambda p:arm(p+np.array([-6.8,0,14.3])),
   'cata1':lambda p:catapult(p),'cata2':lambda p:catapult(p,150),'cata3':lambda p:catapult(p,104),'cata4':lambda p:catapult(p,82,False)}
 LOOSE=('pot','flame','rock','wheel','shard','arm') # flying pieces: no shadow, no player's colour
 COL={0:None,1:(.93,.66,.18),2:(.83,.56,.38),3:(.46,.26,.12),4:(.66,.69,.72),5:(.96,.90,.76),6:(.24,.13,.07),7:(.5,.5,.5),9:(1.,.42,.05),10:(.62,.27,.13),11:(1.,.86,.25),8:(.58,.56,.53)}
@@ -137,7 +152,7 @@ def render(kind,colours,W,H,cx,cz,span,tilt=24,ss=2,yaw=0,mid=0):
     return images
 C=[(.70,.07,.09),(.09,.30,.66),(.93,.89,.80)]
 # kind: file, width and height of one picture, centre of the view (x, z), width of the view, middle of the piece, poses
-SHEETS={'soldat':(('soldier',),200,250,1.6,15.5,34,0),'bateau':(('ship',),280,252,1,12,52,1.6),
+SHEETS={'soldat':(('soldier','walk1','walk2','sword-up','sword-over','sword-hit'),200,250,1.6,15.5,34,0),'bateau':(('ship','ship1','ship2','ship3','ship4'),280,252,1,12,52,1.6),
   'catapulte':(('cata1','cata2','cata3','cata4'),260,216,1,12,46,0),'galere':(('siege1','siege2','siege3','siege4'),320,288,1,13.5,54,1.6)}
 SMALL={'rock':('pierre',72,72,7.2),'wheel':('roue',90,90,9.6),'shard':('planche',120,60,12.6),'arm':('bras',170,170,23),'pot':('pot',90,130,8.4),'flame':('flamme',80,120,7.4)}
 if __name__=='__main__':

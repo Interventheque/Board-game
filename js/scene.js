@@ -21,9 +21,12 @@ function add(layer, tag, attrs, inner = '') {
 // comes from the same side. Eight columns, one for each direction, counted from the east
 // against the clock; one row for each pose. Each piece stands on the point (0, 0).
 const file = name => new URL(`../img/${name}.webp`, import.meta.url).href;
+// Rows of the soldier: standing, two steps, then with the sword: raised, coming down, striking.
+// Rows of the ship: at rest, then the four times of a stroke of the oars.
+const STEPS = [1, 0, 2, 0], RAISED = 3, SWING = 4, STRIKE = 5;
 const PIECES = {
-  soldat: { w: 200, h: 250, cx: 1.6, cz: 15.5, span: 34, rows: 1, size: 32, half: 6 },
-  bateau: { w: 280, h: 252, cx: 1, cz: 12, span: 52, rows: 1, size: 46 },
+  soldat: { w: 200, h: 250, cx: 1.6, cz: 15.5, span: 34, rows: 6, size: 32, half: 6 },
+  bateau: { w: 280, h: 252, cx: 1, cz: 12, span: 52, rows: 5, bow: 19.5, size: 46 },
   // At rest, arm pulled back, arm going up, arm against the bar.
   catapulte: { w: 260, h: 216, cx: 1, cz: 12, span: 46, rows: 4, size: 41, reach: 1, height: 24.9 },
   galere: { w: 320, h: 288, cx: 1, cz: 13.5, span: 54, rows: 4, size: 50, reach: 6.3, height: 20 },
@@ -47,6 +50,8 @@ if (typeof Image !== 'undefined') {
 export const bySea = (from, to) => SEA.some(([a, b]) => a === from && b === to || a === to && b === from);
 export const machineFor = (from, to, armies) => armies < 10 ? '' : bySea(from, to) ? 'galere' : 'catapulte';
 
+// From the middle of a ship to its ram, on the map.
+function bowOf(way) { const { bow, size, span } = PIECES.bateau, a = way * Math.PI / 4, r = bow * size / span; return { x: Math.cos(a) * r, y: -Math.sin(a) * r * Math.sin(TILT) }; }
 // The way from one province to the next. Sea routes follow the dashed line.
 // at(k) runs from 0, the start, to 1, where the piece stops to fight: beside the
 // defender's token, never on top of it.
@@ -57,7 +62,13 @@ function wayBetween(from, to, kind, start) {
   const path = add('fx', 'path', { fill: 'none', stroke: '#ffd75e', 'stroke-width': 1.5, 'stroke-linecap': 'round' });
   if (sea >= 0) {
     path.setAttribute('d', document.getElementById('r' + sea).getAttribute('d'));
-    const forward = SEA[sea][0] === from, n = path.getTotalLength(), stop = Math.max(.45, Math.min(.8, 1 - 22 / n));
+    const forward = SEA[sea][0] === from, n = path.getTotalLength(), shore = document.getElementById('p' + to), tip = document.getElementById('map').createSVGPoint();
+    // The ship stops where its ram touches the shore it attacks.
+    let stop = Math.max(.45, Math.min(.8, 1 - 22 / n));
+    for (let k = .12; k < .9; k += .01) {
+      const q = path.getPointAtLength(n * (forward ? k : 1 - k)), bow = bowOf(facing(q, B)); tip.x = q.x + bow.x; tip.y = q.y + bow.y;
+      if (shore.isPointInFill(tip)) { stop = k; break; }
+    }
     if (start) {
       const end = path.getPointAtLength(n * (forward ? stop : 1 - stop));
       path.setAttribute('d', `M${start.x} ${start.y}L${end.x} ${end.y}`);
@@ -115,6 +126,29 @@ function dust(run, x, y, size, colour = '#d9c7a3') {
   const puffs = Array.from({ length: 7 }, (_, i) => { const a = i / 7 * Math.PI * 2 + Math.random(); return { a, r: size * (.35 + Math.random() * .3), n: add('fx', 'circle', { fill: colour }) }; });
   run(620, k => puffs.forEach(({ a, r, n }) => { const e = ease(k); n.setAttribute('cx', x + Math.cos(a) * size * e); n.setAttribute('cy', y + Math.sin(a) * size * .6 * e - 3 * e); n.setAttribute('r', r * (.4 + e)); n.setAttribute('opacity', .6 * (1 - k)); }), true)
     .then(() => puffs.forEach(({ n }) => n.remove()));
+}
+// Where two blades meet: a flash and short bright lines.
+function sparks(run, x, y) {
+  const lines = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2 + Math.random() * .6; return { a, r: 4 + Math.random() * 6, n: add('fx', 'line', { stroke: i % 3 ? '#ffd24a' : '#fff', 'stroke-width': .8, 'stroke-linecap': 'round' }) }; });
+  const flash = add('fx', 'circle', { cx: x, cy: y, fill: '#fff6cf' });
+  run(240, k => {
+    const e = ease(k); flash.setAttribute('r', 3.4 * (1 - k)); flash.setAttribute('opacity', 1 - k);
+    for (const { a, r, n } of lines) { for (const [i, q] of [[1, r * e * .45], [2, r * e]]) { n.setAttribute('x' + i, x + Math.cos(a) * q); n.setAttribute('y' + i, y + Math.sin(a) * q + 3 * k * k); } n.setAttribute('opacity', 1 - k * k); }
+  }, true).then(() => { flash.remove(); lines.forEach(({ n }) => n.remove()); });
+}
+// The ram hits the shore: a spray of water and a ring of foam. force from 0 to 1.
+function splash(run, x, y, force) {
+  const ring = add('fx', 'ellipse', { cx: x, cy: y, fill: 'none', stroke: '#eaf7fb' });
+  const drops = Array.from({ length: Math.round(10 + 14 * force) }, (_, i) => { const a = Math.PI * (1.08 + .84 * Math.random()), v = (22 + 26 * Math.random()) * (.6 + .4 * force); return { vx: Math.cos(a) * v * .75, vy: Math.sin(a) * v, n: add('fx', 'circle', { r: .6 + Math.random() * 1.7, fill: i % 3 ? '#eaf7fb' : '#9fd3e4' }) }; });
+  run(620, k => {
+    const t = k * .95; ring.setAttribute('rx', 3 + 13 * ease(k) * (.6 + .4 * force)); ring.setAttribute('ry', 1.4 + 6 * ease(k) * (.6 + .4 * force)); ring.setAttribute('stroke-width', 1.8 * (1 - k)); ring.setAttribute('opacity', 1 - k);
+    for (const { vx, vy, n } of drops) { n.setAttribute('cx', x + vx * t); n.setAttribute('cy', y + Math.min(3, vy * t + 50 * t * t)); n.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); }
+  }, true).then(() => { ring.remove(); drops.forEach(({ n }) => n.remove()); });
+}
+// A patch of foam left behind the ship, under it.
+function foam(run, troop, x, y) {
+  const n = add('fx', 'ellipse', { cx: x, cy: y, fill: '#eaf7fb' }); troop.before(n);
+  run(800, k => { n.setAttribute('rx', 2 + 5 * k); n.setAttribute('ry', 1 + 2 * k); n.setAttribute('opacity', .5 * (1 - k)); }, true).then(() => n.remove());
 }
 // Flames that flicker and go out, one spot { x, y, size } each, with smoke above them.
 function flames(run, spots, ms) {
@@ -236,10 +270,12 @@ export async function playBattle(battle, attacker, armies, show) {
   const place = (k, into = 0, step = k) => {
     const q = way.at(k), x = q.x + (B.x - q.x) * into, y = q.y + (B.y + 6 - q.y) * into;
     // The soldier hops, the ship rocks.
-    const beat = Math.sin(step * Math.PI * 4), lift = way.sea ? 0 : Math.abs(beat) * 3.2, tilt = way.sea ? Math.sin(k * 14) * 4 : beat * 4;
+    const beat = Math.sin(step * Math.PI * 6), lift = way.sea ? 0 : Math.abs(beat) * 2.2, tilt = way.sea ? Math.sin(step * 17) * 4 : beat * 3;
     troop.setAttribute('transform', `translate(${x} ${y - lift}) rotate(${tilt})`);
   };
   // 1. The march
+  let looks = 0, wake = 0;
+  const row = t => 1 + Math.floor(t / 105) % 4;
   const march = async (ms, start) => {
     const kind = bySea(from, to) ? 'bateau' : 'soldat';
     way = wayBetween(from, to, kind, start); show.sound(way.sea ? 'sea' : 'march');
@@ -248,13 +284,49 @@ export async function playBattle(battle, attacker, armies, show) {
     troop = piece(kind, attacker);
     return run(ms, k => {
       const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; place(e, 0, k);
+      const now = way.at(e);
       // It looks where it goes, and at the end it turns to the token it attacks.
-      if (k < 1) { const near = Math.min(e, .9); troop.look(facing(way.at(near), way.at(near + .1))); } else troop.look(facing(way.at(1), { x: B.x, y: B.y + (way.sea ? 0 : 5) }));
+      if (k < 1) {
+        const near = Math.min(e, .9); looks = facing(way.at(near), way.at(near + .1));
+        troop.look(looks, way.sea ? row(k * ms) : STEPS[Math.floor(k * 12) % 4]);
+        if (way.sea && k * ms - wake > 55 && k < .93) { wake = k * ms; const b = bowOf(looks); foam(run, troop, now.x - b.x * .8 + Math.random() * 3 - 1.5, now.y - b.y * .8 + Math.random() * 2); }
+      } else ready();
       way.path.setAttribute('stroke-dashoffset', at * way.n * (1 - e * way.stop));
     });
   };
+  const ready = () => { looks = facing(way.at(1), { x: B.x, y: B.y + (way.sea ? 0 : 5) }); troop.look(looks, way.sea ? 0 : RAISED); };
+  // The fight at the end of the way. hits: when each blow lands, in milliseconds. hurt: at the end the attacker is thrown back.
+  let ago = 1e6;   // since the last blow, from one part of the fight to the next
+  const fight = (ms, hits, step = () => {}, hurt = false) => {
+    let next = 0;
+    const q = way.at(1), angle = looks * Math.PI / 4, ux = Math.cos(angle), uy = -Math.sin(angle) * Math.sin(TILT), side = ux < -.1 ? -1 : 1, bow = bowOf(looks), start = hits[0] ?? ms;
+    const put = (ahead, turn, lift = 0) => troop.setAttribute('transform', `translate(${q.x + ux * ahead} ${q.y + uy * ahead - lift}) rotate(${turn * side})`);
+    return run(ms, k => {
+      step(k); const t = k * ms;
+      while (next < hits.length && t >= hits[next]) {
+        next++; show.shake(to);
+        if (way.sea) { show.sound('ram'); splash(run, q.x + bow.x, q.y + bow.y, Math.min(1, start / 400)); } else { show.sound('sword'); sparks(run, B.x - side * 7, B.y - 5 + Math.random() * 3); }
+      }
+      const since = next ? t - hits[next - 1] : ago + t; if (k === 1) ago = since;
+      if (way.sea) {
+        // It backs away, then rows hard at the shore and shudders on it.
+        if (next < hits.length) { const w = t / start, back = Math.min(11, start / 38); put(w < .5 ? -back * Math.sin(w * Math.PI) : -back * (1 - ((w - .5) * 2) ** 2), w < .5 ? 0 : -2.5 * w); troop.look(looks, row(w < .5 ? 1e6 - t : t * 1.6)); }
+        else { const s = since, calm = Math.exp(-s / 170); put(-2.5 * (1 - calm), Math.sin(s / 45) * 5 * calm + Math.sin(s / 300) * 1.2, 1.5 * calm); troop.look(looks, 0); }
+        return;
+      }
+      const until = next < hits.length ? hits[next] - t : 1e3, thrown = hurt && next === hits.length ? Math.max(0, Math.min(1, (since - 110) / 260)) : 0;
+      if (since < 85) { troop.look(looks, STRIKE); put(4 * (1 - since / 170), 5); }
+      else if (until < 60) { troop.look(looks, SWING); put(1.5, 0); }
+      else { const w = Math.sin(Math.min(1, until / 260) * Math.PI); troop.look(looks, RAISED); put(-1.8 * w - 5 * Math.sin(thrown * Math.PI), -4 * w - 13 * Math.sin(thrown * Math.PI), 2 * Math.sin(thrown * Math.PI)); }
+    });
+  };
+  // The next roll of the same attack: the piece is there again, without the march.
+  const appear = () => {
+    way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'); way.path.setAttribute('opacity', 0); troop = piece(bySea(from, to) ? 'bateau' : 'soldat', attacker); place(1); ready();
+    return run(130, k => troop.setAttribute('opacity', k));
+  };
   let a = armies[from], d = armies[to], kind = machineFor(from, to, a), machine = kind ? siege(kind, from, to, attacker, run, show) : null;
-  if (machine ? !await machine.enter(show.march) : show.march && !await march(900)) return false;
+  if (machine ? !await machine.enter(show.march) : !await (show.march ? march(bySea(from, to) ? 1100 : 900) : appear())) return false;
   // 2. The dice
   const rolls = battle.history;
   for (const [i, roll] of rolls.entries()) {
@@ -281,9 +353,11 @@ export async function playBattle(battle, attacker, armies, show) {
       continue;
     }
     const each = rolls.length > 1 ? Math.max(170, Math.min(520, 2200 / rolls.length)) : 750, tumble = rolls.length > 1 ? Math.min(180, each * .45) : 480;
-    if (!await run(tumble, spin(tumble))) return false;
-    result(); show.sound(rolls.length > 1 ? 'sword' : 'fight');
-    if (!await run(last ? Math.max(each, 520) : each - tumble)) return false;
+    // One blow lands as the dice stop. A single roll is a longer exchange. When the rolls go fast, a ship rams every second time.
+    const single = rolls.length === 1, blow = !way.sea || each > 300 || i % 2 === 0 || last;
+    if (!await fight(tumble, blow ? [tumble] : [], spin(tumble))) return false;
+    result(); if (way.sea) show.sound(single ? 'fight' : 'sword');
+    if (!await fight(last ? Math.max(each, single ? 900 : 520) : each - tumble, single && !way.sea ? [170, 330, 570] : [], undefined, last && roll.lostA > 0)) return false;
   }
   machine?.leave();
   // 3. The conquest, or the retreat
@@ -293,7 +367,7 @@ export async function playBattle(battle, attacker, armies, show) {
     const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(c => Math.hypot(c[0] - q.x, c[1] - q.y)));
     const spill = add('spill', 'g', {}, `<clipPath id="spillclip"><path d="${SHAPES[to]}"/></clipPath><g clip-path="url(#spillclip)"><circle cx="${q.x}" cy="${q.y}" r="0" fill="${colour}" fill-opacity=".82"/><circle cx="${q.x}" cy="${q.y}" r="0" fill="none" stroke="#fff3d6" stroke-width="1.6" stroke-opacity=".8"/></g>`);
     const rings = spill.querySelectorAll('circle');
-    if (!await run(620, k => { const r = far * ease(k); rings.forEach(c => c.setAttribute('r', r)); if (troop) { place(1, Math.min(1, k * 1.6)); troop.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); way.path.setAttribute('opacity', 1 - k); } })) return false;
+    if (!await run(620, k => { const r = far * ease(k); rings.forEach(c => c.setAttribute('r', r)); if (troop) { place(1, Math.min(1, k * 1.6) * (way.sea ? .12 : 1)); troop.setAttribute('opacity', 1 - Math.max(0, (k - .55) / .45)); way.path.setAttribute('opacity', 1 - k); } })) return false;
     troop?.remove(); way?.path.remove();
     // The colour fades while the game goes on.
     const fade = performance.now(), ms = Math.max(1, 550 * show.pace());
