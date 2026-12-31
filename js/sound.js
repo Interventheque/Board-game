@@ -81,6 +81,9 @@ export const SOUNDS = {
   // The same knock played backwards: it swells and rises instead of falling away.
   unplace: [.05, (c, to, t) => { tone(c, to, t, { f: 210, end: 440, length: .13, attack: .11, level: .7 }); hiss(c, to, t + .085, { f: 1800, length: .035, attack: .03, level: .6 }); }],
   dice: [.11, (c, to, t) => { for (let i = 0; i < 6; i++) { const at = t + i * .055 + Math.random() * .025, level = 1.8 * (1 - i * .11); hiss(c, to, at, { f: vary(2600, .25), q: 5, length: .035, level }); tone(c, to, at, { f: vary(900, .2), end: 500, length: .03, level: level * .25, type: 'triangle' }); } }],
+  // One die against the table, and one die against another. force: 0 to 1.
+  bounce: [.03, (c, to, t, force = .6) => { const f = vary(620, .25); hiss(c, to, t, { f: vary(2100, .3), q: 2.5, length: .022 + .02 * force, level: 1.5 * force }); tone(c, to, t, { f, end: f * .62, length: .05, level: .5 * force, type: 'triangle' }); tone(c, to, t, { f: 170, end: 95, length: .06, level: .4 * force }); }],
+  knock: [.03, (c, to, t, force = .6) => { const f = vary(2300, .2); hiss(c, to, t, { f: vary(4200, .2), q: 4, length: .018, level: 1.5 * force }); tone(c, to, t, { f, end: f * .85, length: .035, level: .3 * force, type: 'triangle' }); }],
   march: [.4, (c, to, t) => { for (let i = 0; i < 4; i++) { const at = t + i * .225; tone(c, to, at, { f: 115, end: 55, length: .14, level: .55 }); hiss(c, to, at, { f: 500, length: .06, level: .18 }); } }],
   sea: [.4, (c, to, t) => { for (let i = 0; i < 2; i++) hiss(c, to, t + i * .34, { f: 500, end: 1300, q: .7, length: .36, attack: .12, level: .8 }); tone(c, to, t, { f: 150, end: 120, length: .3, level: .07, type: 'sawtooth', attack: .08 }); }],
   // One blow, for each roll of a long battle; an exchange of blows, for a single roll.
@@ -111,11 +114,11 @@ export const SOUNDS = {
     for (const at of [0, .38, 1.12, 1.86, 2.02, 2.18]) tone(c, to, t + at, { f: 110, end: 48, length: .28, level: .45 });
   }],
 };
-export function sound(name) {
+export function sound(name, force) {
   if (!on || !ctx || ctx.state !== 'running') return;
   const [wait, make] = SOUNDS[name], t = ctx.currentTime;
   if (t - (last[name] ?? -9) < wait) return;
-  last[name] = t; make(ctx, out, t + .005);
+  last[name] = t; make(ctx, out, t + .005, force);
 }
 // For checking a sound without speakers.
 export async function render(name, seconds = 4) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadRecordings(c); SOUNDS[name][1](c, connect(c), 0); return c.startRendering(); }

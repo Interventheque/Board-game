@@ -7,6 +7,7 @@
 //   ui.refused(code)             the server turned a move down
 //   ui.leave()                   back to the start screen
 //   ui.touch(p), ui.skip(), ui.pace(v)    at a table, on a phone: what the board passes on
+//   ui.rolled(seq), ui.judged(seq)        at a table: the defender has thrown their dice; the board has compared them
 //   ui.aim(choice)               at a table, on the board: what the player to move has chosen
 //   ui.shared(side, yes)         a phone asked to play for someone whose own phone is off
 //   ui.places(done)              ask each player, on the board, where they sit
@@ -112,8 +113,10 @@ class Game {
       if (m.side === this.side) this.token = this.others.shift(); else { const i = this.held.indexOf(m.side); if (i >= 0) this.others.splice(i, 1); }
       this.greet();
     }
-    if (m.t === 'touche') ui.touch(m.p);
+    if (m.t === 'touche') ui.touch(m.p, m.at);
     if (m.t === 'passe') ui.skip();
+    if (m.t === 'lance') ui.rolled(m.at);
+    if (m.t === 'juge') ui.judged(m.at);
     if (m.t === 'allure') ui.pace(m.v);
     if (m.t === 'vise') ui.aim(m);
   }

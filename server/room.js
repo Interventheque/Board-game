@@ -70,7 +70,7 @@ function apply(room, action, rng) {
   // A player reads what happened during their turn, so forget it afterwards.
   if (state.turn !== by) room.news = forget(room.news, by);
   room.state = state; room.seq++;
-  return { seq: room.seq, by, type: action.type, state, events };
+  return { seq: room.seq, by, type: action.type, auto: action.all === true, state, events };
 }
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 // Plays for the robots, and for players who asked for a quick setup, until a person has to decide.
