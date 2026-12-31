@@ -437,7 +437,9 @@ function draw(wake = true) {
   $('scores').innerHTML = [0, 1, 2].map(side => {
     const mine = G.owned(s, side).filter(p => !hidden.has(p));
     const next = s.phase !== 'deal' && s.phase !== 'over' && !hidden.size && G.isPlaying(s, side) ? `<em>+${G.income(s, side).total}</em>` : '';
-    return `<button class="score${side === s.turn ? ' on' : ''}" data-side="${side}" ${next ? '' : 'disabled'}>${badge(side)}<span><b>${esc(who(side))}${next}</b>${mine.length} prov. · ${mine.reduce((t, p) => t + s.armies[p], 0)} arm.</span></button>`;
+    // How many cards each player holds, never which ones: at a table everyone sees that too.
+    const pack = next ? s.hands[side].length - (inAir === side ? 1 : 0) : 0, cards = pack ? `<i role="img" aria-label="${many(pack, 'carte')}"><svg viewBox="0 0 14 19" aria-hidden="true"><rect x=".8" y=".8" width="12.4" height="17.4" rx="2" fill="#a3181d" stroke="#f0c65a" stroke-width="1.6"/><path d="M7 5.500 10 9.500 7 13.500 4 9.500z" fill="#f0c65a"/></svg>${pack}</i>` : '';
+    return `<button class="score${side === s.turn ? ' on' : ''}" data-side="${side}" ${next ? '' : 'disabled'}>${badge(side)}<span><b><u>${esc(who(side))}</u>${next}${cards}</b>${mine.length} prov. · ${mine.reduce((t, p) => t + s.armies[p], 0)} arm.</span></button>`;
   }).join('');
   $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)}${net?.robots[s.turn] && s.phase !== 'over' ? ' (robot)' : ''} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
