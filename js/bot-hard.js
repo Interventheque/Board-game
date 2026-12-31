@@ -7,7 +7,10 @@ import { odds, chooseCards, regionWish } from './bot.js';
 
 const REGION = PROVINCES.map(p => p.region), IN = REGIONS.map((_, r) => PROVINCES.map((_, p) => p).filter(p => REGION[p] === r));
 const AROUND = IN.map((list, r) => [...new Set(list.flatMap(p => G.NEIGHBOURS[p]))].filter(p => REGION[p] !== r));
-export const T = { horizon: 3.5, risk: .75, provRisk: .5, inner: .65, card: 2.5, gain: .012, nodes: 700, deep: 9, growth: .6, block: 1.4, rival: .3, aim: 2, mass: .1, watch: .1, hope: 1 };
+export const T = { horizon: 3.5, risk: .75, provRisk: .5, inner: .65, card: 2.5, gain: .012, nodes: 700, deep: 9, growth: .6, block: 1.4, rival: .3, aim: 2, mass: .1, watch: .1, hope: 1, regain: 1, grudge: .5 };
+
+// A region that was just broken comes first. If taking it back is too risky, a region of whoever broke it is the next best thing.
+const weight = (s, me, o, r) => o === me ? 1 + (s.memory.lost.includes(r) ? T.regain : 0) : 1 + (s.memory.by.has(o) ? T.grudge : 0);
 
 // ---------- what a position is worth: the strength of this side against the others
 function value(s, me, card) {
@@ -22,7 +25,7 @@ function value(s, me, card) {
     let gain = 0, safe = 0;
     s.owner.forEach((x, p) => { if (x === o) safe += (1 - T.provRisk * risk[p]) / 3; });
     gain = Math.max(3 - .6 * (safe < 3 ? 1 : 0) + safe * .2, safe);
-    for (let r = 0; r < REGIONS.length; r++) if (IN[r].every(p => s.owner[p] === o)) gain += REGIONS[r].bonus * (1 - T.risk * Math.max(...IN[r].map(p => risk[p])));
+    for (let r = 0; r < REGIONS.length; r++) if (IN[r].every(p => s.owner[p] === o)) gain += REGIONS[r].bonus * weight(s, me, o, r) * (1 - T.risk * Math.max(...IN[r].map(p => risk[p])));
     let army = 0;
     s.owner.forEach((x, p) => { if (x === o) army += G.NEIGHBOURS[p].some(q => s.owner[q] !== o) ? s.armies[p] : 1 + (s.armies[p] - 1) * T.inner; });
     worth[o] = army + T.horizon * gain + (s.hands[o].length + (o === me && card ? 1 : 0)) * T.card;
@@ -69,7 +72,12 @@ function chain(s, me, from, budget) {
   };
   return walk(from, 0, false);
 }
-const copy = s => ({ sides: s.sides, owner: [...s.owner], armies: [...s.armies], hands: s.hands, conquered: s.conquered });
+// What this side remembers of its last turn: the regions broken since, and who holds their provinces now.
+function memory(s, me) {
+  const lost = G.broken(s, me);
+  return { lost, by: new Set(lost.flatMap(r => IN[r].map(p => s.owner[p]).filter(o => o !== me))) };
+}
+const copy = s => ({ memory: memory(s, s.turn), sides: s.sides, owner: [...s.owner], armies: [...s.armies], hands: s.hands, conquered: s.conquered });
 const front = (s, me) => G.owned(s, me).filter(p => G.targets(s, p).length);
 
 // ---------- one move

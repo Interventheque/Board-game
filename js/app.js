@@ -446,7 +446,7 @@ function draw(wake = true) {
   if (offer) { m.textContent = 'Laisser un robot jouer'; m.className = 'gold'; }
   m.hidden = bot ? !offer && !auto(s.turn) : s.phase === 'occupy' || !!net && s.phase === 'deal';
   m.disabled = hidden.size > 0 || !bot && s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
-  $('back').hidden = bot || !!plan || !G.canGoBack(s); $('back').textContent = s.phase === 'fortify' ? '← Attaque' : '← Renforts';
+  $('back').hidden = bot || !!plan || !G.canGoBack(s); $('back').setAttribute('aria-label', s.phase === 'fortify' ? 'Revenir aux attaques' : 'Revenir aux renforts');
   $('undo').hidden = bot || s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
   $('cards').hidden = early || bot && !net || !!net && s.phase === 'over'; $('cards').textContent = s.phase === 'over' ? 'Résumé' : `Cartes (${hand})`;
   if (plan) {

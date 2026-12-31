@@ -28,9 +28,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #msg { font-size: 17px; line-height: 1.2; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 #main { flex: 1 1 150px; }
-#mute, #menu { width: 48px; padding: 8px 10px; line-height: 0; }
-#mute svg, #menu svg { width: 100%; }
-#back { font-weight: 500; font-size: 16px; padding-inline: 10px; }
+#mute, #menu, #back { width: 48px; padding: 8px 10px; line-height: 0; }
+#mute svg, #menu svg, #back svg { width: 100%; }
 #mute[aria-pressed=true] { opacity: .65; }
 #act { left: 8px; bottom: 8px; width: min(400px, 36vw); display: grid; gap: 8px; }
 #act.right { left: auto; right: 8px; }

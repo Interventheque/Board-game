@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/rules.js';
+import { PROVINCES } from '../js/map-data.js';
 import { botMove, odds } from '../js/bot.js';
 
 const seeded = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -63,4 +64,20 @@ test('hard and easy do not look at hidden cards', () => {
     const seen = { ...s, deck: s.deck.map(() => null), hands: s.hands.map((h, k) => k === s.turn ? h : h.map(() => null)) }, a = botMove(s);
     assert.deepEqual(botMove(seen), a); s = G.play(s, a, rng).state;
   }
+});
+// A region that was broken since the robot's last turn. guard: armies on each of the two provinces taken from it.
+function broken(level, guard, seed) {
+  const rng = seeded(seed), IN = r => PROVINCES.map((_, p) => p).filter(p => PROVINCES[p].region === r), r = seed % 7, theirs = (r + 3) % 7;
+  let s = G.play(G.newGame(rng, { sides: ['bot', 'human', 'bot'], levels: [level] }), { type: 'deal' }, rng).state, tries = 0;
+  Object.assign(s, { phase: 'reinforce', round: 6, turn: 0, pool: [0, 0, 0], armies: s.owner.map(() => 1 + Math.floor(rng() * 4)), held: [[r], [theirs], []] });
+  for (const p of IN(r)) { s.owner[p] = 0; s.armies[p] = 3; } for (const p of IN(theirs)) { s.owner[p] = 1; s.armies[p] = 2; }
+  const taken = IN(r).slice(0, 2); for (const p of taken) { s.owner[p] = 1; s.armies[p] = guard; }
+  assert.deepEqual(G.broken(s, 0), [r]); s.reinforcements = Math.max(4, G.income(s, 0).total);
+  while (s.turn === 0 && s.phase !== 'over') { const a = botMove(s); tries += taken.includes(a.to) && a.type === 'attack'; s = G.play(s, a, rng).state; }
+  return { back: IN(r).every(p => s.owner[p] === 0), tries };
+}
+test('a robot takes back a region that was just broken, the better the more, but never at any price', () => {
+  const back = Object.fromEntries(['easy', 'normal', 'hard'].map(level => [level, Array.from({ length: 70 }, (_, i) => broken(level, 2, i)).filter(x => x.back).length]));
+  console.log('region taken back, of 70:', back); assert.ok(back.easy < back.normal && back.normal < back.hard);
+  for (const level of ['normal', 'hard']) for (let i = 0; i < 35; i++) assert.equal(broken(level, 20, i).tries, 0);
 });

@@ -74,6 +74,8 @@ export function income(s, player) {
   const base = Math.max(3, Math.floor(provinces / 3));
   return { provinces, base, regions, total: regions.reduce((t, r) => t + REGIONS[r].bonus, base) };
 }
+// Regions this side held at the end of its last turn and has lost since.
+export const broken = (s, side) => (s.held?.[side] ?? []).filter(r => !regionsHeld(s, side).includes(r));
 export const isPlaying = (s, side) => s.sides[side] !== 'neutral' && s.owner.includes(side);
 const nextSide = s => [1, 2].map(k => (s.turn + k) % 3).find(side => isPlaying(s, side));
 const setupStep = s => s.sides.includes('neutral') ? { own: 2, neutral: 1 } : { own: 1, neutral: 0 };
@@ -113,6 +115,7 @@ export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers'
   return {
     version: 1, sides: [...sides], cards, levels: sides.map((kind, i) => kind === 'bot' ? levels[i] ?? 'normal' : null), phase: 'deal', turn: first, round: 0, opening: rolls,
     owner: PROVINCES.map(() => NOBODY), armies: PROVINCES.map(() => 0),
+    held: [[], [], []],                     // regions of each side at the end of its last turn
     pool: [spare, spare, spare],            // armies still to place during setup
     step: setupStep({ sides }),             // left to place in this setup turn
     placed: [],                             // placements that can be taken back
@@ -133,6 +136,7 @@ function drawCard(s, rng, events) {
   if (s.deck.length) { s.hands[s.turn].push(s.deck.pop()); events.push({ type: 'card', player: s.turn }); }
 }
 function endTurn(s, events) {
+  (s.held ??= [[], [], []])[s.turn] = regionsHeld(s, s.turn);
   s.turn = nextSide(s);
   startTurn(s, events);
 }

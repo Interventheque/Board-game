@@ -50,11 +50,13 @@ export function regionWish(s, me) {
   });
 }
 // What taking `to` is worth.
+const BACK = 1.5;   // how much this robot wants a region back, for each army of its bonus
 function prize(s, me, to, wish) {
   const k = regionOf(to), side = s.owner[to], rest = IN[k].filter(p => p !== to);
   let v = 1 + 2.2 * wish[k];
   if (!s.conquered) v += 2.5;                                                   // earns a card
   if (rest.every(p => s.owner[p] === me)) v += 3 * REGIONS[k].bonus;            // completes a region
+  if (s.levels?.[me] !== 'easy' && G.broken(s, me).includes(k)) v += BACK * REGIONS[k].bonus;   // a region it just lost
   if (s.sides[side] !== 'neutral') {
     v += 1.2;
     if (rest.every(p => s.owner[p] === side)) v += 2.5 * REGIONS[k].bonus;      // breaks an enemy region
