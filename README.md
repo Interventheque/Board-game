@@ -17,6 +17,9 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées, la catapulte et la galère.
 - `js/recordings.js` : les sons enregistrés, tous CC0. Épées : [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas. Catapulte : montage de sons de [Kenney](https://kenney.nl) et du SFX Kit de Wyzowl.
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
+- `js/online.js` : le jeu en ligne côté iPad (créer, rejoindre, revenir). Caché quand il n'y a pas de serveur, comme sur GitHub Pages.
+- `server/room.js` : une partie en ligne, avec les places, les coups permis et ce que chacun peut voir.
+- `server/worker.js`, `wrangler.jsonc`, `.assetsignore` : le serveur pour Cloudflare. Voir [docs/cloudflare.md](docs/cloudflare.md).
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 

@@ -165,7 +165,13 @@ const NET = {
   snapshot(m) {
     stopScene(); fresh(); later = []; fast = false;
     s = m.state; names = m.seats.map(x => x.name); stats = m.stats; lost = m.lost;
-    if (dlg.open) dlg.close(); draw();
+    if (dlg.open) dlg.close();
+    // Someone who arrives just after the deal still sees the dice and the deal.
+    if (s.phase === 'setup' && s.armies.every(n => n === 1)) {
+      net.inbox.unshift({ seq: m.seq, by: s.turn, type: 'deal', state: s, events: [] });
+      s = { ...s, phase: 'deal', owner: s.owner.map(() => G.NOBODY), armies: s.armies.map(() => 0) };
+    }
+    draw(); if (s.phase === 'deal') showFirst();
     if (s.phase === 'over') showWin();
     else if (s.phase !== 'deal' && !s.owner.includes(net.side)) showOut();
     else if (s.phase === 'reinforce' && !away(s.turn) && !s.placed.length) showTurn({ player: s.turn, income: G.income(s, s.turn) });
@@ -484,7 +490,7 @@ function showFirst() {
   open(`<h2>Qui commence ?</h2><p>Chacun lance un dé. Le plus haut commence.</p>
     <div class="first">${players.map(side => `<div data-side="${side}"><b>${esc(who(side))}</b><i></i></div>`).join('')}</div>
     <p class="verdict" aria-live="polite"></p>
-    <div class="row"><button class="gold" data-do="go" style="visibility:hidden">Continuer</button></div>`, () => showWho(), true);
+    <div class="row"><button class="gold" data-do="go" style="visibility:hidden">Continuer</button></div>`, () => net ? dlg.close() : showWho(), true);
   const cell = side => dlg.querySelector(`.first [data-side="${side}"]`), verdict = dlg.querySelector('.verdict'), here = () => s === game && verdict.isConnected && dlg.open;
   const put = (side, n, turn = 0) => { const i = cell(side).querySelector('i'); i.innerHTML = die(n, side); i.style.transform = `rotate(${turn}deg)`; };
   const wait = ms => new Promise(done => setTimeout(done, ms));

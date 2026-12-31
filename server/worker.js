@@ -63,7 +63,7 @@ export class Partie extends DurableObject {
     if (!this.room) return { error: 'unknown' };
     const seat = R.join(this.room, name);
     if (!seat) return { error: 'full' };
-    if (R.ready(this.room)) this.begin(); else { this.save(); this.everyone(side => R.snapshot(this.room, side)); }
+    this.save(); this.everyone(side => R.snapshot(this.room, side));
     return { code: this.room.code, ...seat };
   }
   begin() {
@@ -99,7 +99,8 @@ export class Partie extends DurableObject {
       const side = room ? R.sideOf(room, m.token) : -1;
       if (side < 0) { send({ t: 'inconnu' }); return ws.close(4001, 'unknown'); }
       ws.serializeAttachment({ side });
-      send(R.snapshot(room, side));
+      // The game begins when the last player to join is really connected.
+      if (!room.state && R.ready(room)) this.begin(); else send(R.snapshot(room, side));
       return this.presence();
     }
     const side = ws.deserializeAttachment()?.side ?? -1;

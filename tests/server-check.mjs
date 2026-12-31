@@ -22,8 +22,9 @@ class Player {
     this.seq = last.seq; const s = this.state = last.state;
     s.hands.forEach((h, i) => i !== this.side && assert.ok(h.every(c => c === null), 'cards leaked'));
     assert.ok(s.deck.every(c => c === null) && s.discard.every(c => c === null));
+    if (s.phase === 'deal') return;
     if (s.phase === 'over' || !s.sides.some((k, i) => k === 'human' && s.owner.includes(i))) return this.ok();
-    if (s.phase === 'deal' || s.turn !== this.side) return;
+    if (s.turn !== this.side) return;
     if (this.drop && ++this.moves % this.drop === 0) { this.back++; this.ws.close(); return this.connect(); }
     this.ws.send(JSON.stringify({ t: 'coup', seq: this.seq, action: s.phase === 'setup' ? { type: 'autoSetup' } : botMove(s) }));
   }

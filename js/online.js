@@ -117,7 +117,7 @@ function trouble(code, back = showOnline) {
 }
 const nameField = () => `<h3>Votre nom</h3><input type="text" id="me" maxlength="12" autocomplete="off" aria-label="Votre nom" value="${ui.esc(name)}">`;
 const readName = () => { name = document.getElementById('me')?.value.trim() ?? name; };
-const THIRD = { neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'], bot: ['Robot', 'Deux joueurs contre un robot.'], human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'] };
+const THIRD = { human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'], bot: ['Robot', 'Deux joueurs contre un robot.'], neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'] };
 export function showOnline() {
   const typed = document.getElementById('code')?.value ?? '';
   ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes.</p>${nameField()}
@@ -140,8 +140,8 @@ async function follow({ code, token = keys().find(k => k.code === code)?.token }
   const r = await call(`parties/${code}`);
   if (r.error) return trouble(r.error);
   if (r.seats.every(x => x.taken)) return trouble('full');
-  const host = r.seats.filter(x => x.kind === 'human' && x.taken).map(x => ui.esc(x.name)).join(' et ');
-  ui.open(`<h2>Invitation</h2><p>${host} vous invite à une partie de SPQR.</p>${nameField()}
+  const hosts = r.seats.filter(x => x.kind === 'human' && x.taken).map(x => ui.esc(x.name));
+  ui.open(`<h2>Invitation</h2><p>${hosts.join(' et ')} vous ${hosts.length > 1 ? 'invitent' : 'invite'} à une partie de SPQR.</p>${nameField()}
     <div class="row"><button class="gold" data-do="join" style="flex:1">Rejoindre la partie</button><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
     if (d.do !== 'join') { history.replaceState(null, '', location.pathname); return ui.leave(); }
