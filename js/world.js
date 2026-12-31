@@ -18,7 +18,7 @@ const petals = [[334, 182, 3], [352, 150, 2.4], [370, 60, 2.6], [322, 90, 2.2], 
 const LOOKS = {
   rome: {
     ...romeShapes, PLACES: romePlaces, TURNED: romeTurned,
-    title: 'SPQR', name: 'Rome', mark: 'SPQR', realm: 'le monde romain', won: 'Le monde romain est conquis', where: 'la Méditerranée', aria: 'Carte du monde romain', folder: 'img/',
+    title: 'SPQR', name: 'Conquête SPQR', mark: 'SPQR', realm: 'le monde romain', won: 'Le monde romain est conquis', where: 'Le monde romain', aria: 'Carte du monde romain', folder: 'img/',
     colours: [['#dd4a43', '#a3181d', '#6d0c10', '#fff3d6'], ['#4a86d8', '#1a4a94', '#0d2a5c', '#fff3d6'], ['#ffffff', '#ece4d2', '#c3b696', '#33261a']],
     view: { x: -14, y: 14, w: 386, h: 280 }, table: { x: 2, y: 27, w: 366, h: 268 }, clear: [300, 73],
     signs: [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]],
@@ -48,7 +48,7 @@ const LOOKS = {
   },
   china: {
     ...chinaShapes, PLACES: chinaPlaces, TURNED: chinaTurned,
-    title: 'Trois Royaumes', name: 'Trois Royaumes', plum: true, kingdoms: true, mark: '三國', realm: 'toute la Chine', won: 'Toute la Chine est conquise', where: 'les deux grands fleuves', aria: 'Carte de la Chine des Trois Royaumes', folder: 'img/china/',
+    title: 'Dynastie', name: 'Conquête Dynastie', plum: true, kingdoms: true, mark: '三國', realm: 'toute la Chine', won: 'Toute la Chine est conquise', where: 'Les Trois Royaumes', aria: 'Carte de la Chine des Trois Royaumes', folder: 'img/china/',
     colours: [['#ea5563', '#b8182f', '#700d20', '#fff3ea'], ['#4a86d8', '#1c4b94', '#0d2a5c', '#fff3ea'], ['#ffffff', '#ece4d2', '#c3b696', '#33191f']],
     view: { x: -22, y: 6.5, w: 402, h: 279 }, table: { x: 0, y: 8, w: 372, h: 277 }, clear: [322, 222],
     signs: [[353, 27], [141, 21], [72, 29], [302, 104], [304, 126], [33, 164], [308, 148], [311, 170]],

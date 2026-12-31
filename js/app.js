@@ -1061,9 +1061,9 @@ function showStart() {
   };
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
-  const board = id => `<button data-map="${id}" aria-pressed="${wish.map === id}"><i></i><b>${lookOf(id).name}</b><span>33 provinces · ${lookOf(id).where}</span></button>`;
+  const board = id => `<button data-map="${id}" aria-pressed="${wish.map === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2 class="name">Conquête <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
     <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}

@@ -140,7 +140,7 @@ dialog input[type=text] { font: 700 18px "Alegreya Sans", sans-serif; width: 100
 /* The first screen: one card per player. */
 dialog:has(.players) { width: min(900px, 94vw); padding: 24px 24px 20px; }
 /* Which map: a piece of each one. */
-.maps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 dialog .maps button { position: relative; display: grid; padding: 0 14px 8px; text-align: left; overflow: hidden; border-radius: 12px; font-size: 15px; } .maps i { height: 88px; margin: 0 -14px 7px; background: url(../img/relief.jpg) 42% 45% / 235%; } .maps [data-map=china] i { background: url(../img/china/relief.jpg) 48% 45% / 215%; }
 @media (max-height: 860px) { .maps i { height: 64px; } .maps { margin-bottom: 12px; } }
 .maps b { font: 700 20px Cinzel, Georgia, serif; } .maps span { font-weight: 500; color: var(--ink); } dialog .maps [aria-pressed=true] { border-color: var(--wine); box-shadow: 0 0 0 3px var(--wine); }
@@ -380,4 +380,4 @@ body[data-map=china] .stand i { width: 168px; height: 168px; margin-left: -84px;
 @media (max-aspect-ratio: 129/100) { body[data-map=china]:not(.board) #zoom, body[data-map=china]:not(.board) #act.right:not([hidden]) ~ #zoom { left: auto; right: 6px; top: calc(100vw * var(--tall) - 6px + var(--t)); transform: translateY(-100%); flex-direction: column; } }
 @media (min-aspect-ratio: 129/100) and (max-height: 480px) { body[data-map=china] .spqr { display: none; } body[data-map=china] #hud { width: max(196px, 23.5vw); padding: 6px 8px 8px; gap: 5px; } body[data-map=china] #steps ol { font-size: 8.5px; } body[data-map=china] #scores .score { min-height: 28px; } body[data-map=china] .keys button { min-height: 44px; } body[data-map=china] #zoom { bottom: calc(100% - 158px); } }
 @media (max-width: 700px) { dialog .maps button { align-content: start; } }
-.name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .name small { font: 700 17px/1.2 'Alegreya Sans', sans-serif; letter-spacing: 0; opacity: .8; }
+.name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; } .name small { font: 700 17px/1.2 'Alegreya Sans', sans-serif; letter-spacing: 0; opacity: .8; }

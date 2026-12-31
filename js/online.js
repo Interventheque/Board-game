@@ -168,7 +168,7 @@ const tableHelp = 'Posez cet iPad à plat au milieu de la table : il montre seul
 function showTable() {
   const kinds = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' }, people = crew.sides.filter(x => x === 'human').length;
   const seg = list => `<div class="seg">${list.map(([data, on, title, off]) => `<button ${data} aria-pressed="${on}" ${off ? 'disabled' : ''}>${title}</button>`).join('')}</div>`;
-  ui.open(`<h2>Mode table</h2><p>${tableHelp} Carte : <b>${W.name}</b>.</p><h3>Qui joue ?</h3><ul class="folk crew">${crew.sides.map((kind, side) => `<li>${ui.badge(side)}<span>${seg(Object.entries(kinds).filter(([k]) => k !== 'neutral' || side === 2).map(([k, title]) => [`data-side="${side}" data-kind="${k}"`, k === kind, title, kind === 'human' && k !== 'human' && people === 1]))}</span>${kind === 'bot' ? seg(Object.entries(LEVELS).map(([k, title]) => [`data-side="${side}" data-level="${k}"`, crew.levels[side] === k, title])) : ''}</li>`).join('')}</ul>
+  ui.open(`<h2>Mode table</h2><p>${tableHelp} Jeu : <b>${W.name}</b>.</p><h3>Qui joue ?</h3><ul class="folk crew">${crew.sides.map((kind, side) => `<li>${ui.badge(side)}<span>${seg(Object.entries(kinds).filter(([k]) => k !== 'neutral' || side === 2).map(([k, title]) => [`data-side="${side}" data-kind="${k}"`, k === kind, title, kind === 'human' && k !== 'human' && people === 1]))}</span>${kind === 'bot' ? seg(Object.entries(LEVELS).map(([k, title]) => [`data-side="${side}" data-level="${k}"`, crew.levels[side] === k, title])) : ''}</li>`).join('')}</ul>
     <p>${people === 1 ? 'Vous jouez seul. Il faut un seul téléphone.' : `${people} joueurs, chacun avec son téléphone.`}</p>
     <div class="row"><button class="gold" data-do="create" style="flex:1">Préparer la table</button></div><div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
     if (d.kind) crew.sides[+d.side] = d.kind;
@@ -183,7 +183,7 @@ function showTable() {
 export function showOnline(table = false) {
   if (table) return showTable();
   const typed = document.getElementById('code')?.value ?? '';
-  ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes. Carte : <b>${W.name}</b>.</p>${nameField()}
+  ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes. Jeu : <b>${W.name}</b>.</p>${nameField()}
     <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
     ${third === 'bot' ? `<h3>Niveau du robot</h3><div class="seg">${Object.entries(LEVELS).map(([k, title]) => `<button data-level="${k}" aria-pressed="${k === level}">${title}</button>`).join('')}</div>` : ''}
     <div class="row"><button class="gold" data-do="create" style="flex:1">Créer une partie</button></div>
@@ -213,7 +213,7 @@ async function follow({ code, token, key }) {
   if (r.error) return trouble(r.error);
   if (r.seats.every(x => x.taken)) return trouble('full');
   ui.world(r.map); const hosts = r.seats.filter(x => x.kind === 'human' && x.taken).map(x => ui.esc(x.name));
-  ui.open(`<h2>Invitation</h2><p>${r.table ? 'Prenez place à la table. La carte est sur l’iPad, et ce téléphone servira à vos boutons et à vos cartes.' : `${hosts.join(' et ')} vous ${hosts.length > 1 ? 'invitent' : 'invite'} à une partie de Conquête, sur la carte « ${W.name} ».`}</p>${nameField()}
+  ui.open(`<h2>Invitation</h2><p>${r.table ? 'Prenez place à la table. La carte est sur l’iPad, et ce téléphone servira à vos boutons et à vos cartes.' : `${hosts.join(' et ')} vous ${hosts.length > 1 ? 'invitent' : 'invite'} à une partie de ${W.name}.`}</p>${nameField()}
     <div class="row"><button class="gold" data-do="join" style="flex:1">Rejoindre la partie</button><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
     if (d.do !== 'join') { history.replaceState(null, '', location.pathname); return ui.leave(); }
@@ -237,7 +237,7 @@ function lobby() {
   const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.levels?.[i] ?? game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
   if (side === BOARD && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
   if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><div class="table-lobby">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
-    <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), `Partie de Conquête : ${W.name}`, b) : quit(d), true);
+    <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), `Partie de ${W.name}`, b) : quit(d), true);
   // Someone reading the guide goes on reading while the others arrive.
   if (game.table && document.querySelector('#dlg[open] .learn')) return;
   if (game.table) return ui.open(`<h2>Vous êtes à la table</h2><p>${seats.every(x => x.taken) ? 'Regardez l’iPad : chacun y touche sa place.' : 'En attente des autres joueurs.'}</p><ul class="who">${people}</ul>
@@ -247,7 +247,7 @@ function lobby() {
     <p class="code">${showCode(code)}</p>
     <div class="row" style="margin-top:8px"><button class="gold" data-do="share" style="flex:1">Envoyer l’invitation</button></div>${linkBox}
     <ul class="who">${people}</ul>
-    <div class="row"><button data-do="quit">Quitter</button></div>`, (d, b) => d.do === 'share' ? share(inviteLink(code), `Partie de Conquête : ${W.name}`, b) : quit(d), true);
+    <div class="row"><button data-do="quit">Quitter</button></div>`, (d, b) => d.do === 'share' ? share(inviteLink(code), `Partie de ${W.name}`, b) : quit(d), true);
 }
 // Around a table: two players on one phone, for someone who has none.
 function addPlayer() {
@@ -263,7 +263,7 @@ function addPlayer() {
 }
 export function showDevice(back) {
   ui.open(`<h2>Changer d’appareil</h2><p>Ce lien personnel ouvre votre place dans cette partie, avec vos cartes. Gardez-le pour vous.</p><p>Il sert aussi si vous passez de Safari à l’icône de l’écran d’accueil : collez-le dans « Jouer en ligne ».</p>
-    <div class="row"><button class="gold" data-do="share">Envoyer ou copier le lien</button><button data-do="back">Retour</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(address(`#retour=${game.code}.${game.token}`), 'Ma place dans Conquête', b) : back());
+    <div class="row"><button class="gold" data-do="share">Envoyer ou copier le lien</button><button data-do="back">Retour</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(address(`#retour=${game.code}.${game.token}`), `Ma place dans ${W.name}`, b) : back());
 }
 
 // Looks for a server. On GitHub Pages there is none, and online play stays hidden.
