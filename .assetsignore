@@ -1,0 +1,10 @@
+.*
+node_modules
+server
+tests
+tools
+docs
+package.json
+package-lock.json
+wrangler.jsonc
+README.md

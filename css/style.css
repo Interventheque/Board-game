@@ -171,3 +171,8 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 .recap .w { background: #e9b93f40; }
 @media (max-height: 620px) { .triumph .wreath { height: 110px; } .hero { height: 90px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Online */
+.join { display: flex; gap: 8px; margin-top: 4px; }
+.join input { flex: 1; }
+.code { font: 700 38px Cinzel, Georgia, serif; letter-spacing: .08em; color: var(--wine); text-align: center; margin-top: 14px !important; -webkit-user-select: text; user-select: text; }
