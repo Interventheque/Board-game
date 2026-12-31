@@ -21,24 +21,36 @@ function add(layer, tag, attrs, inner = '') {
 // Each stands on the point (0, 0).
 const picture = (kind, side, left) => new URL(`../img/${kind}-${side}${left ? 'g' : 'd'}.webp`, import.meta.url).href;
 const SOLDIER = 32, SHIP = 46;
-const soldierOf = (side, left) => `<image href="${picture('soldat', side, left)}" x="${-.441 * SOLDIER}" y="${-1.03 * SOLDIER}" width="${SOLDIER}" height="${1.25 * SOLDIER}"/>`;
-const shipOf = (side, left) => `<image href="${picture('bateau', side, left)}" x="${-.464 * SHIP}" y="${-.55 * SHIP}" width="${SHIP}" height="${.8 * SHIP}"/>`;
+// Forces look bigger as they grow: from 5 armies, then from 10. Each piece is
+// [x, y, size], from the back row to the front.
+const TROOPS = [
+  { from: 10, half: 15, men: [[-4, -12, .8], [4, -12, .8], [-8.5, -6, .8], [0, -6, .8], [8.5, -6, .8], [-4.5, 1, .84], [4.5, 1, .84]] },
+  { from: 5, half: 10, men: [[-5, -5, .86], [5, -5, .86], [0, 1.5, .9]] },
+  { from: 0, half: 6, men: [[0, 0, 1]] },
+];
+const FLEETS = [
+  { from: 10, half: 30, men: [[-7, -13, .72], [-15, 8, .78], [9, 0, 1.12]] },
+  { from: 5, half: 26, men: [[-9, -9, .74], [5, 3, 1]] },
+  { from: 0, half: 22, men: [[0, 0, 1]] },
+];
+const soldierOf = (side, left, scale) => `<image transform="scale(${scale})" href="${picture('soldat', side, left)}" x="${-.441 * SOLDIER}" y="${-1.03 * SOLDIER}" width="${SOLDIER}" height="${1.25 * SOLDIER}"/>`;
+const shipOf = (side, left, scale) => `<image transform="scale(${scale})" href="${picture('bateau', side, left)}" x="${-.464 * SHIP}" y="${-.55 * SHIP}" width="${SHIP}" height="${.8 * SHIP}"/>`;
 if (typeof Image !== 'undefined') for (const kind of ['soldat', 'bateau']) for (const side of [0, 1, 2]) for (const left of [false, true]) new Image().src = picture(kind, side, left);
 
 // The way from one province to the next. Sea routes follow the dashed line.
 // at(k) runs from 0, the start, to 1, where the piece stops to fight: beside the
 // defender's token, never on top of it.
-function wayBetween(from, to) {
+function wayBetween(from, to, half) {
   const A = PROVINCES[from], B = PROVINCES[to], sea = SEA.findIndex(([a, b]) => a === from && b === to || a === to && b === from), left = B.x < A.x;
   const path = add('fx', 'path', { fill: 'none', stroke: '#ffd75e', 'stroke-width': 1.5, 'stroke-linecap': 'round' });
   if (sea >= 0) {
     path.setAttribute('d', document.getElementById('r' + sea).getAttribute('d'));
-    const forward = SEA[sea][0] === from, n = path.getTotalLength(), stop = Math.max(.45, Math.min(.8, 1 - 22 / n));
+    const forward = SEA[sea][0] === from, n = path.getTotalLength(), stop = Math.max(.45, Math.min(.8, 1 - half / n));
     return { path, sea: true, left, stop, at: k => path.getPointAtLength(n * (forward ? k * stop : 1 - k * stop)), forward, n };
   }
-  const end = { x: B.x + (left ? 15 : -15), y: B.y + 9 };
+  const end = { x: B.x + (left ? 1 : -1) * (9 + half), y: B.y + 9 };
   // Keep the helmet out from under the top panel.
-  const m = document.getElementById('map').getScreenCTM(), hud = document.getElementById('hud').getBoundingClientRect(), top = new DOMPoint(end.x + 8, end.y - 33).matrixTransform(m);
+  const m = document.getElementById('map').getScreenCTM(), hud = document.getElementById('hud').getBoundingClientRect(), top = new DOMPoint(end.x + half, end.y - 33).matrixTransform(m);
   if (top.x > hud.left && top.x < hud.right && top.y > hud.top && top.y < hud.bottom) end.y += Math.min(16, (hud.bottom - top.y) / m.d);
   const d = Math.hypot(end.x - A.x, end.y - A.y) || 1, u = [(end.x - A.x) / d, (end.y - A.y) / d], bend = d * .1, off = Math.min(8, d / 2);
   path.setAttribute('d', `M${A.x + u[0] * off} ${A.y + u[1] * off}Q${(A.x + end.x) / 2 + u[1] * bend} ${(A.y + end.y) / 2 - u[0] * bend} ${end.x} ${end.y}`);
@@ -90,17 +102,23 @@ export async function playBattle(battle, attacker, armies, show) {
   });
   let way = null, troop = null;
   // k: how far along the way; into: how far from there into the conquered province.
+  const bySea = SEA.some(([a, b]) => a === from && b === to || a === to && b === from), army = (bySea ? FLEETS : TROOPS).find(t => armies[from] >= t.from);
   const place = (k, into = 0, step = k) => {
     const q = way.at(k), B = PROVINCES[to], x = q.x + (B.x - q.x) * into, y = q.y + (B.y + 6 - q.y) * into;
-    const hop = way.sea ? 0 : Math.abs(Math.sin(step * Math.PI * 4)) * 3.2, tilt = way.sea ? Math.sin(k * 14) * 4 : Math.sin(step * Math.PI * 4) * 4;
-    troop.setAttribute('transform', `translate(${x} ${y - hop}) rotate(${tilt})`);
+    troop.setAttribute('transform', `translate(${x} ${y})`);
+    // The men step almost together: each row a little after the one in front.
+    army.men.forEach(([dx, dy], i) => {
+      if (way.sea) return troop.children[i].setAttribute('transform', `translate(${way.left ? -dx : dx} ${dy}) rotate(${Math.sin(k * 14 - i) * 4})`);
+      const swing = Math.sin(Math.max(0, Math.min(1, step * 1.06 - (army.men.length - 1 - i) * .008)) * Math.PI * 4);
+      troop.children[i].setAttribute('transform', `translate(${way.left ? -dx : dx} ${dy - Math.abs(swing) * 3.2}) rotate(${swing * 4})`);
+    });
   };
   // 1. The march
   if (show.march) {
-    way = wayBetween(from, to); show.sound(way.sea ? 'sea' : 'march');
+    way = wayBetween(from, to, army.half); show.sound(way.sea ? 'sea' : 'march');
     const at = way.forward ? 1 : -1;
     way.path.setAttribute('stroke-dasharray', way.n);
-    troop = add('fx', 'g', {}, way.sea ? shipOf(attacker, way.left) : soldierOf(attacker, way.left));
+    troop = add('fx', 'g', {}, army.men.map(([, , size]) => `<g>${(way.sea ? shipOf : soldierOf)(attacker, way.left, size)}</g>`).join(''));
     if (!await run(900, k => { const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; place(e, 0, k); way.path.setAttribute('stroke-dashoffset', at * way.n * (1 - e * way.stop)); })) return false;
   }
   // 2. The dice
