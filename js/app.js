@@ -9,6 +9,7 @@ import { sound, setSound } from './sound.js';
 import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
+import * as zoom from './zoom.js';
 import * as online from './online.js';
 
 const $ = id => document.getElementById(id);
@@ -96,16 +97,17 @@ function show(result, type) {
   const fight = result.events.find(e => e.type === 'battle');
   for (const e of result.events) record(stats, e, s.turn, s.round);
   if (type === 'undo') sound('unplace');
-  if (!fight || !motion) { settle(result, fight); return true; }
+  if (!fight || !motion) { settle(result, fight); if (fight) zoom.reveal([fight.from, fight.to].map(p => PROVINCES[p])); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
   const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
-  scene.playBattle(fight, attacker, s.armies, {
+  const now = s, before = s.armies;
+  zoom.reveal([fight.from, fight.to].map(p => PROVINCES[p])).then(() => s === now && busy && scene.playBattle(fight, attacker, before, {
     keep: !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
     pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
-  }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
+  })).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
 }
 // The first conquest of a turn earns a card. It flies into the pack without holding up the game.
@@ -280,7 +282,7 @@ const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">$
 function buildMap() {
   const grad = TINT.map((c, i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${['#dd4a43', '#4a86d8', '#ffffff'][i]}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${['#6d0c10', '#0d2a5c', '#c3b696'][i]}"/></radialGradient>`).join('');
   const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" x="${p.x + (up ? 9 : 0)}" y="${up ? p.y - 9.4 : p.y + 14.4}">${p.name}</text>`; };
-  map.innerHTML = `<defs>${grad}</defs><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
+  map.innerHTML = `<defs>${grad}</defs><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
     <text class="sea-name" x="250" y="233">MARE NOSTRUM</text><text class="sea-name" x="334" y="134" style="font-size:5.4px">PONTVS<tspan x="334" dy="7">EVXINVS</tspan></text>
     <text class="sea-name" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
@@ -311,6 +313,7 @@ const choices = () => from === null ? [] : s.phase === 'attack' ? (s.armies[from
   : s.phase === 'fortify' ? (s.armies[from] > 1 ? G.reachable(s, from) : []) : [];
 
 map.addEventListener('click', e => {
+  if (zoom.wasMoved()) return;
   if (busy) return scene.skip();
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse());
@@ -456,7 +459,7 @@ function draw(wake = true) {
   drawPlan(); if (!plan) $('stops').innerHTML = '';
   drawRegions();
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
-  if (html) stepAside(plan && !plan.running ? [planEnd(), ...hits] : [from, to].filter(p => p !== null));
+  if (html) stepAside(plan && !plan.running ? [planEnd(), ...hits] : [from, to, ...(to === null ? hits : [])].filter(p => p !== null));
   if (wake) wakeBot();
 }
 // The lower panel moves to the other corner when it would hide a province that matters now.
@@ -771,7 +774,7 @@ const petals = motion ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(
     <div class="row"><button class="gold" data-do="new">${net ? 'Rejouer ensemble' : 'Nouvelle partie'}</button>${net ? '<button data-do="quit">Quitter</button>' : ''}<button data-do="close">Voir la carte</button></div>`, d => d.do === 'quit' ? quitOnline() : d.do === 'new' && (net ? net.again() : showStart()));
 }
 
-setLoud(loud); buildMap();
+setLoud(loud); buildMap(); zoom.start(map, $('zoom'), () => motion);
 const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== PLAIN[i] ? n : ''); }
 if (kept?.s.cards) wish.cards = kept.s.cards;
 if (kept?.s.levels) wish.levels = kept.s.levels.map(l => l ?? 'normal');
