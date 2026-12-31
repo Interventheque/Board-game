@@ -6,8 +6,7 @@ const step = (scale, base) => n => base * 2 ** ((scale[((n % scale.length) + sca
 
 const DYNASTIE = {
   // Five notes: do ré mi sol la. A flute over a zither, 4 beats to a bar.
-  note: step([0, 2, 4, 7, 9], 261.6), beat: .84, bar: 4, half: 2, octave: 5, rest: .3, echo: .5, bend: true,
-  string: { soft: .5, ring: 3.6, pick: .14, open: 4200 }, flute: { parts: [.3, .16, .05, .03], level: .06 },
+  note: step([0, 2, 4, 7, 9], 261.6), beat: .84, bar: 4, half: 2, plain: true,
   parts: {
     A: pairs('7:1.5 8:.5 7:1 5:1  6:3 -:1  5:1 4:1 5:.5 6:.5 7:1  4:3 -:1  3:1 4:.5 5:.5 6:1 7:1  8:2 7:1 6:1  5:1.5 6:.5 4:1 3:1  5:3 -:1'),
     B: pairs('9:2 8:1 7:1  8:3 -:1  7:1 6:1 7:.5 8:.5 9:1  8:2 6:2  7:1.5 6:.5 5:1 4:1  6:2 4:1 3:1  4:1 5:1 6:.5 5:.5 4:1  5:3 -:1'),
@@ -19,7 +18,7 @@ const DYNASTIE = {
 };
 const SPQR = {
   // An old mode on ré: open fifths on a lyre with gut strings, a pipe and a frame drum, 6 beats to a bar.
-  note: step([0, 2, 3, 5, 7, 9, 10], 293.7), beat: .37, bar: 6, half: 1, octave: 7, rest: .22, echo: .6, bend: false,
+  note: step([0, 2, 3, 5, 7, 9, 10], 293.7), beat: .37, bar: 6, half: 1, octave: 7, rest: .22, echo: .6,
   string: { soft: .26, ring: 2.8, pick: .31, open: 2600 }, flute: { parts: [.22, .07, .03, .01], level: .06 },
   parts: {
     A: pairs('4:3 5:1 4:2  3:2 2:1 3:3  4:2 5:1 6:2 5:1  4:5 -:1  7:3 6:1 5:2  4:2 3:1 4:3  2:2 3:1 2:2 1:1  0:5 -:1'),
@@ -35,6 +34,7 @@ export const TUNES = { rome: SPQR, china: DYNASTIE };
 // The flute gets whole phrases, sung in one breath: { who: 'song', notes: [{ at, f, length }] }.
 // Nobody plays like a clock: each note is a little early or late, and the loudness breathes with the phrases.
 export function score(tune) {
+  if (tune.plain) return plainly(tune);
   const list = [], { note, beat, bar } = tune; let from = 0, seed = 7;
   const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647, loose = k => (chance() + chance() - 1) * k;
   const add = (at, who, n, length, level) => list.push({ at: Math.max(0, at * beat + loose(at ? .022 : 0)), who, f: n === null ? 0 : note(n), length: length * beat, level: level * (1 + loose(.16)) });
@@ -44,9 +44,8 @@ export function score(tune) {
       const t = from + k * bar, swell = .82 + .28 * Math.sin((k % 4 + .5) / 4 * Math.PI);
       tune.strum.forEach((n, i) => n !== null && (i === 0 || !melody || chance() > tune.rest) && add(t + i / tune.half, 'string', root + n, 1, (i ? .5 : .8) * swell * (melody ? .8 : 1)));
       if (k % 2 === 0) add(t, 'pad', root, bar * 2.15, .5);
-      if (k % 2 === 0 || tune === SPQR) add(t, 'drum', null, 1, k % 2 ? .35 : .6);
-      if (tune === DYNASTIE && k === 0) add(t, 'gong', null, 1, .5);
-      if (tune === SPQR && k % 4 === 3) add(t + 3, 'drum', null, 1, .3);
+      add(t, 'drum', null, 1, k % 2 ? .35 : .6);
+      if (k % 4 === 3) add(t + 3, 'drum', null, 1, .3);
     });
     if (melody) {
       let t = from, song = null;
@@ -61,6 +60,23 @@ export function score(tune) {
       }
     }
     from += roots.length * bar;
+  }
+  list.sort((a, b) => a.at - b.at);
+  return { list, length: from * beat };
+}
+
+// The tune of Dynastie keeps the clear voices of the synthesizer and an even beat: Jay preferred it so.
+function plainly({ note, beat, bar, form, roots, strum, half, parts }) {
+  const list = []; let from = 0;
+  const add = (at, who, n, length, level) => list.push({ at: at * beat, who, f: n === null ? 0 : note(n), length: length * beat, level });
+  for (const [chords, melody, who] of form) {
+    roots[chords].forEach((root, k) => {
+      const t = from + k * bar;
+      strum.forEach((n, i) => n !== null && add(t + i / half, 'pluck', root + n, 2.4 * half, i ? .085 : .13));
+      if (k % 2 === 0) add(t, 'drum', null, 1, .11); if (k === 0) add(t, 'gong', null, 1, .02);
+    });
+    if (melody) { let t = from; for (const [n, l] of parts[melody]) { if (n !== null) who === 'flute' ? add(t, 'flute', n, l * .94, .075) : add(t, 'pluck', n, Math.max(2.4 * half, l), .17); t += l; } }
+    from += roots[chords].length * bar;
   }
   list.sort((a, b) => a.at - b.at);
   return { list, length: from * beat };
@@ -96,7 +112,6 @@ function breath(c) { if (air?.sampleRate !== c.sampleRate) { air = c.createBuffe
 const PLAY = {
   string(c, to, t, { f, level }, tune) {
     const n = c.createBufferSource(), g = c.createGain(); n.buffer = string(c, f, tune.string); g.gain.value = level * .15 * Math.min(1, (330 / f) ** .3);
-    if (tune.bend) { n.detune?.setValueAtTime(14, t); n.detune?.linearRampToValueAtTime(0, t + .12); }
     n.connect(g); g.connect(to.body); n.start(t);
   },
   // One breath: a single tone that slides from note to note, swells on the long ones and only then trembles.
@@ -125,24 +140,24 @@ const PLAY = {
     for (const [f, l, k] of [[84, .5, .16], [133, .26, .06]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f * 1.18, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(k * level, t + .006); g.gain.exponentialRampToValueAtTime(.0002, t + l); o.connect(g); g.connect(to.body); o.start(t); o.stop(t + l + .02); }
     const n = breath(c), g = c.createGain(); g.gain.setValueAtTime(.05 * level, t); g.gain.exponentialRampToValueAtTime(.0002, t + .07); chain(n, filter(c, 'lowpass', 420), g, to.body); n.start(t, .3); n.stop(t + .1);
   },
-  gong(c, to, t, { level }) { [1, 1.48, 2.03, 2.71].forEach((k, i) => { const o = c.createOscillator(), g = c.createGain(), l = 3.4 / (1 + i * .4); o.frequency.value = 118 * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022 * level / (1 + i * .5), t + .05); g.gain.exponentialRampToValueAtTime(.0001, t + l); o.connect(g); g.connect(to.air); o.start(t); o.stop(t + l + .02); }); },
 };
 // The place where they play: out is where it is heard.
 function stage(c, out, tune) {
+  if (tune.plain) { const g = c.createGain(), d = c.createDelay(1), again = c.createGain(), wet = c.createGain(); d.delayTime.value = .31; again.gain.value = .34; wet.gain.value = .26; g.connect(out); g.connect(d); d.connect(again); again.connect(d); d.connect(wet); wet.connect(out); return { gain: g.gain, plain: g, close() { g.disconnect(); wet.disconnect(); } }; }
   const all = c.createGain(), body = c.createGain(), far = hall(c, 2.6), wet = c.createGain(); wet.gain.value = tune.echo;
   chain(body, filter(c, 'peaking', 230, 1.1, 4), filter(c, 'peaking', 480, 1.4, 2), filter(c, 'lowpass', tune.string.open), all); all.connect(out); chain(all, far, wet, out);
   return { gain: all.gain, body, air: all, close() { all.disconnect(); wet.disconnect(); } };
 }
 
-// Plays the tune of a map until it is told otherwise.
-export function musician() {
+// Plays the tune of a map until it is told otherwise. plain: the voices of the synthesizer (sound.js).
+export function musician(plain) {
   let bus = null, now = null, timer = 0, back = 0;
-  const LEVEL = .5;
+  const LEVEL = .5, voice = (c, to, t, n, tune) => tune.plain ? plain[n.who](c, to.plain, t + Math.random() * .012, n) : PLAY[n.who](c, to, t, n, tune);
   function feed(c) {
     if (!now || c.state !== 'running') return;
     // After a pause of the device the notes that were missed are let go.
     while (now.start + now.list[now.k].at < c.currentTime - .1) next();
-    while (now.start + now.list[now.k].at < c.currentTime + 1.6) { const n = now.list[now.k]; PLAY[n.who](c, now.bus, Math.max(c.currentTime, now.start + n.at), n, now.tune); next(); }
+    while (now.start + now.list[now.k].at < c.currentTime + 1.6) { const n = now.list[now.k]; voice(c, now.bus, Math.max(c.currentTime, now.start + n.at), n, now.tune); next(); }
   }
   function next() { if (++now.k === now.list.length) { now.k = 0; now.start += now.length; } }
   return {
@@ -156,7 +171,7 @@ export function musician() {
       now = { map, tune, bus, ...score(tune), k: 0, start: c.currentTime + .15 }; feed(c); timer = setInterval(() => feed(c), 500);
     },
     // The whole tune at once, for checking it without speakers.
-    all(c, out, map, seconds) { const tune = TUNES[map], to = stage(c, out, tune); to.gain.value = LEVEL; for (const n of score(tune).list) if (n.at < seconds) PLAY[n.who](c, to, n.at, n, tune); },
+    all(c, out, map, seconds) { const tune = TUNES[map], to = stage(c, out, tune); to.gain.value = LEVEL; for (const n of score(tune).list) if (n.at < seconds) voice(c, to, n.at, n, tune); },
     // Steps back while something important is heard, for that many seconds.
     duck(c, seconds, to = .3) {
       if (!bus) return;
