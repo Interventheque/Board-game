@@ -11,6 +11,7 @@ import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
+import { TURNED } from './turned.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'spqr-partie-1', TINT = ['#a3181d', '#1a4a94', '#ece4d2'], EDGE = ['#fff3d6', '#fff3d6', '#33261a'];
@@ -38,8 +39,10 @@ const isBot = side => s.sides[side] === 'bot';
 let net = null;
 const away = side => isBot(side) || !!net && side !== net.side;   // played by a robot or on another device
 const auto = side => isBot(side) || !!net?.robots[side];   // a robot, or one filling in for an absent player
-const me = () => net ? net.side : s.turn;
-const beaten = () => net ? s.winner !== net.side : isBot(s.winner) && people().length === 1;
+// At a table, one device shows only the map, and each player holds a phone. See the table section below.
+const isBoard = () => net?.side === online.BOARD, isPhone = () => !!net?.table && net.side >= 0 && !isBoard();
+const me = () => net && !isBoard() ? net.side : s.turn;
+const beaten = () => net && !isBoard() ? s.winner !== net.side : isBot(s.winner) && people().length === 1;
 const pace = side => motion * (net?.inbox.length > 6 || fast && away(side) ? .3 : 1);
 const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
@@ -58,9 +61,9 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
 let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, busy = false, marched = '', inAir = null;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; } catch {}
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud, wish, typed })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, wish, typed, places, over })); } catch {} };
 function setLoud(value) {
-  loud = value; setSound(loud);
+  loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
 function stopScene() { clearTimeout(planTimer); plan = trail = null; scene.cancel(); setBusy(false); marched = ''; }
@@ -112,14 +115,15 @@ function show(result, type) {
 // The first conquest of a turn earns a card. It flies into the pack without holding up the game.
 async function joinPack(player) {
   if (!motion) return;
+  const pack = isBoard() ? edgeOf(player) : away(player) ? $('scores').children[player] : isPhone() ? $('hold') : $('cards');
   inAir = player; draw(false); sound('card');
-  await scene.playCard(away(player) ? $('scores').children[player] : $('cards'), () => pace(player));
+  await scene.playCard(pack, () => pace(player));
   inAir = null; draw(false);
-  if (s.turn === player) (away(player) ? $('scores').children[player] : $('cards')).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 280);
+  if (s.turn === player && !isBoard()) (away(player) ? $('scores').children[player] : pack).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 280);
 }
 function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') news = [];
-  if (s.turn !== before.turn) { marched = ''; keep = 1; }
+  if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
   if (s.phase !== before.phase || s.turn !== before.turn) calm = performance.now() + 700;
   let turn = null, drew = null, won = null, out = false;
@@ -140,13 +144,13 @@ function settle(result, fight) {
   save();
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
   if (drew !== null && won === null) joinPack(drew);
-  if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory'); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player)) showTurn(turn);
+  if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory'); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player) && !isPhone()) showTurn(turn);
   if (plan && s.turn !== before.turn) { plan = null; scene.release(); draw(); }
   if (plan?.running) planTimer = setTimeout(goOn, motion ? 120 * motion : 550);
 }
 // ---------- a campaign: the attacks of a chosen way, one after the other, each an ordinary move
-const planEnd = () => plan.path.at(-1) ?? plan.start;
-const planNext = () => plan.running ? [] : G.targets({ ...s, owner: s.owner.map((o, p) => plan.path.includes(p) ? s.turn : o) }, planEnd());
+const planEnd = (way = plan) => way.path.at(-1) ?? way.start;
+const planNext = (way = plan) => way.running ? [] : G.targets({ ...s, owner: s.owner.map((o, p) => way.path.includes(p) ? s.turn : o) }, planEnd(way));
 function planCampaign() {
   const first = to; plan = { start: from, path: first === null ? [] : [first], leave: 1, floor: Math.max(2, Math.min(5, s.armies[from] - 1)), running: false, stopping: false };
   to = battle = null; note = ''; draw();
@@ -177,16 +181,16 @@ function goOn() {
   to = plan.path[0];
   move({ type: 'attack', from, to, all: true, floor: plan.floor });
 }
-function drawPlan() {
-  const layer = $('plan'); if (!plan) { layer.innerHTML = ''; return; }
-  const stops = [plan.start, ...plan.path];
+function drawPlan(way) {
+  const layer = $('plan'); if (!way) { layer.innerHTML = ''; $('stops').innerHTML = ''; return; }
+  const stops = [way.start, ...way.path];
   layer.innerHTML = stops.slice(1).map((p, i) => {
     const A = PROVINCES[stops[i]], B = PROVINCES[p], d = Math.hypot(B.x - A.x, B.y - A.y), u = [(B.x - A.x) / d, (B.y - A.y) / d], bend = d * .12, c = [(A.x + B.x) / 2 + u[1] * bend, (A.y + B.y) / 2 - u[0] * bend];
     const v = (() => { const n = Math.hypot(B.x - c[0], B.y - c[1]); return [(B.x - c[0]) / n, (B.y - c[1]) / n]; })(), tip = [B.x - v[0] * 9.5, B.y - v[1] * 9.5], base = [tip[0] - v[0] * 5.5, tip[1] - v[1] * 5.5];
     const line = `M${A.x} ${A.y}Q${c} ${base}`, head = `M${tip}L${base[0] - v[1] * 3.6} ${base[1] + v[0] * 3.6}L${base[0] + v[1] * 3.6} ${base[1] - v[0] * 3.6}Z`;
     return `<path d="${line}" class="edge"/><path d="${head}" class="edge"/><path d="${line}" class="line"/><path d="${head}" class="head"/>`;
   }).join('');
-  $('stops').innerHTML = plan.path.map((p, i) => `<g transform="translate(${PROVINCES[p].x + 8.5} ${PROVINCES[p].y - 8.5})"><circle r="4.6"/><text y="2.3">${i + 1 + (plan.taken ?? 0)}</text></g>`).join('');
+  $('stops').innerHTML = way.path.map((p, i) => `<g transform="${beside(p, 8.5, -8.5)}"><circle r="4.6"/><text y="2.3">${i + 1 + (way.taken ?? 0)}</text></g>`).join('');
 }
 // ---------- computer players: one move at a time, slowly enough to follow
 // A robot decides one attack at a time. When the next one starts from the province it just took, its piece
@@ -213,11 +217,11 @@ let later = [];   // armies tapped while the server was answering
 function nextStep() {
   if (busy || dlg.open || hidden.size) return;
   const step = net.inbox[0], from1 = net;
-  if (!step) { if (later.length && net.online && !net.waiting) { const a = later.shift(); if (!away(s.turn)) move(a); else later = []; } return; }
+  if (!step) { if (handOver()) return; if (later.length && net.online && !net.waiting) { const a = later.shift(); if (!away(s.turn)) move(a); else later = []; } return; }
   const mine = step.by === net.side, robot = auto(step.by), hurry = fast || net.inbox.length > 40;
   const go = () => {
     if (net !== from1 || net.inbox[0] !== step) return;
-    net.inbox.shift();
+    net.inbox.shift(); shownSeq = step.seq;
     if (step.type === 'deal') return showDeal(() => show(step, step.type));
     const won = s.phase === 'occupy' && mine ? s.occupy : null;
     show(step, step.type);
@@ -233,17 +237,24 @@ function nextStep() {
 }
 const NET = {
   open, esc, close: () => dlg.close(), badge: side => badge(side), cards: () => wish.cards,
-  enter(game) { stopScene(); net = game; later = []; clearTimeout(botTimer); },
+  enter(game) { stopScene(); if (isPhone()) motion = ownMotion; net = game; ghost = aimed = null; later = []; clearTimeout(botTimer); },
   found: () => { if (dlg.open && dlg.querySelector('.hero')) { keepNames(); showStart(); } },
-  leave() { net = null; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random); if (old) names = old.names; fresh(); draw(); showStart(); },
+  leave() { if (isPhone()) motion = ownMotion; net = null; ghost = aimed = null; $('seats').hidden = true; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random); if (old) names = old.names; fresh(); draw(); showStart(); },
   steps: () => nextStep(),
+  shared(side, yes) { open(yes ? `<h2>Téléphone partagé</h2><p>${esc(who(side))} joue maintenant aussi sur ce téléphone. Il vous dira quand le lui passer.</p><div class="row"><button class="gold" data-do="close">Compris</button></div>`
+    : `<h2>Pas encore</h2><p>Le téléphone de ${esc(who(side))} semble encore connecté. Fermez le jeu dessus, ou réessayez dans une minute.</p><div class="row"><button class="gold" data-do="close">Fermer</button></div>`); },
+  places: done => { dlg.close(); askPlaces(done); },
+  present: () => { if (isBoard()) net.send({ t: 'allure', v: motion }); },
+  touch, skip: () => scene.skip(),
+  pace: v => { if (isPhone()) motion = v; },
+  aim: m => { aimed = m; if (net.started && !busy) draw(false); },
   waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
   status: () => { if (net?.started && !busy) draw(); },
   // A campaign whose move got lost on the way would wait for ever, so it ends here.
   steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
   refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
-    stopScene(); fresh(); later = []; fast = false;
+    stopScene(); fresh(); later = []; fast = false; shownSeq = m.seq; ghost = null; $('seats').hidden = true;
     s = m.state; names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
@@ -254,8 +265,8 @@ const NET = {
     if (m.back) note = 'Un robot a joué pendant votre absence.';
     draw(); if (s.phase === 'deal') showFirst();
     if (s.phase === 'over') showWin();
-    else if (s.phase !== 'deal' && !s.owner.includes(net.side)) showOut();
-    else if (s.phase === 'reinforce' && !away(s.turn) && !s.placed.length) showTurn({ player: s.turn, income: G.income(s, s.turn) });
+    else if (s.phase !== 'deal' && !isBoard() && !s.owner.includes(net.side)) showOut();
+    else if (s.phase === 'reinforce' && !away(s.turn) && !isPhone() && !s.placed.length) showTurn({ player: s.turn, income: G.income(s, s.turn) });
   },
 };
 function endPlan() {
@@ -292,8 +303,8 @@ const token = (side, n) => {
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
 function buildMap() {
   const grad = TINT.map((c, i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${['#dd4a43', '#4a86d8', '#ffffff'][i]}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${['#6d0c10', '#0d2a5c', '#c3b696'][i]}"/></radialGradient>`).join('');
-  const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" x="${p.x + (up ? 9 : 0)}" y="${up ? p.y - 9.4 : p.y + 14.4}">${p.name}</text>`; };
-  map.innerHTML = `<defs>${grad}</defs><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
+  const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" transform="translate(${p.x + (up ? 9 : 0)} ${up ? p.y - 9.4 : p.y + 14.4})">${p.name}</text>`; };
+  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="img/around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
     <text class="sea-name" x="250" y="233">MARE NOSTRUM</text><text class="sea-name" x="334" y="134" style="font-size:5.4px">PONTVS<tspan x="334" dy="7">EVXINVS</tspan></text>
     <text class="sea-name" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
@@ -306,7 +317,7 @@ function buildMap() {
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
     + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.85)"><g><path class="body" d="M-12.5-9.500H12.500V1Q12.5 8 0 11.5-12.5 8-12.5 1z"/><path d="M-11.7-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.5">${r.name}</text><text class="rb" y="6.4">+${r.bonus}</text></g></g>`).join('')
-    + '<g id="plan" pointer-events="none"></g>' + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="stops" pointer-events="none"></g><g id="fx" pointer-events="none"></g>';
+    + '<g id="plan" pointer-events="none"></g>' + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="stops" pointer-events="none"></g><g id="fx" pointer-events="none"></g></g>';
 }
 function showToken(p, side, n) {
   const t = $('t' + p), key = `${side}/${n}`;
@@ -317,25 +328,29 @@ function bump(p) { const t = $('t' + p); t.classList.remove('bump'); void t.getB
 function shake(p) { $('t' + p).firstChild.animate([0, -2.2, 2, -1.5, 1, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? .8 : 0}px)` })), 380 * motion); }
 function lossMark(p, n) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-  g.setAttribute('transform', `translate(${PROVINCES[p].x + 9} ${PROVINCES[p].y - 6})`); g.innerHTML = `<text class="loss">−${n}</text>`;
+  g.setAttribute('transform', beside(p, 9, -6)); g.innerHTML = `<text class="loss">−${n}</text>`;
   $('fx').append(g); setTimeout(() => g.remove(), 1300);
 }
 const choices = () => from === null ? [] : s.phase === 'attack' ? (s.armies[from] > 1 ? G.targets(s, from) : [])
   : s.phase === 'fortify' ? (s.armies[from] > 1 ? G.reachable(s, from) : []) : [];
 
+// Around a table hands rest on the screen: there, only a short touch of a fingertip counts.
+let pressed = 0;
+map.addEventListener('pointerdown', e => { pressed = zoom.isPalm(e) ? -1e6 : performance.now(); });
 map.addEventListener('click', e => {
-  if (zoom.wasMoved()) return;
-  if (busy) return scene.skip();
+  if (zoom.wasMoved() || isBoard() && performance.now() - pressed > 700) return;
+  if (busy) { if (isBoard()) net.send({ t: 'passe' }); return scene.skip(); }
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
-  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse());
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
   const shield = SHIELD.findIndex(([x, y]) => Math.abs(q.x - x) < 13 && Math.abs(q.y - y) < 11.5);
   if (shield >= 0) return look(shield);
-  if (lookAt !== null) { lookAt = null; note = ''; }
+  if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
-  tap(near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p);
+  const p = near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p;
+  if (isBoard()) { if (!isBot(s.turn)) net.send({ t: 'touche', p }); } else tap(p);
 });
 // Touching a shield lights up the region and what is missing to hold it.
-const viewer = () => net ? net.side : isBot(s.turn) ? people()[0] : s.turn;
+const viewer = () => net && !isBoard() ? net.side : isBot(s.turn) ? people()[0] : s.turn;
 const listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
 function look(k) {
   if (lookAt === k) { lookAt = null; note = ''; return draw(); }
@@ -362,6 +377,149 @@ function tap(p) {
   }
   note = from === null ? 'Choisissez une de vos provinces.' : s.phase === 'attack' ? PROBLEMS.badTarget : PROBLEMS.notConnected;
   draw();
+}
+
+// ---------- around a table
+// The board shows the map alone and sends every touch to the phone of the player to move. That phone
+// decides, exactly as if its own map had been touched, and tells the board what is now chosen.
+let shownSeq = -1, aimed = null, ghost = null;   // shownSeq: number of the position shown; aimed: a choice just received; ghost: the campaign path to draw
+let ownMotion = motion;   // a phone follows the speed of the board, and takes its own back afterwards
+// Where each side sits: 0 is the bottom of the board, then every eighth of a turn, with the clock. over: the map is upside down.
+let places = [2, 6, 0], over = false;
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; over = o?.over === true; } catch {}
+const SPOT = [[50, 100], [0, 100], [0, 50], [0, 0], [50, 0], [100, 0], [100, 50], [100, 100]];   // in % of the screen
+let facing = null, lastPlayer = 0, dressed = '';
+const edgeOf = side => { const [x, y] = isBot(side) ? [50, 50] : SPOT[places[side]]; return { getBoundingClientRect: () => ({ left: innerWidth * x / 100, top: innerHeight * y / 100, width: 0, height: 0 }) }; };
+// A small mark beside a token, as the reader of the labels sees it.
+function beside(p, dx, dy) { return facing === null ? `translate(${PROVINCES[p].x + dx} ${PROVINCES[p].y + dy})` : `translate(${PROVINCES[p].x} ${PROVINCES[p].y}) rotate(${facing}) translate(${dx} ${dy})`; }
+// Turns every number, name and shield toward the last person who had to play, the shorter way round.
+function turnLabels() {
+  if (!isBoard()) {
+    if (facing === null) return;
+    facing = null; map.querySelectorAll('.t, .nm, .shield').forEach(n => { n.style.transform = ''; });
+    $('world').removeAttribute('transform'); zoom.flip(false); return;
+  }
+  if (s.sides[s.turn] === 'human' && s.phase !== 'over') lastPlayer = s.turn;
+  if (s.sides[lastPlayer] !== 'human') lastPlayer = 0;
+  const want = places[lastPlayer] * 45 - (over ? 180 : 0), now = facing ?? want, next = now + ((want - now) % 360 + 540) % 360 - 180;
+  if (facing === next) return;
+  facing = next;
+  const names = TURNED[(next % 360 + 360) % 360];
+  PROVINCES.forEach((p, i) => {
+    const [dx, dy, k] = names?.[i] ?? (p.name === 'Magna Graecia' ? [9, -9.4, 1] : [0, 14.4, 1]), here = `translate(${p.x}px, ${p.y}px) rotate(${next}deg)`;
+    $('t' + i).style.transform = here; $('n' + i).style.transform = `${here} translate(${dx}px, ${dy}px) scale(${k})`;
+  });
+  SHIELD.forEach(([x, y], k) => { $('s' + k).style.transform = `translate(${x}px, ${y}px) rotate(${next}deg) scale(.85)`; });
+}
+function turnMap() {
+  over = !over; keepOptions(); layMap();
+  if (motion) map.animate([{ opacity: 0 }, { opacity: 1 }], 450 * motion);
+}
+function layMap() {
+  zoom.flip(over); over ? $('world').setAttribute('transform', 'rotate(180 179 154)') : $('world').removeAttribute('transform');
+  map.classList.add('still'); turnLabels(); void map.getBoundingClientRect(); map.classList.remove('still'); if (net?.started) draw(false);
+}
+// Asks each player in turn to touch where they sit.
+function askPlaces(done) {
+  const box = $('seats'), names = side => esc(net.seats[side]?.name ?? PLAIN[side]), players = [0, 1, 2].filter(side => net.seats[side]?.kind === 'human'), chosen = [];
+  const show = () => {
+    const side = players[chosen.length];
+    box.innerHTML = `<div class="ask">${badge(side)}<b>${names(side)}</b><p>Touchez votre place<br>autour de l’iPad.</p></div>` + SPOT.map(([x, y], k) => {
+      const taken = chosen.indexOf(k);
+      return `<button data-place="${k}" style="left:${x}%;top:${y}%;--turn:${k * 45}deg;--side:${TINT[side]}" aria-label="Place ${k + 1}"${taken < 0 ? '' : ' disabled'}>${taken < 0 ? '' : badge(players[taken])}</button>`;
+    }).join('');
+  };
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    chosen.push(+b.dataset.place); sound('place');
+    if (chosen.length < players.length) return show();
+    const spare = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !chosen.includes(k));
+    places = [0, 1, 2].map(side => players.includes(side) ? chosen[players.indexOf(side)] : spare.shift());
+    box.hidden = true; keepOptions(); turnLabels(); done?.();
+  };
+  show(); box.hidden = false;
+}
+// A phone shared by two players goes from one to the other, with nobody's cards in sight.
+function handOver() {
+  if (!isPhone() || busy || !net.online || s.phase === 'over' || s.phase === 'deal' || s.turn === net.side || !net.held.includes(s.turn)) return false;
+  const side = s.turn;
+  if (s.phase === 'setup') { net.handTo(side); return true; }   // nothing to hide yet
+  open(`<div class="pass">${badge(side)}<h2>Passez le téléphone à ${esc(who(side))}</h2><p>${esc(who(side))}, touchez le bouton quand vous l’avez en main.</p><div class="row"><button class="gold" data-do="mine" style="flex:1">C’est moi, ${esc(who(side))}</button></div></div>`, () => { if (net?.online) net.handTo(side); }, true);
+  return true;
+}
+// Someone's battery is dead: they go on playing on this phone.
+function showShare() {
+  const others = people().filter(side => side !== net.side && !net.held.includes(side) && s.owner.includes(side));
+  open(`<h2>Partager ce téléphone</h2><p>Si un joueur n’a plus de téléphone, il peut continuer sur le vôtre. Ses cartes restent cachées pendant votre tour. S’il rouvre le jeu sur son téléphone, il y reprend sa place.</p>
+    <div class="row">${others.map(side => `<button data-with="${side}">Jouer aussi avec ${esc(who(side))}</button>`).join('')}<button data-do="back">Retour</button></div>`, d => d.with ? net.send({ t: 'partage', side: +d.with }) : showMenu());
+}
+// A touch on the board, received by the phone of the player to move.
+function touch(p) {
+  if (!isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
+  if (dlg.open) { if (locked) return; dlg.close(); }
+  if (p === null || PROVINCES[p]) tap(p);
+}
+const sendAim = () => { if (isPhone() && !busy && !away(s.turn)) net.aim({ at: shownSeq, from, to, amount, plan: plan && { start: plan.start, path: plan.path, taken: plan.taken ?? 0, running: plan.running } }); };
+// The one switch between the three looks: the ordinary screen, the board, a phone.
+function dress() {
+  const role = net?.started ? isBoard() ? 'board' : isPhone() ? 'phone' : '' : '';
+  if (role !== dressed) {
+    dressed = role; document.body.classList.remove('board', 'phone'); if (role) document.body.classList.add(role);
+    $('tools').hidden = role !== 'board'; zoom.lock(role === 'board'); setSound(loud && role !== 'phone'); if (role !== 'phone') cover();
+    if (role === 'board') layMap(); else { zoom.flip(false); $('say').hidden = true; }
+    stayAwake();
+  }
+  turnLabels(); if (role) document.body.style.setProperty('--side', FRAME[role === 'phone' ? net.side : s.phase === 'over' ? s.winner : s.turn]);
+  if (role === 'board') {
+    const text = !net.online ? 'Connexion perdue. Nouvel essai…' : lookAt !== null ? note : waitingFor() ? `Le téléphone de ${who(s.turn)} n’est pas connecté.` : '';
+    $('say').hidden = !text; $('say').textContent = text; $('say').style.setProperty('--turn', `${places[lastPlayer] * 45}deg`);
+  }
+  if (role === 'phone') drawPhone(); else { $('hold').hidden = $('since').hidden = true; }
+}
+function drawPhone() {
+  const mine = !away(s.turn), early = s.phase === 'deal' || s.phase === 'setup', over = s.phase === 'over', hit = !mine && !over && (busy ? to !== null && s.owner[to] === net.side : battle?.defender === net.side || net.held.includes(battle?.defender));
+  document.body.classList.toggle('lit', mine && !over || hit);
+  document.body.dataset.side = net.side;
+  [...$('scores').children].forEach((b, side) => b.classList.toggle('mine', side === net.side));
+  const lost = net.board ? '' : '<small>L’iPad de la carte n’est pas connecté.</small>', text = esc(message());
+  $('msg').innerHTML = mine && s.phase === 'reinforce' && !note && s.reinforcements && !G.mustTrade(s)
+    ? `<b class="many">${s.reinforcements}</b><span><strong>${s.reinforcements > 1 ? 'armées' : 'armée'} à placer</strong><small>Touchez vos provinces sur la carte.</small>${lost}</span>`
+    : `<span>${over ? '' : `<b>${mine ? 'À vous de jouer' : hit ? `${esc(who(s.turn))} vous attaque` : `Au tour de ${esc(who(s.turn))}`}</b>`}<small>${text}</small>${lost}</span>`;
+  const main = $('main'); if (away(s.turn) && !over && !(waitingFor() && net.canReplace(s.turn))) main.hidden = true;
+  $('since').hidden = mine || early || over || !s.owner.includes(net.side); if (!$('since').hidden) $('since').innerHTML = report(net.side);
+  const hand = s.hands[net.side], n = hand.length - (inAir === net.side ? 1 : 0);
+  $('hold').hidden = early || over;
+  $('hold').querySelector('.pack').innerHTML = `<b>Vos cartes</b><span>${n ? '<i></i>'.repeat(Math.min(n, 12)) : ''}</span><em>${n || 'Aucune'}</em>`;
+  $('peek').disabled = !n;
+  $('trade').disabled = !mine || s.phase !== 'reinforce' || (G.cardGame(s) === 'sets' ? !G.findSet(hand) : G.soldiers(hand) < 2);
+  if (!n) cover();
+}
+// The cards show only while the button is held, and never once the phone is put away.
+function uncover() { if (!isPhone() || $('peek').disabled) return; const hand = $('hand'); hand.innerHTML = s.hands[net.side].map(id => face1(id)).join(''); hand.hidden = false; $('peek').classList.add('held'); }
+function cover() { const hand = $('hand'); if (!hand.hidden) { hand.hidden = true; hand.innerHTML = ''; } $('peek').classList.remove('held'); }
+const face1 = id => face(id, false).replace('<button', '<div').replace(/<\/button>$/, '</div>');
+{
+  const peek = $('peek');
+  peek.addEventListener('pointerdown', e => { if (e.button) return; try { peek.setPointerCapture(e.pointerId); } catch {} uncover(); });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) peek.addEventListener(end, cover);
+  // Without this, an iPhone answers a long press by selecting text or opening its own menu.
+  peek.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  peek.addEventListener('contextmenu', e => e.preventDefault());
+  peek.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); uncover(); } });
+  peek.addEventListener('keyup', cover);
+  const away1 = () => { cover(); if (isPhone() && dlg.open && dlg.querySelector('.hand')) dlg.close(); };
+  addEventListener('blur', away1); addEventListener('pagehide', away1);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away1(); else stayAwake(); });
+  $('trade').onclick = () => { if (!busy) showCards(); };
+  $('turn').onclick = turnMap; $('menu2').onclick = () => showMenu();
+}
+// Screens around a table must not go to sleep in the middle of a game.
+let lamp = null;
+async function stayAwake() {
+  try {
+    if (!dressed) { lamp?.release(); lamp = null; }
+    else if (!document.hidden && (!lamp || lamp.released)) lamp = await navigator.wakeLock?.request('screen') ?? null;
+  } catch {}
 }
 
 // ---------- panels
@@ -434,18 +592,23 @@ const LAND_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500
 const ARMY_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 14V8.500a5 5 0 0 1 10 0V14h-3V9.800H8.700V13H7.300V9.800H6V14z" fill="currentColor"/><path d="M2.600 5.200C4 .7 12 .7 13.400 5.200 10.500 3.300 5.500 3.300 2.600 5.200z" fill="currentColor"/></svg>';
 const CARD_ICON = '<svg class="pack" viewBox="0 0 14 19" aria-hidden="true"><rect x=".8" y=".8" width="12.4" height="17.4" rx="2" fill="#a3181d" stroke="#f0c65a" stroke-width="1.6"/><path d="M7 5.500 10 9.500 7 13.500 4 9.500z" fill="#f0c65a"/></svg>';
 // While choosing how many armies advance or move, both tokens show the result.
-const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && !away(s.turn) ? { from, to } : null);
+const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && (!away(s.turn) || isBoard()) ? { from, to } : null);
 function shown(p) { const o = transfer(); return s.armies[p] + (p === o?.to ? amount : p === o?.from ? -amount : 0); }
 function draw(wake = true) {
   if (!s) return;
-  if (plan && !plan.running) { from = plan.start; to = null; }
-  const hits = plan ? planNext() : choices(), focus = plan && lookAt === null ? [plan.start, ...plan.path, ...hits] : lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
+  if (aimed && isBoard() && !busy && aimed.at <= shownSeq) {
+    if (aimed.at === shownSeq) { ({ from, to, plan: ghost } = aimed); if (transfer()) amount = aimed.amount; }
+    aimed = null;
+  }
+  const way = plan ?? ghost;
+  if (way && !way.running) { from = way.start; to = null; }
+  const hits = way ? planNext(way) : choices(), focus = way && lookAt === null ? [way.start, ...way.path, ...hits] : lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
-    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : plan?.path.includes(i) ? ' hit chosen' : ' hit'));
+    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : way?.path.includes(i) ? ' hit chosen' : ' hit'));
     const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i];
     showToken(i, side, shown(i)); t.classList.remove('gone');
-    t.classList.toggle('can', !hidden.size && !away(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
+    t.classList.toggle('can', !hidden.size && (!away(s.turn) || isBoard() && !isBot(s.turn)) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
     t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
   });
   SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', lookAt === null && focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
@@ -477,10 +640,11 @@ function draw(wake = true) {
     m.textContent = !plan.running ? 'Lancer la campagne' : plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne';
     m.className = 'gold'; m.hidden = false; m.disabled = plan.running ? plan.stopping : !plan.path.length; $('cards').hidden = true;
   }
-  drawPlan(); if (!plan) $('stops').innerHTML = '';
+  drawPlan(way);
   drawRegions();
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
-  if (html) stepAside(plan && !plan.running ? [planEnd(), ...hits] : [from, to, ...(to === null ? hits : [])].filter(p => p !== null));
+  dress(); sendAim();
+  if (html && !dressed) stepAside(plan && !plan.running ? [planEnd(), ...hits] : [from, to, ...(to === null ? hits : [])].filter(p => p !== null));
   if (wake) wakeBot();
 }
 // The lower panel moves to the other corner when it would hide a province that matters now.
@@ -490,7 +654,7 @@ function stepAside(provinces) {
   act.classList.add('right'); if (hides() >= left) act.classList.remove('right');
 }
 function preview() {
-  $('out').textContent = amount; const o = transfer();
+  $('out').textContent = amount; sendAim(); const o = transfer();
   if (o) for (const p of [o.from, o.to]) showToken(p, s.turn, shown(p));
 }
 $('act').addEventListener('input', e => { if (e.target.id === 'amt') { amount = +e.target.value; preview(); } });
@@ -611,7 +775,7 @@ function showStart() {
     ${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
     <h3>Nouvelle partie</h3><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
-    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
     keepNames();
@@ -627,6 +791,7 @@ function showStart() {
     if (d.do === 'learn') return learn(ui, showStart);
     if (d.do === 'rules') return showRules(showStart);
     if (d.do === 'online') return online.showOnline();
+    if (d.do === 'table') return online.showOnline(true);
     if (d.do === 'rejoin') return online.resume();
     stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; news = []; keep = 1;
     if (d.do === 'resume') { s = old.s; names = old.names; news = old.news ?? []; stats = old.stats ?? blank(s.round); dlg.close(); return draw(); }
@@ -664,6 +829,7 @@ function showFirst() {
       }
     }
     verdict.innerHTML = `<strong>${esc(who(game.turn))} commence !</strong>`; sound('conquest');
+    if (net?.table) return setTimeout(() => here() && dlg.close(), 2200);
     dlg.querySelector('[data-do=go]').style.visibility = '';
   })();
 }
@@ -737,15 +903,17 @@ function showCards(chosen = [], bonus = null) {
 }
 function showMenu() {
   const full = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen, on = document.fullscreenElement || document.webkitFullscreenElement;
-  open(`<h2>Menu</h2><p>${net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
-    <h3>Son</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>
-    <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`, d => {
+  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? '<button data-do="share">Partager ce téléphone</button>' : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
+    ${isPhone() ? '' : `<h3>Son</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>
+    <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
-    if (d.speed) { motion = +d.speed; keepOptions(); return showMenu(); }
+    if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) net.send({ t: 'allure', v: motion }); return showMenu(); }
     if (d.do === 'full') {
       try { const r = on ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : full.call(document.documentElement); r?.catch?.(() => {}); } catch {}
       dlg.close();
     }
+    if (d.do === 'share') return showShare();
+    if (d.do === 'places') { dlg.close(); askPlaces(() => draw()); }
     if (d.do === 'device') online.showDevice(showMenu);
     if (d.do === 'quit') quitOnline();
     if (d.do === 'rules') showRules(showMenu);
@@ -773,7 +941,7 @@ function showOut() {
   sound('defeat');
   if (net) {
     const on = people().some(side => s.owner.includes(side));
-    return open(`<h2>Défaite</h2><p>Vous n’avez plus de province. ${on ? 'Vous pouvez regarder la suite.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
+    return open(`<h2>${isBoard() ? 'Partie terminée' : 'Défaite'}</h2><p>${isBoard() ? '' : 'Vous n’avez plus de province. '}${on ? 'Vous pouvez regarder la suite.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
   }
   open(`<h2>Défaite</h2><p>Vous n’avez plus de province. Les robots continuent sans vous.</p><div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="watch">Regarder la fin</button></div>`, d => {
     if (d.do === 'new') return showStart();

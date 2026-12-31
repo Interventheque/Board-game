@@ -237,3 +237,65 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 .steps i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #b8892f66; margin: 0 4px; } .steps i.on { background: var(--wine); }
 @media (max-height: 620px) { .lesson { height: 190px; } }
 @media (max-width: 600px) { .lesson { height: 190px; } .steps button { min-width: 0; } }
+
+/* Around a table: this device is the board. Only the map, framed in the colour of the player to move. */
+#say, #tools, #seats { position: absolute; }
+.board #hud, .board #act, .board #zoom { display: none !important; }
+.board #game { position: fixed; min-height: 0; display: block; overflow: hidden; padding: 0; }
+.board #map { position: absolute; inset: 13px; width: calc(100% - 26px); height: calc(100% - 26px); overflow: visible; touch-action: none; }
+.board #game::after { content: ''; position: absolute; inset: 0; border: 10px solid var(--side); box-shadow: inset 0 0 0 2.5px var(--gold); pointer-events: none; transition: border-color .5s; }
+.board .t { transition: transform .55s ease-in-out, opacity .15s; } .board .nm, .board .shield { transition: transform .55s ease-in-out; }
+.board .still .t, .board .still .nm, .board .still .shield { transition: none; }
+#tools { right: 26px; top: 26px; display: flex; gap: 8px; }
+#tools button { display: flex; align-items: center; gap: 8px; min-height: 48px; background: #5a1115e0; } #tools svg { width: 24px; height: 24px; } #menu2 { padding-inline: 11px; }
+#say { left: 63%; top: 15%; width: 230px; transform: translate(-50%, -50%) rotate(var(--turn)); padding: 12px 14px; text-align: center; line-height: 1.2; background: #5a1115f0; border: 2px solid var(--gold); border-radius: 10px; pointer-events: none; }
+#seats { inset: 0; z-index: 3; background: #081a28c4; }
+#seats .ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 8px; padding: 22px 34px; text-align: center; font-size: 21px; background: linear-gradient(#7d1b20, #5a1115); border: 2px solid var(--gold); border-radius: 14px; }
+.ask svg { width: 54px; height: 54px; } .ask b { font: 700 32px/1.1 Cinzel, Georgia, serif; color: var(--gold); }
+#seats button { position: absolute; width: 108px; height: 108px; padding: 0; border-radius: 50%; border: 4px solid var(--gold); background: var(--side); transform: translate(-50%, -50%) rotate(var(--turn)) translateY(-78px); animation: call 1.2s ease-in-out infinite alternate; }
+#seats button::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -20px 0 0 -13px; border: solid var(--gold); border-width: 0 6px 6px 0; transform: rotate(45deg); }
+#seats button:disabled { opacity: 1; background: #0009; animation: none; } #seats button:disabled::after { display: none; } #seats button svg { width: 62px; }
+@keyframes call { to { box-shadow: 0 0 0 9px #f0c65a55; } }
+.table-lobby { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; align-items: center; } .qr { display: block; width: 100%; border-radius: 8px; }
+@media (max-width: 600px) { .table-lobby { grid-template-columns: minmax(0, 1fr); } .qr { max-width: 250px; margin: auto; } }
+
+/* Around a table: this device is a phone. One layout; .lit alone changes the colours. */
+.phone { --back: linear-gradient(#26241f, #171613); --box: #0005; --key: #2f2c26; --rim: #8d8573; background: #171613; }
+.phone.lit { --back: linear-gradient(#8a1d22, #4b0d11); --key: #4e0f12; --rim: #c99a3c; background: #4b0d11; }
+.phone.lit[data-side="1"] { --back: linear-gradient(#1f4f9b, #0c2350); --key: #0b2350; background: #0c2350; }
+.phone.lit[data-side="2"] { --back: linear-gradient(#6f6656, #39332a); --key: #38322a; background: #39332a; }
+.phone #map { position: fixed; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+.phone #zoom, .phone #cards, .phone .spqr, .phone #say { display: none !important; }
+.phone #hud, .phone .head, .phone #act { display: contents; }
+.phone #game { position: fixed; inset: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; max-width: 560px; margin: auto; padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); background: var(--back); border: 3px solid var(--side); border-radius: 14px; }
+.phone.lit #game { border-width: 5px; }
+.phone button:not(.score):not(.gold) { background: var(--key); border-color: var(--rim); }
+.phone dialog button:not(.gold) { background: #fffaf0; border-color: #b8892f; }
+.phone #scores { order: 0; flex-wrap: wrap; flex: none; background: none; }
+.phone #scores .score { flex: 1 1 0; margin: 0 !important; background: var(--box) !important; box-shadow: none; border-radius: 0 9px 9px 0; padding: 5px 9px; gap: 7px; }
+.phone #scores .score::before { display: none; }
+.phone #scores .score:not(.mine) ~ .score:not(.mine) { border-left: 1px solid #f0c65a50; } .phone #scores .score:not(.mine) { margin-top: 8px !important; }
+.phone #scores .mine { order: -1; flex: 1 0 100%; background: none !important; padding: 2px 64px 2px 2px; gap: 12px; }
+.phone .mine > svg { width: 42px; height: 42px; } .phone .mine b { font-size: 25px; } .phone .mine .has { font-size: 17px; }
+.phone #scores .has svg { margin: 0 3px 0 8px; } .phone #scores .has svg:first-child { margin-left: 0; }
+.phone #steps { order: 1; flex: none; } .phone:not(.lit) #steps { display: none; } .phone #steps li { padding-block: 8px 7px; }
+.phone #msg { order: 2; flex: none; display: flex; align-items: center; gap: 14px; background: var(--box); border-radius: 12px; padding: 12px 14px; }
+.phone #msg b, .phone #msg strong { display: block; font: 700 23px/1.15 Cinzel, Georgia, serif; color: var(--gold); } .phone #msg strong { font: 800 21px/1.15 "Alegreya Sans", sans-serif; color: inherit; } .phone #msg .many { font-size: 58px; line-height: 1; }
+.phone #msg small { display: block; font-size: 16px; line-height: 1.2; margin-top: 3px; } .phone #msg small + small { color: #ffd98a; }
+.phone #act:not([hidden]) { order: 3; flex: none; display: grid; gap: 10px; position: static; width: auto; margin: 0; background: var(--box); border: 0; box-shadow: none; border-radius: 12px; padding: 12px 14px; }
+.phone #act .row button { min-height: 50px; flex: 1 1 27%; } .phone #act .count { margin: 0; } .phone #act .die { width: 42px; height: 42px; } .phone #act .dice p { flex: 1 1 100%; font-size: 16px; }
+.phone #act .amount { flex-wrap: wrap; } .phone #act .amount .gold { flex: 1 0 100%; min-height: 52px; }
+.phone #since { order: 4; background: var(--box); border-radius: 12px; padding: 12px 14px; font-size: 16px; } #since h3 { font-size: 16px; color: var(--gold); } #since .who { margin-top: 8px; }
+.phone .news .bad b { color: #ffb0a4; }
+.phone #hold:not([hidden]) { order: 5; margin-top: auto; flex: none; position: relative; display: grid; gap: 10px; }
+#hold .pack { display: flex; align-items: center; min-height: 58px; } #hold .pack b { font: 700 16px/1 Cinzel, Georgia, serif; color: var(--gold); } #hold .pack em { font-style: normal; font-weight: 800; margin-left: 12px; }
+#hold .pack span { flex: 1; display: flex; justify-content: flex-end; padding-left: 12px; } #hold .pack i { flex: 0 1 38px; min-width: 0; height: 54px; position: relative; } #hold .pack i:last-child { flex-shrink: 0; }
+#hold .pack i::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 38px; border-radius: 5px; border: 2px solid var(--gold); background: repeating-linear-gradient(45deg, #7d1b20 0 4px, #6a1519 4px 8px); box-shadow: -2px 0 4px #0006; }
+.phone:not(.lit) #hold .pack i::before { border-color: #a99f89; background: repeating-linear-gradient(45deg, #45403a 0 4px, #3a3630 4px 8px); }
+#hold .row { flex-wrap: nowrap; } #hold .row button { flex: 1 1 0; min-height: 54px; } #peek { flex-grow: 1.7 !important; touch-action: none; -webkit-touch-callout: none; } .phone #peek.held { background: var(--gold); color: #3b0b0d; }
+#hand:not([hidden]) { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(100% - 58px); max-height: 62vh; overflow: hidden; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; padding: 10px; background: #14120f; border: 2px solid var(--gold); border-radius: 12px; box-shadow: 0 -8px 30px #000a; }
+#hand .card { height: 126px; padding: 6px 2px; display: grid; grid-template-rows: minmax(0, 1fr) 32px auto; justify-items: center; align-items: center; gap: 3px; border-radius: 8px; background: #fffaf0; color: var(--ink); font-size: 12.5px; font-weight: 800; text-align: center; line-height: 1.15; }
+.phone .keys { order: 6; flex: none; } .phone #main { flex: 1; width: auto; min-height: 56px; font-size: 19px; } .phone #back, .phone #undo { width: 56px; min-height: 56px; }
+.phone .keys #menu { position: absolute; right: 14px; top: calc(12px + env(safe-area-inset-top)); }
+.phone:not(.lit) .score em { background: #a99f89; }
+.pass { text-align: center; } .pass svg { width: 84px; height: 84px; margin-bottom: 8px; }

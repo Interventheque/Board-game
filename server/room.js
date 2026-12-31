@@ -17,12 +17,15 @@ const cleanName = (name, side) => (typeof name === 'string' ? name.replace(/\s+/
 // third: who plays the third side, 'neutral', 'bot' or 'human'. The first two are always people.
 // level: how well the robot plays, 'easy' or 'normal'. The hard one can think for more than the 10 ms of
 // computing that Cloudflare's free plan allows a Worker, so it waits for a test on the real server.
-export function createRoom(code, { third, cards, level } = {}) {
+// table: the map lies on the table on a device of its own, the board, which holds no seat. It never plays:
+// it passes on where people touch it, and sees no cards.
+export const BOARD = 3;
+export function createRoom(code, { third, cards, level, table } = {}) {
   const sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
   return {
     version: 1, code, level: level === 'easy' ? 'easy' : 'normal', cards: cards === 'sets' ? 'sets' : 'soldiers',
     seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
-    seq: 0, state: null, stats: null, news: [],
+    seq: 0, state: null, stats: null, news: [], board: table === true ? newToken() : null, placed: false,
     gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
   };
 }
@@ -33,7 +36,7 @@ export function join(room, name) {
   Object.assign(room.seats[side], { name: cleanName(name, side), token: newToken() });
   return { side, token: room.seats[side].token };
 }
-export const sideOf = (room, token) => typeof token === 'string' && token ? room.seats.findIndex(x => x.token === token) : -1;
+export const sideOf = (room, token) => typeof token !== 'string' || !token ? -1 : token === room.board ? BOARD : room.seats.findIndex(x => x.token === token);
 export const ready = room => room.seats.every(x => x.kind !== 'human' || x.token);
 export const seats = room => room.seats.map(({ kind, name, token }) => ({ kind, name, taken: kind !== 'human' || !!token }));
 const alive = s => s.sides.some((kind, side) => kind === 'human' && s.owner.includes(side));
@@ -45,7 +48,7 @@ export function view(s, side) {
   return { ...s, hands: s.hands.map((hand, i) => i === side ? hand : hide(hand)), deck: hide(s.deck), discard: hide(s.discard) };
 }
 export const snapshot = (room, side) => ({
-  t: 'etat', code: room.code, level: room.level, side, seats: seats(room), seq: room.seq,
+  t: 'etat', code: room.code, level: room.level, side, table: !!room.board, seats: seats(room), seq: room.seq,
   state: room.state && view(room.state, side), stats: room.stats, news: room.news,
 });
 export const stepFor = (step, side) => ({ ...step, state: view(step.state, side) });
@@ -92,6 +95,12 @@ function clean(a) {
   if (a?.all === true) out.all = true;
   if (Array.isArray(a?.cards)) out.cards = a.cards.slice(0, 40);
   return out;
+}
+// What a phone shows on the board: the provinces chosen, the armies about to move, the path of a campaign.
+export function aim(m) {
+  const whole = x => Number.isInteger(x) ? x : null, plan = m.plan;
+  return { t: 'vise', at: whole(m.at), from: whole(m.from), to: whole(m.to), amount: whole(m.amount) ?? 1,
+    plan: plan && Array.isArray(plan.path) ? { start: whole(plan.start) ?? 0, path: plan.path.slice(0, 33).map(p => whole(p) ?? 0), taken: whole(plan.taken) ?? 0, running: plan.running === true } : null };
 }
 // A robot plays for an absent player, from where they stopped, until they come back.
 export function replace(room, rng = random) {

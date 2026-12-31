@@ -56,11 +56,11 @@ export class Partie extends DurableObject {
   create(code, options) {
     if (this.room) return null;
     this.room = R.createRoom(code, options);
-    const seat = R.join(this.room, options.name);
+    const seat = this.room.board ? { side: R.BOARD, token: this.room.board } : R.join(this.room, options.name);
     this.save();
     return seat;
   }
-  info() { return this.room ? { code: this.room.code, seats: R.seats(this.room) } : { error: 'unknown' }; }
+  info() { return this.room ? { code: this.room.code, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
   join(name) {
     if (!this.room) return { error: 'unknown' };
     const seat = R.join(this.room, name);
@@ -70,7 +70,7 @@ export class Partie extends DurableObject {
   }
   begin() {
     R.start(this.room);
-    const empty = [0, 1, 2].map(side => structuredClone(R.snapshot(this.room, side))), steps = R.deal(this.room);
+    const empty = [0, 1, 2, R.BOARD].map(side => structuredClone(R.snapshot(this.room, side))), steps = R.deal(this.room);
     this.save();
     this.everyone(side => empty[side]); this.show(steps);
   }
@@ -83,7 +83,7 @@ export class Partie extends DurableObject {
   }
   players(except) {
     return this.ctx.getWebSockets().filter(ws => ws !== except && ws.readyState === WebSocket.OPEN)
-      .map(ws => ({ ws, side: ws.deserializeAttachment()?.side ?? -1 })).filter(x => x.side >= 0);
+      .map(ws => { const { side = -1, held = [] } = ws.deserializeAttachment() ?? {}; return { ws, side, held }; }).filter(x => x.side >= 0);
   }
   everyone(message, except) {
     for (const { ws, side } of this.players(except)) try { ws.send(JSON.stringify(message(side))); } catch {}
@@ -93,7 +93,7 @@ export class Partie extends DurableObject {
   patience() { return +this.env.PATIENCE || PATIENCE; }
   // Since when a player is away, or null when they are here.
   away(side, except) {
-    const last = Math.max(0, ...this.players(except).filter(x => x.side === side).map(x => this.seen(x.ws)));
+    const last = Math.max(0, ...this.players(except).filter(x => x.side === side || x.held.includes(side)).map(x => this.seen(x.ws)));
     if (last > Date.now() - SILENT) return null;
     return this.room.gone[side] ??= last || Date.now();
   }
@@ -103,7 +103,7 @@ export class Partie extends DurableObject {
     // Time left before a robot may play for each player; null for those who are here.
     const left = this.room.seats.map((x, side) => { const t = x.kind === 'human' && x.token ? this.away(side, except) : null; return t === null ? null : Math.max(0, t + this.patience() - Date.now()); });
     if (JSON.stringify(this.room.gone) !== before) this.save();
-    this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot) }), except);
+    this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
   }
   webSocketMessage(ws, text) {
     let m; try { m = typeof text === 'string' && text.length < 2000 ? JSON.parse(text) : null; } catch {}
@@ -112,17 +112,23 @@ export class Partie extends DurableObject {
     if (m.t === 'bonjour') {
       const side = room ? R.sideOf(room, m.token) : -1;
       if (side < 0) { send({ t: 'inconnu' }); return ws.close(4001, 'unknown'); }
-      ws.serializeAttachment({ side, at: Date.now() });
-      const seat = room.seats[side], back = seat.robot;
-      if (back || room.gone[side] !== null) { seat.robot = false; room.gone[side] = null; this.save(); }
+      // Around a table a phone may hold several seats: it plays one of them at a time, and only sees that hand.
+      const held = room.board && side !== R.BOARD && Array.isArray(m.avec) ? m.avec.slice(0, 2).map(t => R.sideOf(room, t)).filter(k => k >= 0 && k !== R.BOARD && k !== side) : [];
+      ws.serializeAttachment({ side, held, at: Date.now() });
+      const back = !!room.seats[side]?.robot;
+      for (const k of [side, ...held]) if (room.seats[k] && (room.seats[k].robot || room.gone[k] !== null)) { room.seats[k].robot = false; room.gone[k] = null; this.save(); }
+      // Someone back on their own phone takes their seat back from the one who shared.
+      if (!held.length) for (const x of this.players(ws)) if (x.held.length && (x.side === side || x.held.includes(side))) try { x.ws.send(JSON.stringify({ t: 'repris', side })); } catch {}
       // The game begins when the last player to join is really connected.
-      if (!room.state && R.ready(room)) this.begin(); else send({ ...R.snapshot(room, side), back });
+      // At a table it waits until each player has shown where they sit.
+      if (!room.state && R.ready(room) && (!room.board || room.placed)) this.begin(); else send({ ...R.snapshot(room, side), held, back });
       return this.presence();
     }
     const side = ws.deserializeAttachment()?.side ?? -1;
     if (!room || side < 0) return;
-    ws.serializeAttachment({ side, at: Date.now() });
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), at: Date.now() });
     if (m.t === 'qui') return this.presence();
+    if (room.board && this.relay(side, m, ws)) return;
     if (m.t === 'revanche' && R.finished(room)) return this.begin();
     if (m.t !== 'coup' && m.t !== 'robot') return;
     // A move made on an old picture of the game is refused, for instance a double tap.
@@ -136,6 +142,26 @@ export class Partie extends DurableObject {
       send({ t: 'refus', code: e.code });
     }
   }
+  // At a table, the board and the phones talk to each other. Nothing here changes the game.
+  relay(side, m, ws) {
+    const pass = (to, message) => { for (const x of this.players()) if (to(x.side)) try { x.ws.send(JSON.stringify(message)); } catch {} };
+    const turn = this.room.state?.turn, onBoard = side === R.BOARD;
+    // A touch on the map goes to one phone only: the one of the player to move, heard last if they have two.
+    if (m.t === 'assis' && onBoard) { this.room.placed = true; if (!this.room.state && R.ready(this.room)) this.begin(); return true; }
+    // Taking over the seat of someone whose phone is off: allowed once that phone is really gone.
+    if (m.t === 'partage' && !onBoard) {
+      const seat = this.room.seats[m.side], free = seat?.kind === 'human' && seat.token && m.side !== side && this.away(m.side) !== null;
+      ws.send(JSON.stringify(free ? { t: 'partage', side: m.side, token: seat.token } : { t: 'partage', side: m.side, token: null })); return true;
+    }
+    if (m.t === 'touche' && onBoard) {
+      const phone = this.players().filter(x => x.side === turn).sort((a, b) => this.seen(b.ws) - this.seen(a.ws))[0];
+      phone?.ws.send(JSON.stringify({ t: 'touche', p: Number.isInteger(m.p) ? m.p : null }));
+    } else if (m.t === 'passe' && onBoard) pass(to => to !== R.BOARD, { t: 'passe' });
+    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1 });
+    else if (m.t === 'vise' && side === turn) pass(to => to === R.BOARD, R.aim(m));
+    else return ['assis', 'touche', 'passe', 'allure', 'vise'].includes(m.t);
+    return true;
+  }
   // One player asks a robot to play for the absent one whose turn it is.
   replace(asker) {
     if (!this.room.state || R.finished(this.room)) return;
@@ -147,7 +173,7 @@ export class Partie extends DurableObject {
     const steps = R.replace(this.room);
     this.save();
     // A device that wakes up must say hello again to take its place back.
-    for (const x of this.players()) if (x.side === side) x.ws.close(4000, 'replaced');
+    for (const x of this.players()) if (x.side === side || x.held.includes(side)) x.ws.close(4000, 'replaced');
     this.presence(); this.show(steps);
   }
   webSocketClose(ws) { this.presence(ws); }
