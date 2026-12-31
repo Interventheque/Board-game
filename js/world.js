@@ -54,7 +54,7 @@ const LOOKS = {
     signs: [[353, 27], [141, 21], [72, 29], [302, 104], [304, 126], [33, 164], [308, 148], [311, 170]],
     tableSigns: { 1: [141, 25], 2: [72, 28], 3: [303, 102], 4: [304, 131], 6: [307, 160], 7: [313, 189] }, signSize: 1, rivers: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11],   // the passages of SEA over a river; the other one is the open sea
     sign: r => `<path class="body" d="M-13-7.500H13V9H-13Z"/><path d="M-13-7.500H13V-.6H-13Z" fill="${r.color}"/><path class="rod" d="M-15-8H15M-15 9.300H15"/><text class="rn" y="-2.200">${r.name}</text><text class="rb" y="7">+${r.bonus}</text>`,
-    labels: { Luoyang: [-19, 2], Bohai: [6, -9.3], Nanyang: [-21.5, 2], Runan: [17.5, 2], Jiangling: [19.8, 2], Lujiang: [6, -10.6], "Chang'an": [-18.5, 2] },
+    labels: { Luoyang: [-19, 2], Bohai: [6, -9.3], Nanyang: [-20, 4.2], Runan: [17.5, 2], Jiangling: [19.8, 2], Lujiang: [6, -10.6], "Chang'an": [-18.5, 2] },
     under: sea(20, 24, 'STEPPES', ' style="font-size:6px"', ' wild') + sea(20, 137, 'TIBET', ' style="font-size:6px"', ' wild')
       + sea(321, 86, 'MER JAUNE', ' style="font-size:3.900px"') + sea(346, 132, 'MER DE CHINE', ' style="font-size:4.600px"')
       + `<image href="img/china/prunier.webp" x="-44" y="197" width="83" height="91.900"/>`

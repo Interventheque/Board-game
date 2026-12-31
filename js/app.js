@@ -281,7 +281,7 @@ const NET = {
   refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
     stopScene(); fresh(); later = []; next = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
-    s = m.state; useWorld(); names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
+    s = m.state; choosing = false; useWorld(); names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
     const seen = net.dealt; net.dealt = true;   // the phone passed to another player has already shown the deal
@@ -328,12 +328,18 @@ const token = (side, n) => {
   return shape + (n === undefined ? '' : `<text y="3.1" fill="${EDGE[side]}">${n}</text>`);
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
+// The browser tab: the platform while one chooses, then the game being played.
+let choosing = true;
+function tab() {
+  const L = lookOf(s?.map ?? 'rome'), icon = document.querySelector('link[rel=icon]'), to = choosing ? 'img/tab.png' : L.folder + 'icon.png';
+  document.title = choosing ? 'Jeux de société' : L.name;
+  if (icon.getAttribute('href') !== to) icon.setAttribute('href', to);
+}
 // The screen follows the map of the game shown: its board, its colours and its words.
 function useWorld(id = s.map) {
-  document.body.dataset.map = mapId(id);
+  document.body.dataset.map = mapId(id); tab();
   if (!setWorld(id)) return;
   document.querySelector('.spqr').textContent = W.title;
-  document.title = W.name; document.querySelector('link[rel=icon]').href = W.folder + 'icon.png';   // the browser tab
   held = lookAt = facing = null; buildMap(); scene.prepare(); zoom.fitTo(W.view, W.table);
 }
 function buildMap() {
@@ -1049,7 +1055,7 @@ let options = false;   // the card rules, folded away
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
-  useWorld(wish.map);
+  choosing = true; useWorld(wish.map);
   const old = load();
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
@@ -1085,7 +1091,7 @@ function showStart() {
     if (d.do === 'online') return online.showOnline();
     if (d.do === 'table') return online.showOnline(true);
     if (d.do === 'rejoin') return online.resume();
-    stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; news = []; keep = 1;
+    choosing = false; stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; news = []; keep = 1;
     if (d.do === 'resume') { s = old.s; names = old.names; news = old.news ?? []; stats = old.stats ?? blank(s.round); dlg.close(); return draw(); }
     names = wish.sides.map((k, i) => k === 'bot' ? ROBOTS[i] : typed[i] || PLAIN[i]);
     s = G.newGame(random, wish); stats = blank(); save(); draw(); showFirst();
