@@ -138,9 +138,12 @@ dialog:has(.players) .hero { height: 104px; margin: -24px -24px 16px; } dialog:h
 dialog:has(.players) h3 { margin: 0 0 8px; } dialog:has(.players) .opts { margin: 0; } .more + h3, dialog .more + h3 { margin-top: 16px !important; }
 dialog .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; width: 100%; margin-bottom: 16px; padding: 8px 16px; text-align: left; } .resume span { font-weight: 500; font-size: 15px; }
 .players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.player { --edge: #a3181d; --from: #e9b9b0; --to: #d98f86; border: 2px solid var(--edge); border-radius: 12px; background: #fffaf0; overflow: hidden; }
-.side1 { --edge: #1a4a94; --from: #bcd0ec; --to: #8fb0dc; } .side2 { --edge: #8d8069; --from: #efe9da; --to: #d5cbb4; }
-.stand { overflow: hidden; pointer-events: none; height: 158px; position: relative; background: radial-gradient(ellipse at 50% 85%, #fff8, #fff0 60%), linear-gradient(var(--from), var(--to)); }
+.player { --edge: #a3181d; border: 2px solid var(--edge); border-radius: 12px; background: #fffaf0; overflow: hidden; }
+.side1 { --edge: #1a4a94; } .side2 { --edge: #8d8069; }
+.stand { overflow: hidden; pointer-events: none; height: 158px; position: relative; background: #0d3049; border-bottom: 2px solid var(--edge); }
+/* Each soldier stands on a place of the map: Gallia, Hispania, Lydia. */
+.stand::before { content: ''; position: absolute; top: 0; left: 50%; width: 600px; height: 260px; margin-left: -300px; background: url(../img/relief.jpg) -226px -309px / 1875px 1125px; }
+.side1 .stand::before { background-position: -43px -544px; } .side2 .stand::before { background-position: -979px -570px; }
 /* The standing soldier of the map, from its sheet of 8 directions and 6 poses. */
 .stand i { position: absolute; left: 50%; bottom: 4px; width: 204px; height: 150px; margin-left: -102px; background: url(../img/soldat-0.webp) 0 0 / 800% 600%; }
 .side1 .stand i { background-image: url(../img/soldat-1.webp); } .side2 .stand i { background-image: url(../img/soldat-2.webp); background-position-x: 57.143%; }
@@ -151,7 +154,7 @@ dialog .resume { display: flex; flex-wrap: wrap; align-items: center; justify-co
 dialog .start { width: 100%; min-height: 58px; margin-top: 16px; font-size: 22px; border-radius: 9px; }
 .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } dialog .more button { flex: 1 1 0; font-size: 16px; padding-inline: 6px; } dialog .more button[aria-expanded=true] { background: #ead9b4; }
 @media (max-width: 700px) {
-  .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; }
+  .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; border: 0; border-right: 2px solid var(--edge); }
   .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; }
 }
 .seg { display: flex; }
