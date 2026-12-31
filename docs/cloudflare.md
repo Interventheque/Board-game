@@ -9,7 +9,8 @@ Une fois ces étapes faites, le jeu a sa propre adresse, et chacun peut jouer su
 3. Choisir **GitHub**, se connecter, et donner accès au dépôt `board-game` seulement.
 4. Choisir `board-game`. Garder le nom **board-game** : il doit être le même que dans `wrangler.jsonc`, sinon l'installation échoue.
 5. Ne rien changer d'autre, puis **Save and Deploy**.
-6. Ouvrir l'adresse en `workers.dev` que Cloudflare affiche. Le bouton **Jouer en ligne** apparaît sur l'écran de départ.
+6. Si Cloudflare affiche **No URLs enabled**, ouvrir l'onglet **Domains** du projet et activer l'adresse `workers.dev`. Au premier usage, il peut demander de choisir un nom pour le compte : il fera partie de l'adresse.
+7. Ouvrir l'adresse en `workers.dev`. Le bouton **Jouer en ligne** apparaît sur l'écran de départ.
 
 Ensuite, chaque changement ajouté à la branche `main` sur GitHub est mis en ligne tout seul.
 
