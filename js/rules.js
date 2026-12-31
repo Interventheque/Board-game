@@ -82,7 +82,7 @@ const nextSide = s => [1, 2].map(k => (s.turn + k) % 3).find(side => isPlaying(s
 const setupStep = s => {
   const neutral = s.sides.indexOf('neutral');
   if (s.whole?.includes(s.turn)) return { own: s.pool[s.turn], neutral: neutral < 0 ? 0 : Math.min(s.pool[neutral], Math.ceil(s.pool[s.turn] / 2)) };
-  return neutral < 0 ? { own: 1, neutral: 0 } : { own: 2, neutral: 1 };
+  return neutral < 0 || s.quit?.length ? { own: 1, neutral: 0 } : { own: 2, neutral: 1 };
 };
 export function placeWhole(s, sides) {
   const next = { ...s, first: s.first ?? s.turn, whole: [...new Set([...(s.whole ?? []), ...sides])] };
@@ -153,7 +153,7 @@ function nextSetup(s, events) {
   if (s.step.own || s.step.neutral) return;
   s.placed = [];
   const next = [1, 2, 3].map(k => (s.turn + k) % 3).find(side => isPlaying(s, side) && s.pool[side] > 0);
-  s.turn = next ?? s.first ?? nextSide(s);
+  s.turn = next ?? (isPlaying(s, s.first) ? s.first : nextSide(s));
   if (next !== undefined) s.step = setupStep(s);
   else startTurn(s, events);
 }
@@ -308,6 +308,22 @@ const ACTIONS = {
   endTurn(s, _, rng, events) {
     need(s.phase === 'fortify', 'wrongPhase');
     endTurn(s, events);
+  },
+  // One side gives up, on anybody's turn. Its armies stay where they are and only defend, like the Neutres.
+  // The last side still playing wins.
+  surrender(s, { side }, rng, events) {
+    need(s.phase !== 'deal' && s.phase !== 'over' && isPlaying(s, side), 'wrongPhase');
+    const mine = s.turn === side, left = [0, 1, 2].filter(k => k !== side && isPlaying(s, k));
+    if (s.occupy && (mine || left.length === 1)) moveIn(s, s.occupy.min);
+    for (const land = owned(s, side); s.phase === 'setup' && s.pool[side] > 0; s.pool[side]--) s.armies[land[Math.floor(rng() * land.length)]]++;
+    s.sides[side] = 'neutral'; (s.quit ??= []).push(side);
+    s.discard.push(...s.hands[side].splice(0)); if (s.held) s.held[side] = [];
+    events.push({ type: 'surrendered', player: side });
+    if (left.length === 1) {
+      Object.assign(s, { phase: 'over', winner: left[0], turn: left[0], spoils: false });
+      events.push({ type: 'win', player: left[0] });
+    } else if (mine && s.phase === 'setup') { s.step = { own: 0, neutral: 0 }; nextSetup(s, events); }
+    else if (mine) { s.spoils = false; s.turn = nextSide(s); startTurn(s, events); }
   },
 };
 

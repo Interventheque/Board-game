@@ -149,6 +149,10 @@ function settle(result, fight) {
     if (e.type === 'traded') note = `+${armies(e.value)}${e.extra !== null ? `, et 2 en ${name(e.extra)}` : ''}.`;
     if (e.type === 'eliminated' && s.sides[e.player] === 'human' && !people().some(side => s.owner.includes(side))) out = true;
     if (e.type === 'eliminated') note = `${who(e.player)} n’a plus de province.`;
+    if (e.type === 'surrendered') {
+      note = `${names[e.player]} se rend. Ses armées deviennent des Neutres.`; if (s.phase !== 'over' && !people().some(side => s.owner.includes(side))) out = true;
+      if (isBoard()) { notice = note; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice = ''; if (net) draw(false); }, 7000); }
+    }
   }
   if (s.turn !== before.turn) news = forget(news, before.turn);
   if (s.phase === 'over') { from = to = battle = null; note = ''; }
@@ -431,7 +435,7 @@ let ownMotion = motion;   // a phone follows the speed of the board, and takes i
 let places = [2, 6, 0], quarter = 0, defence = 5, turning = true;   // turning: the labels face the player to move, otherwise they stay straight with the map
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; quarter = [1, 2, 3].includes(o?.quarter) ? o.quarter : 0; turning = o?.turning !== false; if ([5, 3, 0].includes(o?.defence)) defence = o.defence; } catch {}
 const SPOT = [[50, 100], [0, 100], [0, 50], [0, 0], [50, 0], [100, 0], [100, 50], [100, 100]];   // in % of the screen
-let facing = null, lastPlayer = 0, dressed = '';
+let facing = null, lastPlayer = 0, dressed = '', notice = '', noticeTimer = 0;   // notice: news shown on the board for a few seconds
 const edgeOf = side => { const [x, y] = isBot(side) ? [50, 50] : SPOT[places[side]]; return { getBoundingClientRect: () => ({ left: innerWidth * x / 100, top: innerHeight * y / 100, width: 0, height: 0 }) }; };
 // A small mark beside a token, as the reader of the labels sees it.
 function beside(p, dx, dy) { return facing === null ? `translate(${PROVINCES[p].x + dx} ${PROVINCES[p].y + dy})` : `translate(${PROVINCES[p].x} ${PROVINCES[p].y}) rotate(${facing}) translate(${dx} ${dy})`; }
@@ -536,9 +540,9 @@ function dress() {
   turnLabels(); if (role) document.body.style.setProperty('--side', FRAME[role === 'phone' ? net.side : s.phase === 'over' ? s.winner : s.turn]);
   if (role === 'board') {
     // Messages and dice lie on the empty land in the north-east, facing the player to move.
-    const land = new DOMPoint(300, 60).matrixTransform($('world').getScreenCTM());
+    const land = new DOMPoint(300, 73).matrixTransform($('world').getScreenCTM());
     for (const [k, v] of [['--x', `${land.x}px`], ['--y', `${land.y}px`], ['--turn', `${facing + quarter * 90}deg`]]) document.body.style.setProperty(k, v);
-    const text = !net.online ? 'Connexion perdue. Nouvel essai…' : lookAt !== null ? note : waitingFor() ? `Le téléphone de ${who(s.turn)} n’est pas connecté.` : '';
+    const text = !net.online ? 'Connexion perdue. Nouvel essai…' : lookAt !== null ? note : waitingFor() ? `Le téléphone de ${who(s.turn)} n’est pas connecté.` : notice;
     const lost = text && net.online && lookAt === null && waitingFor(), key = `${text}/${lost}`;
     $('say').hidden = !text; if ($('say').dataset.key !== key) { $('say').dataset.key = key; $('say').textContent = text; if (lost) $('say').insertAdjacentHTML('beforeend', '<button id="back1">Afficher le code QR</button>'); }
   }
@@ -577,6 +581,7 @@ function padView() {
     }
     if (mine) return { body: `<h2>Vous attaquez ${name(fight.to)}</h2>${roll(fight.attack, s.turn)}<p>${s.sides[D] === 'neutral' ? '&nbsp;' : a === 'mine' ? '&nbsp;' : `${esc(who(D))} lance ${fight.defend.length > 1 ? 'les siens' : 'le sien'}…`}</p>` };
   }
+  if (s.quit?.includes(me)) return { body: `<h2>Vous avez déposé les armes</h2><p>${busy ? '&nbsp;' : esc(message())}</p>` };
   // The board gave this seat to a robot, for a while or until the end.
   if (net.kept[me] && s.owner.includes(me)) return net.kept[me] === 'temp'
     ? { body: `<h2>Un robot joue pour vous</h2><p>${busy ? '&nbsp;' : esc(message())}</p>`, foot: large('data-pad="mine"', 'Reprendre ma place') }
@@ -1175,7 +1180,7 @@ $('wide').onclick = fill; offerFull();
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, offerFull);
 function showMenu() {
   const full = canFill, on = filled();
-  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? '<button data-do="share">Partager ce téléphone</button>' : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
+  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? `<button data-do="share">Partager ce téléphone</button>${canQuit().length ? '<button data-do="surrender">Se rendre</button>' : ''}` : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
     <h3>${isPhone() ? 'Son des dés' : 'Son'}</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${isPhone() ? '' : `${loud ? `<div class="opts sounds">${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
     ${isBoard() ? `<h3>Dés du défenseur</h3><div class="seg">${[[5, '5 secondes'], [3, '3 secondes'], [0, 'Automatiques']].map(([v, title]) => `<button data-defence="${v}" aria-pressed="${v === defence}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Le temps pour lancer ses dés avant qu’ils partent seuls.</p><h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
@@ -1192,6 +1197,7 @@ function showMenu() {
       dlg.close();
     }
     if (d.do === 'share') return showShare();
+    if (d.do === 'surrender') return showSurrender();
     if (d.do === 'players') return showPlayers();
     if (d.do === 'places') { dlg.close(); askPlaces(() => draw()); }
     if (d.do === 'device') online.showDevice(showMenu);
@@ -1201,6 +1207,14 @@ function showMenu() {
     if (d.do === 'regions') open(`<h2>Régions</h2><p>Une région entière rapporte des renforts à chaque tour.</p><table class="sum">${REGIONS.map((r, k) => `<tr><td style="font-size:18px;font-weight:500;color:inherit;border-bottom:1px solid #d3bd8c"><b>${r.name}</b><br>${PROVINCES.filter(p => p.region === k).map(p => p.name).join(', ')}</td><td style="font-size:20px;border-bottom:1px solid #d3bd8c">+${r.bonus}</td></tr>`).join('')}</table><div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
     if (d.do === 'new') open('<h2>Nouvelle partie ?</h2><p>La partie en cours sera effacée quand vous commencerez la nouvelle.</p><div class="row"><button class="gold" data-do="go">Oui</button><button data-do="close">Non, continuer</button></div>', x => x.do === 'go' && showStart());
   });
+}
+// The players on this phone who may still give up.
+const canQuit = () => s.phase === 'deal' || s.phase === 'over' || hidden.size ? [] : [net.side, ...net.held].sort().filter(side => s.sides[side] === 'human' && G.isPlaying(s, side) && net.kept[side] !== 'perm');
+function showSurrender(side = canQuit().length === 1 ? canQuit()[0] : null) {
+  if (side === null) return open(`<h2>Qui se rend ?</h2><div class="row">${canQuit().map(k => `<button data-side="${k}">${badge(k)}&nbsp;${esc(who(k))}</button>`).join('')}<button data-do="back">Retour</button></div>`, d => d.side ? showSurrender(+d.side) : showMenu());
+  const others = [0, 1, 2].filter(k => k !== side && G.isPlaying(s, k)), on = others.some(k => s.sides[k] === 'human');
+  open(`<h2>${esc(who(side))}, vous rendre&nbsp;?</h2><p>${others.length === 1 ? `${esc(who(others[0]))} gagne la partie.` : `Vos armées restent sur la carte et deviennent des Neutres : elles ne font que se défendre. ${on ? `${esc(others.map(who).join(' et '))} continuent la partie.` : 'Il ne reste que des robots, donc la partie s’arrête.'}`} Vous ne pourrez pas revenir en arrière.</p>
+    <div class="row"><button class="gold" data-do="close">Continuer à jouer</button><button data-do="yes">Se rendre</button></div>`, d => { if (d.do === 'yes') { dlg.close(); net.send({ t: 'rend', side }); } });
 }
 // Around a table, the board can give a player's seat to a robot at any time, and give it back.
 function showPlayers() {
@@ -1245,7 +1259,7 @@ function showOut() {
   sound('defeat');
   if (net) {
     const on = people().some(side => s.owner.includes(side));
-    return open(`<h2>${isBoard() ? 'Partie terminée' : 'Défaite'}</h2><p>${isBoard() ? '' : 'Vous n’avez plus de province. '}${on ? 'Vous pouvez regarder la suite.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
+    return open(`<h2>${isBoard() ? 'Partie terminée' : 'Défaite'}</h2><p>${isBoard() ? '' : s.quit?.includes(net.side) ? 'Vous avez déposé les armes. ' : 'Vous n’avez plus de province. '}${on ? 'Vous pouvez regarder la suite.' : [0, 1, 2].filter(side => G.isPlaying(s, side)).length > 1 ? 'Les robots ont gagné.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
   }
   open(`<h2>Défaite</h2><p>Vous n’avez plus de province. Les robots continuent sans vous.</p><div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="watch">Regarder la fin</button></div>`, d => {
     if (d.do === 'new') return showStart();
@@ -1265,13 +1279,13 @@ const LAUREL = (() => {
     <g fill="#a3181d" stroke="#5a0d10" stroke-width=".8" stroke-linejoin="round"><path d="M-2 40-19 60l7-.5 3 6.500L3 43zM2 40 19 60l-7-.5-3 6.500L-3 43z"/><path d="M0 41Q-11 32-14 40T0 41Q11 32 14 40T0 41z"/><circle cy="40.5" r="3.2" fill="url(#gold)"/></g>`;
 })();
 function showWin() {
-  const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral');
+  const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral' || s.quit?.includes(side));
   const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${sides.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
   // Around a table the leaves and the wreath are for the map; a phone gives the result, still.
   const petals = motion && !isPhone() ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
-  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
-    <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(who(side))}</th>`).join('')}</tr></thead><tbody>
+  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : s.quit?.length && new Set(s.owner).size > 1 ? 'Le dernier adversaire s’est rendu' : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
+    <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(names[side])}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}
     ${row('Armées détruites', side => stats.killed[side])}

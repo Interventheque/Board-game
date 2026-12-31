@@ -154,3 +154,23 @@ test('a code from the board gives one seat back, once', () => {
   assert.equal(R.redeem(room, key), null); assert.equal(R.ticket(room, 2), null, 'the neutral side has no seat');
   assert.ok(!JSON.stringify(R.snapshot(room, 0)).includes(R.ticket(room, 0)));
 });
+
+test('a player gives up at any point: their armies stay as Neutres, and the last side left wins', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const rng = seeded(seed), third = ['human', 'bot', 'neutral'][seed % 3], room = R.createRoom('ABCDEFGH', { third, table: true }); while (!R.ready(room)) R.join(room, 'x');
+    R.start(room, rng); if (seed % 2) R.share(room, [0, 1]); assert.throws(() => R.surrender(room, 0, rng)); R.deal(room, rng);
+    for (let n = 0; n < seed * 5 && !R.finished(room); n++) R.act(room, room.state.turn, botMove(room.state), rng);
+    if (R.finished(room)) continue;
+    const s = room.state, side = seed % 4 < 2 ? s.turn : 1 - Math.min(1, s.turn); if (s.sides[side] !== 'human' || !s.owner.includes(side)) continue;
+    const others = [0, 1, 2].filter(k => k !== side && G.isPlaying(s, k)), land = G.owned(s, side).length;
+    const steps = R.surrender(room, side, rng), after = steps[0].state;
+    assert.equal(G.owned(after, side).length, land); assert.equal(after.sides[side], 'neutral'); assert.equal(after.hands[side].length, 0); assert.equal(after.pool[side] * (s.phase === 'setup'), 0);
+    if (after.phase !== 'occupy') assert.ok(after.armies.every(n => n > 0), 'no empty province');
+    assert.deepEqual([...after.hands.flat(), ...after.deck, ...after.discard].sort((a, b) => a - b), [...Array(33).keys()]);
+    assert.throws(() => R.surrender(room, side, rng));
+    if (others.length === 1) { assert.equal(after.phase, 'over'); assert.equal(after.winner, others[0]); assert.ok(R.finished(room)); continue; }
+    assert.notEqual(after.turn, side);
+    for (let n = 0; n < 4000 && !R.finished(room); n++) { assert.notEqual(room.state.turn, side); R.act(room, room.state.turn, botMove(room.state), rng); }
+    assert.ok(R.finished(room), 'the others finish the game');
+  }
+});

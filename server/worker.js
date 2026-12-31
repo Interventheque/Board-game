@@ -167,6 +167,12 @@ export class Partie extends DurableObject {
       if (mine) try { const steps = R.relieve(this.room, m.side, how, m.level); this.save(); this.presence(); if (steps.length) this.show(steps); } catch (e) { if (!(e instanceof RuleError)) throw e; }
       return true;
     }
+    // Giving up: only for a player this phone holds.
+    if (m.t === 'rend') {
+      const { held = [] } = ws.deserializeAttachment() ?? {};
+      if (!onBoard && (m.side === side || held.includes(m.side))) try { const steps = R.surrender(this.room, m.side); this.save(); this.presence(); this.show(steps); } catch (e) { if (!(e instanceof RuleError)) throw e; }
+      return true;
+    }
     if (m.t === 'touche' && onBoard) {
       const phone = this.players().filter(x => x.side === turn).sort((a, b) => this.seen(b.ws) - this.seen(a.ws))[0];
       phone?.ws.send(JSON.stringify({ t: 'touche', p: Number.isInteger(m.p) ? m.p : null, at: Number.isInteger(m.at) ? m.at : -1 }));
