@@ -9,7 +9,8 @@ const dice = (...faces) => () => (faces.shift() - .5) / 6;
 const id = name => PROVINCES.findIndex(p => p.name === name);
 const sum = l => l.reduce((a, b) => a + b, 0);
 const fails = (s, a, code) => assert.throws(() => G.play(s, a), e => e.code === code);
-const board = (extra = {}) => ({ ...G.play(G.newGame(seeded(1)), { type: 'autoSetup' }, seeded(2)).state, turn: 0, ...extra });
+const dealt = (seed, options) => G.play(G.newGame(seeded(seed), options), { type: 'deal' }, seeded(seed + 99)).state;
+const board = (extra = {}) => ({ ...G.play(dealt(1, { cards: 'sets' }), { type: 'autoSetup' }, seeded(2)).state, turn: 0, ...extra });
 // Everything Blue except the named provinces, which are Red.
 const map = (red, extra) => { const s = board(extra); s.owner = PROVINCES.map((p, i) => red.includes(p.name) ? 0 : 1); s.armies = PROVINCES.map(() => 3); return s; };
 
@@ -18,7 +19,7 @@ test('board: 33 provinces, 42 land borders, 11 sea routes, all connected', () =>
   assert.equal(G.reachable({ owner: PROVINCES.map(() => 0) }, 0).length, 32);
 });
 test('setup: 11 provinces and 31 armies each, two own and one neutral per turn', () => {
-  let s = G.newGame(seeded(5)); const first = s.turn; let turns = 0;
+  let s = dealt(5); const first = s.turn; let turns = 0;
   for (const o of [0, 1, 2]) assert.equal(G.owned(s, o).length, 11);
   while (s.phase === 'setup') {
     const me = s.turn, mine = G.owned(s, me)[0];
@@ -32,7 +33,7 @@ test('setup: 11 provinces and 31 armies each, two own and one neutral per turn',
   assert.equal(s.reinforcements, 3 + sum(G.regionsHeld(s, first).map(r => REGIONS[r].bonus)));
 });
 test('quick setup also gives 31 each, even after some manual placements', () => {
-  let s = G.newGame(seeded(8)); s = G.play(s, { type: 'place', p: G.owned(s, s.turn)[0] }).state;
+  let s = dealt(8); s = G.play(s, { type: 'place', p: G.owned(s, s.turn)[0] }).state;
   s = G.play(s, { type: 'autoSetup' }, seeded(1)).state;
   for (const o of [0, 1, 2]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 31);
 });
@@ -96,7 +97,7 @@ test('win: taking the last enemy province, neutral may remain', () => {
 });
 test('three players: 28 armies each, one per turn; cards of an eliminated player', () => {
   const three = ['human', 'bot', 'human'];
-  let s = G.newGame(seeded(3), three), turns = 0;
+  let s = dealt(3, { sides: three }), turns = 0;
   while (s.phase === 'setup') { s = G.play(s, { type: 'place', p: G.owned(s, s.turn)[0] }).state; turns++; }
   assert.equal(turns, 51);
   for (const o of [0, 1, 2]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 28);
@@ -110,17 +111,36 @@ test('three players: 28 armies each, one per turn; cards of an eliminated player
   s = G.play(G.play(G.play(s, { type: 'endReinforce' }).state, { type: 'endAttack' }).state, { type: 'endTurn' }).state;
   assert.deepEqual([s.turn, s.hands[0].length], [2, 4]);
 });
-for (const sides of [G.CLASSIC, ['human', 'human', 'human']]) test('200 full games finish with legal counts: ' + sides, () => {
+test('start: empty map, then 11 provinces dealt to each side', () => {
+  const s = G.newGame(seeded(4));
+  assert.ok(s.owner.every(o => o === G.NOBODY) && s.armies.every(n => n === 0));
+  fails(s, { type: 'place', p: 0 }, 'wrongPhase');
+  const d = G.play(s, { type: 'deal' }).state;
+  assert.deepEqual([d.phase, d.turn, ...[0, 1, 2].map(o => G.owned(d, o).length)], ['setup', s.turn, 11, 11, 11]);
+  assert.ok(d.armies.every(n => n === 1));
+});
+test('soldier cards: any cards by total, table from 2 to 10, never forced', () => {
+  const s = map(['Roma'], { cards: 'soldiers', reinforcements: 3 }); // cards 2, 5, 8... show two soldiers
+  assert.deepEqual([[0], [2], [0, 2], [2, 5], [2, 5, 0], [2, 5, 8, 11, 14], [2, 5, 8, 11, 14, 0]].map(c => G.tradeValue(s, c)), [0, 2, 4, 7, 10, 30, 30]);
+  s.hands[0] = [0, 1, 2, 5, 8, 11];
+  fails(s, { type: 'trade', cards: [0] }, 'badSet'); fails(s, { type: 'trade', cards: [2, 2] }, 'badSet'); fails(s, { type: 'trade', cards: [3, 2] }, 'badSet');
+  assert.equal(G.play(s, { type: 'place', p: id('Roma') }).state.reinforcements, 2);
+  const r = G.play(s, { type: 'trade', cards: [0, 2, 5] }).state;
+  assert.deepEqual([r.reinforcements, r.hands[0], r.armies], [13, [1, 8, 11], s.armies]);
+  assert.equal(G.newGame(seeded(1)).deck.length, 33);
+});
+const two = G.CLASSIC, three = ['human', 'human', 'human'];
+for (const options of [{ sides: two, cards: 'sets' }, { sides: two, cards: 'soldiers' }, { sides: three, cards: 'sets' }, { sides: three, cards: 'soldiers' }]) test('200 full games finish with legal counts: ' + JSON.stringify(options), () => {
   let rounds = 0, reshuffles = 0;
   for (let g = 0; g < 200; g++) {
-    const rng = seeded(g); let s = G.play(G.newGame(rng, sides), { type: 'autoSetup' }, rng).state, steps = 0;
+    const rng = seeded(g); let s = G.play(G.play(G.newGame(rng, options), { type: 'deal' }, rng).state, { type: 'autoSetup' }, rng).state, steps = 0;
     const act = a => { s = G.play(s, a, rng).state; };
     while (s.phase !== 'over') {
       assert.ok(++steps < 20000, 'game does not finish');
       const me = s.turn, mine = G.owned(s, me);
-      assert.ok(s.armies.every((n, p) => n >= 1 || s.occupy?.to === p)); assert.equal(s.hands.flat().length + s.deck.length + s.discard.length, 35);
+      assert.ok(s.armies.every((n, p) => n >= 1 || s.occupy?.to === p)); assert.equal(s.hands.flat().length + s.deck.length + s.discard.length, options.cards === 'sets' ? 35 : 33);
       if (s.phase === 'reinforce') {
-        const set = G.findSet(s.hands[me]); if (set) { act({ type: 'trade', cards: set }); continue; }
+        const all = s.hands[me], set = options.cards === 'sets' ? G.findSet(all) : G.soldiers(all) >= 5 ? all : null; if (set) { act({ type: 'trade', cards: set }); continue; }
         const front = mine.filter(p => G.targets(s, p).length); if (s.reinforcements) act({ type: 'place', p: front[Math.floor(rng() * front.length)], n: s.reinforcements });
         act({ type: 'endReinforce' });
       } else if (s.phase === 'occupy') act({ type: 'occupy', n: s.occupy.max });

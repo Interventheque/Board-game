@@ -79,6 +79,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .loss { font: 800 11px "Alegreya Sans", sans-serif; fill: #fff; stroke: #6f171b; stroke-width: 2.4px; paint-order: stroke; text-anchor: middle; pointer-events: none; animation: loss 1.3s ease-out forwards; }
 @keyframes loss { to { transform: translateY(-13px); opacity: 0; } }
 
+.free { fill: #fff3d6; fill-opacity: .25; stroke: #fff8e2; stroke-width: 1; stroke-dasharray: 2 1.6; }
+.t.can > g > :first-child { stroke: #ffd75e; stroke-width: 2.2; }
+
 /* Dialogs */
 dialog { color: var(--ink); color-scheme: light; background: #f5e9cf; border: 3px solid #b8892f; border-radius: 12px; padding: 24px 26px; width: min(620px, 94vw); max-height: 92vh; overflow: auto; box-shadow: 0 20px 60px #000a; font-size: 18px; }
 dialog::backdrop { background: #081a28b8; }
@@ -93,12 +96,24 @@ dialog input[type=text] { font: 700 18px "Alegreya Sans", sans-serif; width: 100
 .names label { display: grid; gap: 4px; font-weight: 800; }
 .hero { height: 150px; margin: -24px -26px 18px; background: url(../img/map.jpg) 62% 46% / 190%; display: grid; place-items: center; }
 .hero h1 { background: var(--wine); color: var(--gold); border: 2px solid var(--gold); border-radius: 8px; font-size: 46px; letter-spacing: .12em; padding: 8px 18px 6px 24px; }
+dialog .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+dialog .opts button { text-align: left; font-weight: 500; font-size: 15px; line-height: 1.2; padding: 9px 12px; color: var(--ink); }
+.opts b { display: block; font-size: 17px; font-weight: 800; }
+dialog .opts button[aria-pressed=true] { background: var(--wine); color: #fff3d6; border-color: var(--wine); }
+.who { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.who li { display: flex; align-items: center; gap: 12px; }
+.who svg { width: 40px; height: 40px; flex: none; }
+.rate { width: 100%; border-collapse: collapse; margin-top: 16px; text-align: center; table-layout: fixed; }
+@media (max-width: 600px) { .rate { font-size: 14px; } .rate th { width: 56px; } }
+.rate th { text-align: left; width: 74px; font-size: 16px; }
+.rate td { padding: 5px 0; border: 1px solid #d3bd8c; }
+.rate .on { background: var(--wine); color: #fff3d6; font-weight: 800; }
 .sum { width: 100%; border-collapse: collapse; margin-top: 10px; }
 .sum td { padding: 6px 2px; border-bottom: 1px solid #d3bd8c; }
 .sum td:last-child { text-align: right; font-weight: 800; }
 .sum tr:last-child td { border: 0; font-size: 21px; font-weight: 800; color: var(--wine); }
 .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 14px; }
-dialog .card { height: 148px; padding: 8px 5px; display: grid; grid-template-rows: 1fr 34px auto; justify-items: center; align-items: center; gap: 3px; background: #fffaf0; color: var(--ink); font-size: 14px; border-radius: 9px; }
+dialog .card { height: 156px; padding: 8px 5px; display: grid; grid-template-rows: 1fr 42px auto; justify-items: center; align-items: center; gap: 3px; background: #fffaf0; color: var(--ink); font-size: 14px; border-radius: 9px; }
 .card svg { width: 100%; height: 100%; }
 dialog .card[aria-pressed=true] { box-shadow: 0 0 0 4px var(--red); }
 dialog .card.back { background: repeating-linear-gradient(45deg, #7d1b20 0 8px, #6a1519 8px 16px); color: var(--gold); font: 700 22px Cinzel, serif; display: grid; place-items: center; grid-template-rows: 1fr; }

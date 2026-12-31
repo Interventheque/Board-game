@@ -1,7 +1,7 @@
 // The rules of the game. No display code here: the same file can run in the
 // browser and, later, on the server for the online version.
 //
-//   newGame(rng, sides)        -> state
+//   newGame(rng, options)      -> state     (see newGame below)
 //   play(state, action, rng)   -> { state, events }   (throws RuleError)
 //
 // The state is plain JSON. `rng` returns a number in [0, 1), like Math.random.
@@ -9,6 +9,7 @@ import { REGIONS, PROVINCES, LAND, SEA } from './map-data.js';
 
 // There are always three sides, 0 Red, 1 Blue and 2. Each is 'human', 'bot' or
 // 'neutral'. A neutral side only defends. The rules treat humans and bots alike.
+export const NOBODY = -1;
 export const CLASSIC = ['human', 'human', 'neutral'];
 // Starting armies per side: classic Risk's 40 (two players) and 35 (three
 // players) on 42 territories, scaled to 33 provinces.
@@ -33,10 +34,14 @@ function shuffle(list, rng) {
   return list;
 }
 
-// Cards 0-32 show a province; 33 and 34 are wild.
+// Two kinds of card game, chosen when a game starts:
+//   'soldiers' - each card shows 1 or 2 soldiers; trade any cards by their total.
+//   'sets'     - the 1993 rules: sets of three symbols, with rising values.
+// Cards 0-32 show a province; 33 and 34 are wild and exist only in 'sets'.
+export const cardGame = s => s.cards ?? 'sets';
 export const card = id => id < N
-  ? { id, province: id, symbol: id % 3 }
-  : { id, province: WILD, symbol: SYMBOLS };
+  ? { id, province: id, symbol: id % 3, soldiers: id % 3 === 2 ? 2 : 1 }
+  : { id, province: WILD, symbol: SYMBOLS, soldiers: 0 };
 
 export function isSet(ids) {
   if (ids.length !== 3 || new Set(ids).size !== 3) return false;
@@ -52,6 +57,14 @@ export function findSet(hand) {
 }
 // 4, 6, 8, 10, 12, 15, then 5 more each time.
 export const setValue = traded => [4, 6, 8, 10, 12][traded] ?? 15 + 5 * (traded - 5);
+
+// Armies for a total of 2 to 10 soldiers. More than 10 still gives 30.
+export const SOLDIER_TABLE = { 2: 2, 3: 4, 4: 7, 5: 10, 6: 13, 7: 17, 8: 21, 9: 25, 10: 30 };
+export const soldiers = ids => ids.reduce((t, id) => t + card(id).soldiers, 0);
+export const tradeValue = (s, ids) => cardGame(s) === 'sets'
+  ? (isSet(ids) ? setValue(s.trades) : 0)
+  : SOLDIER_TABLE[Math.min(10, soldiers(ids))] ?? 0;
+export const mustTrade = s => cardGame(s) === 'sets' && s.hands[s.turn].length >= 5;
 
 export const owned = (s, player) => PROVINCES.map((_, p) => p).filter(p => s.owner[p] === player);
 export const regionsHeld = (s, player) => REGIONS.map((_, r) => r)
@@ -74,19 +87,23 @@ export function reachable(s, from) {
 }
 export const targets = (s, from) => NEIGHBOURS[from].filter(q => s.owner[q] !== s.owner[from]);
 
-export function newGame(rng = Math.random, sides = CLASSIC) {
-  const owner = shuffle(PROVINCES.map((_, i) => i % 3), rng);
+// Options:
+//   sides  who plays each side, see CLASSIC
+//   cards  'soldiers' or 'sets'
+// The map starts empty. The first action is 'deal'.
+export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers' } = {}) {
   const players = [0, 1, 2].filter(side => sides[side] !== 'neutral');
   need(players.length >= 2, 'badSides');
   const spare = STARTING_ARMIES[players.length] - N / 3;
+  const first = players[Math.floor(rng() * players.length)];
   return {
-    version: 1, sides: [...sides], phase: 'setup', turn: players[Math.floor(rng() * players.length)], round: 0,
-    owner, armies: owner.map(() => 1),
+    version: 1, sides: [...sides], cards, phase: 'deal', turn: first, round: 0,
+    owner: PROVINCES.map(() => NOBODY), armies: PROVINCES.map(() => 0),
     pool: [spare, spare, spare],            // armies still to place during setup
     step: setupStep({ sides }),             // left to place in this setup turn
     placed: [],                             // placements that can be taken back
     reinforcements: 0, cardBonusUsed: false,
-    hands: [[], [], []], deck: shuffle([...Array(N + 2).keys()], rng), discard: [], trades: 0,
+    hands: [[], [], []], deck: shuffle([...Array(cards === 'sets' ? N + 2 : N).keys()], rng), discard: [], trades: 0,
     conquered: false, spoils: false, occupy: null, winner: null,
   };
 }
@@ -122,11 +139,18 @@ function moveIn(s, n) {
   const { from, to } = s.occupy;
   s.armies[from] -= n; s.armies[to] += n; s.occupy = null; s.phase = 'attack';
   // Cards taken from an eliminated player: with 6 or more, trade down to 4 at once.
-  if (s.spoils && s.hands[s.turn].length >= 6) Object.assign(s, { phase: 'reinforce', placed: [] });
+  if (s.spoils && cardGame(s) === 'sets' && s.hands[s.turn].length >= 6) Object.assign(s, { phase: 'reinforce', placed: [] });
   s.spoils = false;
 }
 
 const ACTIONS = {
+  // Give 11 provinces to each side at random, with one army on each.
+  deal(s, _, rng) {
+    need(s.phase === 'deal', 'wrongPhase');
+    s.owner = shuffle(PROVINCES.map((_, p) => p % 3), rng);
+    s.armies = s.owner.map(() => 1);
+    s.phase = 'setup';
+  },
   // Setup: two armies of your own and one neutral army per turn, in any order.
   // Reinforce: `n` armies on one of your provinces.
   place(s, { p, n = 1 }, rng, events) {
@@ -143,7 +167,7 @@ const ACTIONS = {
     }
     need(s.phase === 'reinforce', 'wrongPhase');
     need(s.owner[p] === s.turn, 'notYours');
-    need(s.hands[s.turn].length < 5, 'mustTrade');
+    need(!mustTrade(s), 'mustTrade');
     need(n <= s.reinforcements, 'badNumber');
     s.reinforcements -= n; s.armies[p] += n; s.placed.push([p, n]);
     events.push({ type: 'placed', p, n });
@@ -167,15 +191,17 @@ const ACTIONS = {
     // The player who placed first also plays first.
     startTurn(s, events);
   },
-  // `bonus`: which province shown on the cards receives the 2 extra armies.
+  // `bonus` ('sets' only): which province shown on the cards receives the 2 extra armies.
   trade(s, { cards, bonus }, rng, events) {
     need(s.phase === 'reinforce', 'wrongPhase');
     const hand = s.hands[s.turn];
-    need(Array.isArray(cards) && cards.every(c => hand.includes(c)) && isSet(cards), 'badSet');
-    const value = setValue(s.trades++);
+    need(Array.isArray(cards) && new Set(cards).size === cards.length && cards.every(c => hand.includes(c)), 'badSet');
+    const value = tradeValue(s, cards);
+    need(value > 0, 'badSet');
+    s.trades++;
     const mine = cards.map(c => card(c).province).filter(p => p !== WILD && s.owner[p] === s.turn);
     let extra = null;
-    if (mine.length && !s.cardBonusUsed) {
+    if (cardGame(s) === 'sets' && mine.length && !s.cardBonusUsed) {
       extra = mine.includes(bonus) ? bonus : mine[0];
       s.armies[extra] += 2; s.cardBonusUsed = true;
     }
@@ -185,7 +211,7 @@ const ACTIONS = {
   },
   endReinforce(s) {
     need(s.phase === 'reinforce', 'wrongPhase');
-    need(s.hands[s.turn].length < 5, 'mustTrade');
+    need(!mustTrade(s), 'mustTrade');
     need(s.reinforcements === 0, 'armiesLeft');
     s.phase = 'attack'; s.placed = [];
   },
