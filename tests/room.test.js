@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../server/room.js';
+import * as G from '../js/rules.js';
+import { botMove } from '../js/bot.js';
+
+const seeded = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function open(third, seed = 1, cards) {
+  const rng = seeded(seed), room = R.createRoom('ABCDEFGH', { third, cards }), players = [];
+  while (!R.ready(room)) players.push(R.join(room, 'J' + players.length));
+  R.start(room, rng); return { room, players, rng, steps: R.deal(room, rng) };
+}
+const code = c => e => e instanceof G.RuleError && e.code === c;
+
+test('seats fill in order, then the room is full', () => {
+  const room = R.createRoom('ABCDEFGH', { third: 'human' });
+  assert.deepEqual([0, 1, 2].map(() => R.join(room, '').side), [0, 1, 2]);
+  assert.equal(R.join(room, 'x'), null);
+  assert.equal(R.sideOf(room, room.seats[1].token), 1);
+  for (const bad of [null, undefined, '', 'x', {}]) assert.equal(R.sideOf(room, bad), -1);
+  const two = R.createRoom('ABCDEFGH', {}); R.join(two, 'A');
+  assert.equal(R.sideOf(two, null), -1, 'an empty seat has no key');
+});
+
+test('a player only sees their own cards, and never the deck or a key', () => {
+  const { room, players } = open('neutral');
+  room.state.hands = [[1, 2], [3], []];
+  const seen = R.snapshot(room, 0), text = JSON.stringify(seen);
+  assert.deepEqual(seen.state.hands, [[1, 2], [null], []]);
+  assert.ok(seen.state.deck.length > 0 && seen.state.deck.every(c => c === null));
+  for (const p of players) assert.ok(!text.includes(p.token));
+  assert.deepEqual(R.stepFor({ state: room.state }, 1).state.hands, [[null, null], [3], []]);
+});
+
+test('only the player whose turn it is can move', () => {
+  const { room, rng } = open('neutral'), turn = room.state.turn, before = JSON.stringify(room);
+  const p = G.owned(room.state, turn)[0];
+  assert.throws(() => R.act(room, 1 - turn, { type: 'place', p }, rng), code('notYourTurn'));
+  assert.throws(() => R.act(room, turn, { type: 'place', p: String(p) }, rng), code('badProvince'));
+  for (const bad of [null, 5, {}, { type: 'constructor' }, { type: 'deal' }]) assert.throws(() => R.act(room, turn, bad, rng), G.RuleError);
+  assert.equal(JSON.stringify(room), before, 'a refused move changes nothing');
+});
+
+test('quick setup places only that player’s armies', () => {
+  const { room, rng } = open('neutral'), me = room.state.turn, other = 1 - me;
+  R.act(room, me, { type: 'autoSetup' }, rng);
+  assert.equal(room.state.turn, other); assert.equal(room.state.phase, 'setup');
+  const left = room.state.pool[other]; assert.equal(left, 20);
+  R.act(room, other, { type: 'autoSetup' }, rng);
+  assert.equal(room.state.phase, 'reinforce'); assert.equal(room.state.turn, me);
+  assert.deepEqual([0, 1, 2].map(k => G.owned(room.state, k).reduce((t, p) => t + room.state.armies[p], 0)), [31, 31, 31]);
+});
+
+for (const [third, cards] of [['neutral', 'soldiers'], ['bot', 'soldiers'], ['human', 'sets']]) test(`whole games with ${third} and ${cards}`, () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const { room, rng, steps } = open(third, seed, cards); let seq = steps.at(-1).seq, turns = 0;
+    while (!R.finished(room)) {
+      assert.ok(++turns < 20000); assert.equal(room.state.sides[room.state.turn], 'human', 'robots play by themselves');
+      const done = R.act(room, room.state.turn, botMove(room.state), rng);
+      for (const x of done) assert.equal(x.seq, ++seq);
+      assert.equal(seq, room.seq);
+    }
+    R.start(room, rng); R.deal(room, rng); assert.ok(!R.finished(room), 'a rematch starts afresh');
+  }
+});
