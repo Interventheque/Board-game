@@ -262,7 +262,7 @@ function actPanel() {
     return `<h3>Armées par toucher</h3><div class="row">${opt.map(n => `<button data-step="${n}" class="${n === step ? 'gold' : ''}">${n === 999 ? 'Toutes' : n}</button>`).join('')}</div>`;
   }
   if (s.phase === 'occupy') return diceRow() + amountRow(s.occupy.min, s.occupy.max);
-  if (s.phase === 'fortify' && to !== null) return `<h3>${name(from)} vers ${name(to)}</h3>` + amountRow(1, s.armies[from] - 1);
+  if (s.phase === 'fortify' && to !== null) return `<h3>${name(from)} vers ${name(to)}</h3>` + amountRow(1, s.armies[from] - 1) + '<div class="row"><button data-drop="1">Annuler le déplacement</button></div>';
   if (s.phase === 'attack' && to !== null) {
     const most = Math.min(3, s.armies[from] - 1);
     return `<h3>${name(from)} (${s.armies[from]}) contre ${name(to)} (${s.armies[to]})</h3><div class="row">${[1, 2, 3].map(n => `<button data-dice="${n}" class="${n === most ? 'gold' : ''}" ${n > most ? 'disabled' : ''}>${many(n, 'dé')}</button>`).join('')}<button data-dice="all" class="all">Jusqu’au bout</button></div>` + diceRow();
@@ -292,7 +292,7 @@ function draw(wake = true) {
   $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
   const m = $('main'), hand = s.hands[s.turn].length - (inAir === s.turn ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
-  m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: 'Finir le tour', over: 'Nouvelle partie' }[s.phase];
+  m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: 'Nouvelle partie' }[s.phase];
   m.className = s.phase === 'setup' || s.phase === 'reinforce' && s.reinforcements && !forced ? '' : 'gold';
   if (bot) { m.textContent = fast ? 'Ralentir' : 'Accélérer'; m.className = ''; }
   m.hidden = !bot && s.phase === 'occupy';
@@ -313,6 +313,7 @@ $('act').addEventListener('click', e => {
   if (d.step) { step = +d.step; draw(); }
   if (d.add) { const i = $('amt'); amount = Math.max(+i.min, Math.min(+i.max, amount + +d.add)); i.value = amount; preview(); }
   if (d.go) confirmAmount();
+  if (d.drop) { from = to = null; draw(); }
   if (d.dice) move({ type: 'attack', from, to, ...(d.dice === 'all' ? { all: true } : { dice: +d.dice }) });
 });
 function confirmAmount() {
@@ -347,7 +348,8 @@ $('main').onclick = () => {
   else if (s.phase === 'reinforce') G.mustTrade(s) ? showCards() : move({ type: 'endReinforce' });
   else if (s.phase === 'attack') move({ type: 'endAttack' });
   else if (s.phase === 'occupy') confirmAmount();
-  else if (s.phase === 'fortify') move({ type: 'endTurn' });
+  // A move that shows on the tokens counts: ending the turn makes it.
+  else if (s.phase === 'fortify') to !== null ? confirmAmount() : move({ type: 'endTurn' });
   else showStart();
 };
 // The rules deal everything at once; the display turns the provinces over one by one.
