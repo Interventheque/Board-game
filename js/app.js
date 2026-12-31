@@ -47,7 +47,7 @@ const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({
 function setLoud(value) {
   loud = value; setSound(loud);
   const b = $('mute'); b.setAttribute('aria-pressed', !loud); b.setAttribute('aria-label', loud ? 'Couper le son' : 'Remettre le son');
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="${loud ? 'M15.500 8.500a5 5 0 0 1 0 7M18 5.500a9 9 0 0 1 0 13' : 'M15.500 9.500l6 6M21.500 9.500l-6 6'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="${loud ? 'M15.5 8.500a5 5 0 0 1 0 7M18 5.500a9 9 0 0 1 0 13' : 'M15.5 9.500l6 6M21.5 9.500l-6 6'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
 function stopScene() { scene.cancel(); setBusy(false); marched = ''; }
@@ -68,6 +68,7 @@ function move(action) {
   }
   const fight = result.events.find(e => e.type === 'battle');
   for (const e of result.events) record(stats, e, s.turn, s.round);
+  if (action.type === 'undo') sound('unplace');
   if (!fight || !motion) { settle(result, fight); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
@@ -159,7 +160,7 @@ function buildMap() {
       const x1 = A.x + (B.x - A.x) * k, y1 = A.y + (B.y - A.y) * k, x2 = B.x - (B.x - A.x) * k, y2 = B.y - (B.y - A.y) * k;
       return `<path class="route" id="r${i}" d="M${x1} ${y1}Q${(x1 + x2) / 2 + (y2 - y1) * .13} ${(y1 + y2) / 2 - (x2 - x1) * .13} ${x2} ${y2}"/>`;
     }).join('')
-    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.85)"><g><path class="body" d="M-12.500-9.500H12.500V1Q12.500 8 0 11.500-12.500 8-12.500 1z"/><path d="M-11.700-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.500">${r.name}</text><text class="rb" y="6.400">+${r.bonus}</text></g></g>`).join('')
+    + REGIONS.map((r, k) => `<g class="shield" id="s${k}" transform="translate(${SHIELD[k]}) scale(.85)"><g><path class="body" d="M-12.5-9.500H12.500V1Q12.5 8 0 11.5-12.5 8-12.5 1z"/><path d="M-11.7-8.700H11.700V-2H-11.700z" fill="${r.color}"/><text class="rn" y="-3.5">${r.name}</text><text class="rb" y="6.4">+${r.bonus}</text></g></g>`).join('')
     + PROVINCES.map(label).join('') + PROVINCES.map((p, i) => `<g class="t" id="t${i}" transform="translate(${p.x} ${p.y})"></g>`).join('') + '<g id="fx" pointer-events="none"></g>';
 }
 function showToken(p, side, n) {
@@ -431,7 +432,7 @@ const ICON = [
   '<path d="M7 27V15a11 11 0 0 1 22 0v12h-6v-9h-3v11h-4V18h-3v9z"/><path d="M4 9C8 1 28 1 32 9l-3 2C24 5 12 5 7 11z"/>',
   '<path d="M9 31c0-8 5-9 5-13l-6 3-3-4 7-9 4-2 1-4 4 4c7 2 10 9 9 25z"/>',
   '<path d="M3 26h28v3H3zM8 26l9-13 9 13h-4l-5-8-5 8z"/><path d="M14 17 27 5l2 2-13 12z"/><circle cx="29" cy="6" r="4"/><circle cx="9" cy="30" r="3"/><circle cx="26" cy="30" r="3"/>',
-  '<path d="m18 2 4.5 10.500 11.500 1-8.700 7.500 2.700 11L18 26l-10 6 2.700-11L2 13.500l11.500-1z"/>'];
+  '<path d="m18 2 4.5 10.5 11.5 1-8.7 7.5 2.7 11L18 26l-10 6 2.7-11L2 13.500l11.5-1z"/>'];
 const SOLDIER = '<path d="M13 5C13 1 25 1 25 5l-2 1h-8zM14 7h10v5l-3 3h-4l-3-3zM11 17h16l1 12h-4l-1 13h-3V31h-2v11h-3l-1-13h-4z"/><path d="M4 18h10v14c0 3-5 5-5 5s-5-2-5-5z" stroke="#fffaf0" stroke-width="1.4"/><path d="M30 3l2 5h-1.200v34h-1.600V8H28z"/>';
 function face(id, on) {
   const c = G.card(id), sets = G.cardGame(s) === 'sets';
@@ -499,18 +500,25 @@ function showOut() {
     fast = true; dlg.close(); draw();
   }, true);
 }
+// Golden laurel: the wreath and the falling leaves use the same leaf.
+const LEAF = 'M0 0Q4.5-5.5 14 0 4.5 5.5 0 0z';
+const leafAt = (x, y, turn, size = 1, fill = 'url(#gold)') => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(0)}) scale(${size})"><path d="${LEAF}" fill="${fill}" stroke="#6b470b" stroke-width=".8"/><path d="M1 0H11" stroke="#8a5f12" stroke-width=".7"/></g>`;
+const GOLD = '<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".45" stop-color="#e9b93f"/><stop offset="1" stop-color="#a87418"/></linearGradient>';
 const LAUREL = (() => {
-  const leaf = (a, r, turn) => { const x = Math.cos(a) * r, y = Math.sin(a) * r; return `<path d="M0 0Q3.500-4 10 0 3.500 4 0 0z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a * 180 / Math.PI + turn).toFixed(0)})"/>`; };
-  const half = Array.from({ length: 9 }, (_, i) => { const a = Math.PI / 2 - .25 - i * .27; return leaf(a, 31, -55) + leaf(a, 28, -125); }).join('');
-  return `<g fill="#e9b93f" stroke="#7a5410" stroke-width=".7"><path d="M4 29.500A30 30 0 0 0 23-20M-4 29.500A30 30 0 0 1-23-20" fill="none" stroke-width="1.6"/>${half}<g transform="scale(-1 1)">${half}</g></g>`;
+  const half = Array.from({ length: 12 }, (_, i) => {
+    const a = Math.PI / 2 - .2 - i * .215, d = a * 180 / Math.PI, at = r => [Math.cos(a) * r, Math.sin(a) * r], size = 1.12 - i * .03;
+    return leafAt(...at(41), d - 50, size) + leafAt(...at(38), d - 132, size) + (i % 3 === 1 ? `<circle cx="${at(47)[0].toFixed(1)}" cy="${at(47)[1].toFixed(1)}" r="2.2" fill="#c9363a" stroke="#5a0d10" stroke-width=".7"/>` : '');
+  }).join('');
+  return `<circle r="39.5" fill="none" stroke="#8a5f12" stroke-width="1.8" stroke-dasharray="218 30" transform="rotate(-68)"/>${half}<g transform="scale(-1 1)">${half}</g>
+    <g fill="#a3181d" stroke="#5a0d10" stroke-width=".8" stroke-linejoin="round"><path d="M-2 40-19 60l7-.5 3 6.500L3 43zM2 40 19 60l-7-.5-3 6.500L-3 43z"/><path d="M0 41Q-11 32-14 40T0 41Q11 32 14 40T0 41z"/><circle cy="40.5" r="3.2" fill="url(#gold)"/></g>`;
 })();
 function showWin() {
   const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral');
   const beaten = isBot(w) && people().length === 1;
   const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${sides.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
-  const petals = motion ? Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .29 % 3).toFixed(2)}s;animation-duration:${(3.2 + i % 5 * .5).toFixed(1)}s;background:${['#a3181d', '#c9363a', '#e9b93f'][i % 3]}"></i>`).join('') : '';
-  open(`<div class="triumph">${petals}<svg viewBox="-46 -44 92 82" aria-hidden="true">${LAUREL}<g transform="scale(1.75)">${token(w)}</g></svg><h2>${beaten ? 'Défaite' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div>
+const petals = motion ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
+  open(`<div class="triumph">${petals}<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg><h2>${beaten ? 'Défaite' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
     <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(who(side))}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}

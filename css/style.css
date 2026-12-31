@@ -136,24 +136,28 @@ dialog .opts button[aria-pressed=true] { background: var(--wine); color: #fff3d6
 .sum td:last-child { text-align: right; font-weight: 800; }
 .sum tr:last-child td { border: 0; font-size: 21px; font-weight: 800; color: var(--wine); }
 .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 14px; }
-dialog .card { height: 156px; padding: 8px 5px; display: grid; grid-template-rows: 1fr 42px auto; justify-items: center; align-items: center; gap: 3px; background: #fffaf0; color: var(--ink); font-size: 14px; border-radius: 9px; }
+dialog .card { height: 170px; padding: 8px 5px; display: grid; grid-template-rows: 1fr 42px auto; justify-items: center; align-items: center; gap: 3px; background: #fffaf0; color: var(--ink); font-size: 14px; border-radius: 9px; }
 .card svg { width: 100%; height: 100%; }
 dialog .card[aria-pressed=true] { box-shadow: 0 0 0 4px var(--red); }
 .pick button[aria-pressed=true] { background: var(--wine); color: #fff3d6; }
 /* Victory screen */
-.triumph { position: relative; overflow: hidden; margin: -24px -26px 14px; padding: 12px 20px 14px; text-align: center; color: var(--cream); background: radial-gradient(circle at 50% 35%, #a02a2f, #4e0f12 75%); border-bottom: 3px solid #b8892f; }
-.triumph > svg { height: 138px; display: block; margin: 0 auto; }
-.triumph h2 { color: var(--gold); font-size: 32px; margin: 4px 0; overflow-wrap: anywhere; }
+dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 2px solid #6b470b; box-shadow: 0 0 0 5px #7a4d0c55, 0 0 60px #ffd75e66, 0 20px 60px #000a; }
+.triumph { position: relative; overflow: hidden; margin: -24px -26px 0; padding: 16px 26px 14px; text-align: center; color: var(--cream); background: repeating-conic-gradient(from 0deg at 50% 42%, #ffd75e1c 0 7.500deg, #0000 0 15deg), radial-gradient(circle at 50% 42%, #b5342f, #4e0f12 72%); }
+.triumph .wreath { height: 170px; display: block; margin: 0 auto -4px; filter: drop-shadow(0 4px 8px #0008); }
+.triumph h2 { color: #ffdf7e; font-size: 33px; margin: 4px 0; overflow-wrap: anywhere; text-shadow: 0 2px 3px #0009; }
 .triumph > :not(i) { position: relative; }
-.triumph i { position: absolute; top: -16px; width: 10px; height: 13px; border-radius: 80% 10% 70% 20%; animation: petal 4s linear infinite backwards; }
-@keyframes petal { from { transform: translate(0, 0) rotate(0); } 50% { transform: translate(22px, 150px) rotate(170deg); } to { transform: translate(-8px, 310px) rotate(400deg); } }
+.triumph i { position: absolute; top: -20px; width: 22px; animation: petal 4s linear infinite backwards; }
+.triumph i svg { display: block; width: 100%; }
+@keyframes petal { from { transform: translate(0, 0) rotate(0); } 50% { transform: translate(24px, 165px) rotate(150deg); } to { transform: translate(-8px, 340px) rotate(330deg); } }
+.meander { height: 18px; margin: 0 -26px 8px; background: #e9b93f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M0 15H20V4H7V11H14M20 15H24' fill='none' stroke='%236f171b' stroke-width='2.2'/%3E%3C/svg%3E") 0 0 / 24px 18px; }
+@media (max-width: 600px) { .triumph h2 { font-size: 26px; } .triumph .wreath { height: 140px; } }
 .recap { width: 100%; border-collapse: collapse; text-align: center; }
-.recap th, .recap td { padding: 7px 6px; }
+.recap th, .recap td { padding: 5px 6px; }
 .recap tbody tr { border-top: 1px solid #d3bd8c; }
 .recap tbody th { text-align: left; font-weight: 500; }
 .recap td { font-size: 22px; font-weight: 800; line-height: 1.05; }
 .recap small { display: block; font-size: 14px; font-weight: 500; }
 .recap thead svg { width: 26px; height: 26px; display: block; margin: 0 auto 2px; }
 .recap .w { background: #e9b93f40; }
-@media (max-height: 620px) { .triumph > svg { height: 90px; } .hero { height: 90px; } }
+@media (max-height: 620px) { .triumph .wreath { height: 110px; } .hero { height: 90px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -52,6 +52,8 @@ const C4 = 261.6, G4 = 392, C5 = 523.3, E5 = 659.3, G5 = 784, vary = (f, k = .1)
 // name: [shortest wait between two, how to play it]
 export const SOUNDS = {
   place: [.05, (c, to, t) => { tone(c, to, t, { f: vary(420), end: 210, length: .11, level: .7 }); hiss(c, to, t, { f: 1800, length: .03, level: .7 }); }],
+  // The same knock played backwards: it swells and rises instead of falling away.
+  unplace: [.05, (c, to, t) => { tone(c, to, t, { f: 210, end: 440, length: .13, attack: .11, level: .7 }); hiss(c, to, t + .085, { f: 1800, length: .035, attack: .03, level: .6 }); }],
   dice: [.11, (c, to, t) => { for (let i = 0; i < 6; i++) { const at = t + i * .055 + Math.random() * .025, level = 1.8 * (1 - i * .11); hiss(c, to, at, { f: vary(2600, .25), q: 5, length: .035, level }); tone(c, to, at, { f: vary(900, .2), end: 500, length: .03, level: level * .25, type: 'triangle' }); } }],
   march: [.4, (c, to, t) => { for (let i = 0; i < 4; i++) { const at = t + i * .17; tone(c, to, at, { f: 115, end: 55, length: .14, level: .55 }); hiss(c, to, at, { f: 500, length: .06, level: .18 }); } }],
   sea: [.4, (c, to, t) => { for (let i = 0; i < 2; i++) hiss(c, to, t + i * .34, { f: 500, end: 1300, q: .7, length: .36, attack: .12, level: .8 }); tone(c, to, t, { f: 150, end: 120, length: .3, level: .07, type: 'sawtooth', attack: .08 }); }],
