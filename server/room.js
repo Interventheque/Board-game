@@ -19,12 +19,14 @@ const cleanName = (name, side) => (typeof name === 'string' ? name.replace(/\s+/
 // level: how well the robot plays, 'easy' or 'normal'. The hard one can think for more than the 10 ms of
 // computing that Cloudflare's free plan allows a Worker, so it waits for a test on the real server.
 // table: the map lies on the table on a device of its own, the board, which holds no seat. It never plays:
-// it passes on where people touch it, and sees no cards.
+// it passes on where people touch it, and sees no cards. sides, levels: around a table each side is chosen, so one
+// person can play alone against robots. The third side alone may be neutral, and at least one side is a person.
 export const BOARD = 3;
-export function createRoom(code, { third, cards, level, table } = {}) {
-  const sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
+export function createRoom(code, { third, cards, level, table, sides: asked, levels } = {}) {
+  let sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
+  if (table === true && Array.isArray(asked) && asked.length === 3 && asked.includes('human') && asked.every((kind, side) => kind === 'human' || kind === 'bot' || kind === 'neutral' && side === 2)) sides = [...asked];
   return {
-    version: 1, code, level: level === 'easy' ? 'easy' : 'normal', cards: cards === 'sets' ? 'sets' : 'soldiers',
+    version: 1, code, level: level === 'easy' ? 'easy' : 'normal', levels: sides.map((_, side) => (levels?.[side] ?? level) === 'easy' ? 'easy' : 'normal'), cards: cards === 'sets' ? 'sets' : 'soldiers',
     seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
     seq: 0, state: null, stats: null, news: [], board: table === true ? newToken() : null, placed: false,
     gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
@@ -43,23 +45,36 @@ export const seats = room => room.seats.map(({ kind, name, token }) => ({ kind, 
 const alive = s => s.sides.some((kind, side) => kind === 'human' && s.owner.includes(side));
 export const finished = room => !!room.state && room.state.phase !== 'deal' && (room.state.phase === 'over' || !alive(room.state));
 
+// A code shown on the board brings a player back to their own seat, from any phone. It works once, for 15 minutes.
+export function ticket(room, side) {
+  if (room.seats[side]?.kind !== 'human' || !room.seats[side].token) return null;
+  const key = newToken().slice(0, 16); (room.tickets ??= {})[side] = { key, until: Date.now() + 9e5 }; return key;
+}
+export function redeem(room, key) {
+  const side = [0, 1, 2].find(k => typeof key === 'string' && key && room.tickets?.[k]?.key === key && room.tickets[k].until > Date.now());
+  if (side === undefined) return null;
+  delete room.tickets[side]; return { side, token: room.seats[side].token };
+}
+
 // What one side may know: its own cards, and only how many the others hold.
 export function view(s, side) {
   const hide = list => list.map(() => null);
   return { ...s, hands: s.hands.map((hand, i) => i === side ? hand : hide(hand)), deck: hide(s.deck), discard: hide(s.discard) };
 }
 export const snapshot = (room, side) => ({
-  t: 'etat', code: room.code, level: room.level, side, table: !!room.board, seats: seats(room), seq: room.seq,
+  t: 'etat', code: room.code, level: room.level, levels: room.levels, side, table: !!room.board, seats: seats(room), seq: room.seq,
   state: room.state && view(room.state, side), stats: room.stats, news: room.news,
 });
 export const stepFor = (step, side) => ({ ...step, state: view(step.state, side) });
 
 // Empties the map for a new game. deal() is separate so that players see the empty map first.
 export function start(room, rng = random) {
-  room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards, levels: room.seats.map(() => room.level) });
+  room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards, levels: room.levels ?? room.seats.map(() => room.level) });   // a game made before levels per side has only one
   room.stats = blank(); room.news = []; room.seq++;
   for (const x of room.seats) { x.quick = x.robot = false; x.kept = null; }
 }
+// Players who share a phone place all their armies at once, so that the phone is passed only once for each.
+export const share = (room, sides) => { if (room.state && ['deal', 'setup'].includes(room.state.phase) && sides.some(k => !room.state.whole?.includes(k))) room.state = G.placeWhole(room.state, sides); };
 export const deal = (room, rng = random) => [apply(room, { type: 'deal' }, rng), ...advance(room, rng)];
 
 function apply(room, action, rng) {

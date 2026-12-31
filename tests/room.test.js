@@ -121,3 +121,36 @@ test('around a table a robot takes a seat at any time, for a while or until the 
   R.relieve(room, (side + 2) % 3, 'temp', 'normal', rng);
   assert.throws(() => R.relieve(room, other, 'temp', 'normal', rng), code('wrongPhase'), 'one person stays');
 });
+
+test('around a table one person can play alone against robots of different levels', () => {
+  const room = R.createRoom('ABCDEFGH', { table: true, sides: ['bot', 'human', 'bot'], levels: ['easy', 'normal', 'normal'] }), rng = seeded(5);
+  assert.equal(R.ready(room), false); assert.equal(R.join(room, 'Jo').side, 1); assert.equal(R.ready(room), true);
+  R.start(room, rng); R.deal(room, rng);
+  assert.deepEqual([room.state.levels[0], room.state.levels[2]], ['easy', 'normal']);
+  let turns = 0;
+  while (!R.finished(room) && turns++ < 3000) { assert.equal(room.state.turn, 1, 'robots never keep the person waiting'); R.act(room, 1, botMove(room.state), rng); }
+  assert.ok(R.finished(room));
+  for (const sides of [['bot', 'bot', 'bot'], ['neutral', 'human', 'bot'], ['human', 'x', 'bot'], ['human']]) assert.deepEqual(R.createRoom('ABCDEFGH', { table: true, sides }).seats.map(x => x.kind), ['human', 'human', 'neutral']);
+  assert.deepEqual(R.createRoom('ABCDEFGH', { sides: ['human', 'bot', 'bot'] }).seats.map(x => x.kind), ['human', 'human', 'neutral'], 'only around a table');
+});
+
+test('players who share a phone place all their armies in one turn each, and the first to place plays first', () => {
+  for (const third of ['neutral', 'human']) for (const shared of [[0, 1], [0, 1, 2]]) {
+    if (third === 'neutral' && shared.length === 3) continue;
+    const rng = seeded(7), room = R.createRoom('ABCDEFGH', { third, table: true }); while (!R.ready(room)) R.join(room, 'x');
+    R.start(room, rng); R.share(room, shared); const first = room.state.turn; R.deal(room, rng);
+    let changes = 0, before = first, n = 0;
+    while (room.state.phase === 'setup' && n++ < 200) { const s = room.state; R.act(room, s.turn, botMove(s), rng); if (room.state.turn !== before) { if (shared.includes(before) && shared.includes(room.state.turn)) changes++; before = room.state.turn; } }
+    assert.equal(room.state.phase, 'reinforce'); assert.deepEqual(room.state.pool, [0, 0, 0]); assert.equal(room.state.turn, first);
+    if (shared.length === 3 || third === 'neutral') assert.ok(changes <= shared.length, `the phone is passed ${changes} times`);
+    const sum = side => G.owned(room.state, side).reduce((t, p) => t + room.state.armies[p], 0); assert.equal(sum(0), sum(1)); assert.equal(sum(1), sum(2));
+  }
+});
+
+test('a code from the board gives one seat back, once', () => {
+  const { room } = open('neutral'), key = R.ticket(room, 1);
+  assert.equal(R.redeem(room, 'x'), null); assert.equal(R.redeem(room, undefined), null);
+  assert.deepEqual(R.redeem(room, key), { side: 1, token: room.seats[1].token });
+  assert.equal(R.redeem(room, key), null); assert.equal(R.ticket(room, 2), null, 'the neutral side has no seat');
+  assert.ok(!JSON.stringify(R.snapshot(room, 0)).includes(R.ticket(room, 0)));
+});

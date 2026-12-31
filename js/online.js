@@ -10,12 +10,14 @@
 //   ui.rolled(seq), ui.judged(seq, k)      at a table: the defender has thrown their dice; the board has compared them
 //   ui.aim(choice)               at a table, on the board: what the player to move has chosen
 //   ui.shared(side, yes)         a phone asked to play for someone whose own phone is off
+//   ui.seat(side, picture)       at a table, on the board: the code that brings a player back, or null once it is used
 //   ui.places(done)              ask each player, on the board, where they sit
 //   ui.open, ui.close, ui.esc, ui.badge    dialogs, from app.js
 import { qr } from './qr.js';
 export const BOARD = 3;   // the side of the device that shows the map of a table game
 const API = new URL('../api/', import.meta.url), KEYS = 'spqr-en-ligne';
-let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal';
+let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal', crew = { sides: ['human', 'human', 'neutral'], levels: ['normal', 'normal', 'normal'] };
+try { const o = JSON.parse(localStorage.getItem('spqr-table')); if (o?.sides?.length === 3 && o?.levels?.length === 3) crew = o; } catch {}
 
 // Keys of the seats this device holds, newest first: [{ code, token }]
 const keys = () => { try { const l = JSON.parse(localStorage.getItem(KEYS)); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -30,6 +32,7 @@ const inviteLink = code => address(`?partie=${code}`);
 const showCode = code => `${code.slice(0, 4)} ${code.slice(4)}`;
 // Accepts a code, an invitation link or a personal link.
 export function readLink(text) {
+  const place = /place=([A-Z0-9]{8})\.([0-9a-f]{16})/.exec(text); if (place) return { code: place[1], key: place[2] };
   const own = /retour=([A-Z0-9]{8})\.([0-9a-f]{32})/.exec(text); if (own) return { code: own[1], token: own[2] };
   const code = (/partie=([A-Za-z0-9]{8})/.exec(text)?.[1] ?? text.replace(/[\s-]/g, '')).toUpperCase();
   return /^[A-Z0-9]{8}$/.test(code) ? { code } : null;
@@ -42,6 +45,7 @@ async function call(path, data) {
 }
 const TROUBLE = {
   network: 'Le serveur ne répond pas. Vérifiez la connexion Internet et réessayez.', busy: 'Le serveur n’a pas pu créer la partie. Réessayez.',
+  used: 'Ce code a déjà servi ou a expiré. Affichez-en un nouveau sur l’iPad de la table : Menu, Joueurs.',
   unknown: 'Cette partie n’existe pas ou n’existe plus. Vérifiez le code.', code: 'Le code a 8 lettres et chiffres. Vous pouvez aussi coller le lien reçu.',
   full: 'Toutes les places sont prises. Si l’une d’elles est la vôtre, ouvrez votre lien personnel : il est dans le Menu de l’appareil où vous avez commencé.',
 };
@@ -91,7 +95,7 @@ class Game {
     if (m.t === 'etat') {
       this.table = !!m.table;
       const same = this.started && m.seq === this.seq && m.side === this.side; if (m.held) this.held = m.held;
-      Object.assign(this, { online: true, tries: 0, waiting: false, side: m.side, seats: m.seats, level: m.level });
+      Object.assign(this, { online: true, tries: 0, waiting: false, side: m.side, seats: m.seats, level: m.level, levels: m.levels });
       if (!m.state) return lobby();
       if (same) return ui.steady();
       this.seq = m.seq; this.inbox = []; this.started = true;
@@ -107,6 +111,7 @@ class Game {
       if (next < Infinity) this.soon = setTimeout(() => ui.status(), next - Date.now() + 500);
       return this.started ? ui.status() : undefined;
     }
+    if (m.t === 'place') ui.seat(m.side, m.key && qr(address(`?place=${this.code}.${m.key}`)));
     if (m.t === 'refus') { this.waiting = false; ui.refused(m.code); }
     if (m.t === 'partage') { if (m.token) this.hold(m.token); ui.shared(m.side, !!m.token); }
     if (m.t === 'repris') {
@@ -158,26 +163,49 @@ const readName = () => { name = document.getElementById('me')?.value.trim() ?? n
 const LEVELS = { easy: 'Facile', normal: 'Normal' };
 const THIRD = { human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'], bot: ['Robot', 'Deux joueurs contre un robot.'], neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'] };
 const tableHelp = 'Posez cet iPad à plat au milieu de la table : il montre seulement la carte. Chaque joueur prend son téléphone, avec ses boutons et ses cartes.';
+// Who plays around the table: one person is enough, robots or the Neutres take the other sides.
+function showTable() {
+  const kinds = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' }, people = crew.sides.filter(x => x === 'human').length;
+  const seg = list => `<div class="seg">${list.map(([data, on, title, off]) => `<button ${data} aria-pressed="${on}" ${off ? 'disabled' : ''}>${title}</button>`).join('')}</div>`;
+  ui.open(`<h2>Mode table</h2><p>${tableHelp}</p><h3>Qui joue ?</h3><ul class="folk crew">${crew.sides.map((kind, side) => `<li>${ui.badge(side)}<span>${seg(Object.entries(kinds).filter(([k]) => k !== 'neutral' || side === 2).map(([k, title]) => [`data-side="${side}" data-kind="${k}"`, k === kind, title, kind === 'human' && k !== 'human' && people === 1]))}</span>${kind === 'bot' ? seg(Object.entries(LEVELS).map(([k, title]) => [`data-side="${side}" data-level="${k}"`, crew.levels[side] === k, title])) : ''}</li>`).join('')}</ul>
+    <p>${people === 1 ? 'Vous jouez seul. Il faut un seul téléphone.' : `${people} joueurs, chacun avec son téléphone.`}</p>
+    <div class="row"><button class="gold" data-do="create" style="flex:1">Préparer la table</button></div><div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
+    if (d.kind) crew.sides[+d.side] = d.kind;
+    if (d.level) crew.levels[+d.side] = d.level;
+    if (d.kind || d.level) { try { localStorage.setItem('spqr-table', JSON.stringify(crew)); } catch {} return showTable(); }
+    if (d.do === 'back') return ui.leave();
+    b.disabled = true;
+    const r = await call('parties', { ...crew, cards: ui.cards(), table: true });
+    r.error ? trouble(r.error, showTable) : enter(r.code, r.token);
+  }, true);
+}
 export function showOnline(table = false) {
+  if (table) return showTable();
   const typed = document.getElementById('code')?.value ?? '';
-  ui.open(`<h2>${table ? 'Mode table' : 'Jouer en ligne'}</h2><p>${table ? tableHelp : 'Chacun joue sur son propre appareil. Vos cartes restent secrètes.'}</p>${table ? '' : nameField()}
+  ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes.</p>${nameField()}
     <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
     ${third === 'bot' ? `<h3>Niveau du robot</h3><div class="seg">${Object.entries(LEVELS).map(([k, title]) => `<button data-level="${k}" aria-pressed="${k === level}">${title}</button>`).join('')}</div>` : ''}
-    <div class="row"><button class="gold" data-do="create" style="flex:1">${table ? 'Préparer la table' : 'Créer une partie'}</button></div>
-    ${table ? '' : `<h3>Vous avez reçu un code ou un lien ?</h3><div class="join"><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code de la partie" aria-label="Code ou lien de la partie" value="${ui.esc(typed)}"><button data-do="join">Rejoindre</button></div>`}
+    <div class="row"><button class="gold" data-do="create" style="flex:1">Créer une partie</button></div>
+    <h3>Vous avez reçu un code ou un lien ?</h3><div class="join"><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code de la partie" aria-label="Code ou lien de la partie" value="${ui.esc(typed)}"><button data-do="join">Rejoindre</button></div>
     <div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
-    if (d.third) { third = d.third; return showOnline(table); }
-    if (d.level) { level = d.level; return showOnline(table); }
+    if (d.third) { third = d.third; return showOnline(); }
+    if (d.level) { level = d.level; return showOnline(); }
     if (d.do === 'back') return ui.leave();
     if (d.do === 'join') { const link = readLink(document.getElementById('code').value); return link ? follow(link) : trouble('code'); }
     b.disabled = true;
-    const r = await call('parties', { name, third, level, cards: ui.cards(), table });
-    r.error ? trouble(r.error, () => showOnline(table)) : enter(r.code, r.token);
+    const r = await call('parties', { name, third, level, cards: ui.cards() });
+    r.error ? trouble(r.error, () => showOnline()) : enter(r.code, r.token);
   }, true);
 }
 // Opens a game: straight in with a key, otherwise by taking a free seat.
-async function follow({ code, token }) {
+async function follow({ code, token, key }) {
+  if (key) {
+    const seat = await call(`parties/${code}/place`, { key }); if (seat.error) return trouble(seat.error);
+    // This phone may already hold another seat of the same game: it then plays both.
+    const mine = keys().find(k => k.code === code), rest = mine ? [mine.token, ...(mine.with ?? [])].filter(t => t !== seat.token) : [];
+    history.replaceState(null, '', location.pathname); return enter(code, seat.token, rest);
+  }
   const own = keys().find(k => k.code === code); if (!token && own) return enter(code, own.token, own.with);
   if (token) return enter(code, token);
   const r = await call(`parties/${code}`);
@@ -204,9 +232,9 @@ async function share(url, title, button) {
 const linkBox = '<input type="text" id="link" readonly hidden aria-label="Lien à copier" style="margin-top:12px">';
 function lobby() {
   const { code, seats, side } = game;
-  const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
+  const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.levels?.[i] ?? game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
   if (side === BOARD && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
-  if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><div class="table-lobby">${qr(inviteLink(code))}<div><p>Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
+  if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><div class="table-lobby">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
     <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), 'Partie de SPQR', b) : quit(d), true);
   if (game.table) return ui.open(`<h2>Vous êtes à la table</h2><p>${seats.every(x => x.taken) ? 'Regardez l’iPad : chacun y touche sa place.' : 'En attente des autres joueurs.'}</p><ul class="who">${people}</ul>
     <div class="row">${seats.some(x => !x.taken) ? '<button data-do="add">Ajouter un joueur sur ce téléphone</button>' : ''}<button data-do="quit">Quitter</button></div>`, d => d.do === 'add' ? addPlayer() : quit(d), true);
@@ -236,7 +264,7 @@ export function showDevice(back) {
 // Looks for a server. On GitHub Pages there is none, and online play stays hidden.
 export async function init(hooks) {
   ui = hooks;
-  const link = readLink(location.hash) ?? (location.search.includes('partie=') ? readLink(location.search) : null);
+  const link = readLink(location.hash) ?? (/partie=|place=/.test(location.search) ? readLink(location.search) : null);
   server = (await call('etat')).online === true;
   if (server && link) { if (link.token) history.replaceState(null, '', location.pathname); follow(link); }
   else if (server) ui.found();

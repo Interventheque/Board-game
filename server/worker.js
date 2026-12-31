@@ -31,7 +31,7 @@ export default {
     if (!R.CODE.test(code)) return json({ error: 'unknown' }, 404);
     const room = env.PARTIES.getByName(code);
     if (more === 'ws') return request.headers.get('upgrade') === 'websocket' ? room.fetch(request) : json({ error: 'notFound' }, 426);
-    const answer = more === 'rejoindre' && post ? await room.join((await body(request)).name) : !more ? await room.info() : { error: 'notFound' };
+    const answer = more === 'place' && post ? await room.redeem((await body(request)).key) : more === 'rejoindre' && post ? await room.join((await body(request)).name) : !more ? await room.info() : { error: 'notFound' };
     return json(answer, answer.error ? answer.error === 'full' ? 409 : 404 : 200);
   },
 };
@@ -68,8 +68,14 @@ export class Partie extends DurableObject {
     this.save(); this.everyone(side => R.snapshot(this.room, side));
     return { code: this.room.code, ...seat };
   }
+  redeem(key) {
+    const seat = this.room && R.redeem(this.room, key); if (!seat) return { error: 'used' };
+    this.save(); for (const x of this.players()) if (x.side === R.BOARD) try { x.ws.send(JSON.stringify({ t: 'place', side: seat.side, key: null })); } catch {}
+    return { code: this.room.code, ...seat };
+  }
   begin() {
     R.start(this.room);
+    for (const x of this.players()) if (x.held.length) R.share(this.room, [x.side, ...x.held]);
     const empty = [0, 1, 2, R.BOARD].map(side => structuredClone(R.snapshot(this.room, side))), steps = R.deal(this.room);
     this.save();
     this.everyone(side => empty[side]); this.show(steps);
@@ -117,6 +123,7 @@ export class Partie extends DurableObject {
       ws.serializeAttachment({ side, held, at: Date.now() });
       const back = !!room.seats[side]?.robot && !room.seats[side].kept;
       for (const k of [side, ...held]) if (room.seats[k] && (room.seats[k].robot || room.gone[k] !== null)) { if (!room.seats[k].kept) room.seats[k].robot = false; room.gone[k] = null; this.save(); }
+      if (held.length) R.share(room, [side, ...held]);
       // Someone back on their own phone takes their seat back from the one who shared.
       if (!held.length) for (const x of this.players(ws)) if (x.held.length && (x.side === side || x.held.includes(side))) try { x.ws.send(JSON.stringify({ t: 'repris', side })); } catch {}
       // The game begins when the last player to join is really connected.
@@ -153,6 +160,7 @@ export class Partie extends DurableObject {
       const seat = this.room.seats[m.side], free = seat?.kind === 'human' && seat.token && m.side !== side && this.away(m.side) !== null;
       ws.send(JSON.stringify(free ? { t: 'partage', side: m.side, token: seat.token } : { t: 'partage', side: m.side, token: null })); return true;
     }
+    if (m.t === 'place' && onBoard) { const key = R.ticket(this.room, m.side); this.save(); ws.send(JSON.stringify({ t: 'place', side: m.side, key })); return true; }
     // Only the board puts a robot on a seat. The player may take back a seat that was only lent.
     if (m.t === 'relaie') {
       const how = onBoard ? m.how : null, mine = onBoard || side === m.side;

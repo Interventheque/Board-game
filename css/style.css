@@ -1,6 +1,9 @@
 * { box-sizing: border-box; min-width: 0; }
 :root { --gold: #f0c65a; --wine: #6f171b; --cream: #fbf1d9; --ink: #2b1a12; --red: #a3181d; --blue: #1a4a94; --stone: #ece4d2; }
+/* The map goes to the very edges of the screen, under the clock and the home bar; panels and buttons stay clear of them. */
+:root { --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); background: #0d3049; }
 html, body { height: 100%; }
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
 body { margin: 0; color-scheme: dark; background: #0d3049; color: var(--cream); font: 500 17px/1.35 "Alegreya Sans", Optima, sans-serif; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 h1, h2, h3 { font-family: Cinzel, Georgia, serif; line-height: 1.1; margin: 0; }
 p { margin: 0; }
@@ -14,7 +17,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #game { position: fixed; inset: 0; overflow: hidden; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 #hud, #act { position: absolute; background: linear-gradient(#7d1b20, #5a1115); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 6px 22px #0009; padding: 10px 12px; }
-#hud { top: 8px; right: 8px; width: min(760px, 57.6vw); display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 10px 14px; padding: 8px 12px 11px; border: 3px solid var(--side, var(--gold)); box-shadow: 0 0 0 1.5px var(--gold), 0 6px 22px #0009; transition: border-color .3s; }
+#hud { top: calc(8px + var(--t)); right: calc(8px + var(--r)); width: min(760px, 57.6vw); display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 10px 14px; padding: 8px 12px 11px; border: 3px solid var(--side, var(--gold)); box-shadow: 0 0 0 1.5px var(--gold), 0 6px 22px #0009; transition: border-color .3s; }
 .head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .spqr { font: 700 25px/1 Cinzel, Georgia, serif; letter-spacing: .06em; color: var(--gold); padding-left: 2px; }
 #scores { display: flex; min-width: 0; }
@@ -43,10 +46,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #menu, #back, #undo { width: 48px; padding: 8px 10px; line-height: 0; }
 #menu svg, #back svg, #undo svg { width: 100%; }
 #cards { display: flex; align-items: center; gap: 6px; padding-inline: 11px; font-size: 18px; } #cards svg { flex: none; width: 16px; height: 22px; } #cards[aria-label=Résumé] svg { display: none; }
-#act { left: 8px; bottom: 8px; width: min(400px, 36vw); display: grid; gap: 8px; }
+#act { left: calc(8px + var(--l)); bottom: calc(8px + var(--b)); width: min(400px, 36vw); display: grid; gap: 8px; }
 #act.right { left: auto; right: 8px; }
-#zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
-#act.right:not([hidden]) ~ #zoom { right: auto; left: 8px; }
+#zoom { position: absolute; right: calc(8px + var(--r)); bottom: calc(8px + var(--b)); display: flex; gap: 6px; }
+#act.right:not([hidden]) ~ #zoom { right: auto; left: calc(8px + var(--l)); }
 #zoom button { width: 46px; padding: 10px; line-height: 0; background: #5a1115e0; }
 #zoom button:disabled { opacity: .55; color: #fbf1d966; }
 #zoom svg { width: 100%; }
@@ -69,11 +72,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 
 /* Portrait and phones: map on top, panels below. */
 @media (max-aspect-ratio: 129/100) {
-  #game { position: static; min-height: 100vh; overflow: visible; display: grid; gap: 8px; align-content: start; padding-bottom: 12px; }
+  #game { position: static; min-height: 100vh; overflow: visible; display: grid; gap: 8px; align-content: start; padding: var(--t) 0 calc(12px + var(--b)); }
   #map, #hud, #act { position: static; }
   #map { height: calc(100vw * 280 / 386); touch-action: pan-y; }
   #map.zoomed { touch-action: none; }
-  #zoom, #act.right:not([hidden]) ~ #zoom { left: 6px; right: auto; bottom: auto; top: calc(100vw * 280 / 386 - 52px); }
+  #zoom, #act.right:not([hidden]) ~ #zoom { left: 6px; right: auto; bottom: auto; top: calc(100vw * 280 / 386 - 52px + var(--t)); }
   #hud, #act { width: auto; margin-inline: 8px; }
 }
 /* Narrow: the numbers go under the names, then the buttons under the steps. */
@@ -254,7 +257,7 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 .board #game::after { content: ''; position: absolute; inset: 0; border: 10px solid var(--side); box-shadow: inset 0 0 0 2.5px var(--gold); pointer-events: none; transition: border-color .5s; }
 .board .t { transition: transform .55s ease-in-out, opacity .15s; } .board .nm, .board .shield { transition: transform .55s ease-in-out; }
 .board .still .t, .board .still .nm, .board .still .shield { transition: none; }
-#tools { right: 26px; top: 26px; display: flex; gap: 8px; }
+#tools { right: calc(26px + var(--r)); top: calc(26px + var(--t)); display: flex; gap: 8px; }
 #tools button { display: flex; align-items: center; gap: 8px; min-height: 48px; background: #5a1115e0; } #tools svg { width: 24px; height: 24px; } #menu2 { padding-inline: 11px; }
 #say, .board #act:not([hidden]) { left: var(--x); top: var(--y); right: auto; bottom: auto; width: 230px; margin: 0; transform: translate(-50%, -50%) rotate(var(--turn)); padding: 12px 14px; text-align: center; line-height: 1.2; background: #5a1115f0; border: 2px solid var(--gold); border-radius: 10px; pointer-events: none; }
 #seats { inset: 0; z-index: 3; background: #081a28c4; }
@@ -322,3 +325,9 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 /* Around a table: who plays, and which seats a robot holds. */
 .folk { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
 .folk li { display: flex; align-items: center; gap: 12px; } .folk svg { width: 34px; height: 34px; flex: none; } .folk span { flex: 1; } .folk b { display: block; }
+.crew .seg { margin: 0; } .crew li { flex-wrap: wrap; min-height: 48px; }
+#say button { pointer-events: auto; margin-top: 10px; width: 100%; min-height: 46px; } .folk button { flex: none; }
+@media (max-width: 560px) { .folk li { flex-wrap: wrap; } }
+/* An iPad held upright, or a map turned across the screen, shows more land than was painted: its mirror goes on, off the lit map. */
+body:not(.board) .beyond { display: none; }
+@media (max-aspect-ratio: 1/1) { .board[data-quarter="3"] #tools { right: auto; left: calc(26px + var(--l)); } }   /* clear of the shield of Oriens */
