@@ -31,7 +31,7 @@ const file = name => new URL(`../img/${name}.webp`, import.meta.url).href;
 // Rows of the ship: at rest, then the four times of a stroke of the oars.
 const STEPS = [1, 0, 2, 0], READY = 3, THRUST = 4, REACH = 5;
 const PIECES = {
-  soldat: { w: 200, h: 250, cx: 1.6, cz: 15.5, span: 34, rows: 6, size: 32, half: 6 },
+  soldat: { w: 340, h: 250, cx: 1.6, cz: 15.5, span: 57.8, rows: 6, size: 54.4, half: 6 },
   bateau: { w: 280, h: 252, cx: 1, cz: 12, span: 52, rows: 5, bow: 19.5, size: 46 },
   // At rest, arm pulled back, arm going up, arm against the bar.
   catapulte: { w: 260, h: 216, cx: 1, cz: 12, span: 46, rows: 4, size: 41, reach: 1, height: 24.9 },
