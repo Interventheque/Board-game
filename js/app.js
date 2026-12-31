@@ -63,7 +63,7 @@ function setLoud(value) {
   loud = value; setSound(loud);
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
-function stopScene() { clearTimeout(planTimer); plan = null; scene.cancel(); setBusy(false); marched = ''; }
+function stopScene() { clearTimeout(planTimer); plan = trail = null; scene.cancel(); setBusy(false); marched = ''; }
 
 // ---------- playing a move
 function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, news, stats })); } catch {} }
@@ -100,8 +100,9 @@ function show(result, type) {
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
   const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
   const now = s, before = s.armies;
+  trail = fight.conquered && !plan && carriesOn(result.state, fight.to) ? fight.to : null;
   zoom.reveal([fight.from, fight.to].map(p => PROVINCES[p])).then(() => s === now && busy && scene.playBattle(fight, attacker, before, {
-    keep: !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
+    keep: trail !== null || !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
     pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
@@ -188,13 +189,25 @@ function drawPlan() {
   $('stops').innerHTML = plan.path.map((p, i) => `<g transform="translate(${PROVINCES[p].x + 8.5} ${PROVINCES[p].y - 8.5})"><circle r="4.6"/><text y="2.3">${i + 1 + (plan.taken ?? 0)}</text></g>`).join('');
 }
 // ---------- computer players: one move at a time, slowly enough to follow
+// A robot decides one attack at a time. When the next one starts from the province it just took, its piece
+// stays on the map and goes on, as in a campaign. trail: the province where that piece waits.
+let trail = null;
+function carriesOn(state, at) {
+  if (net) { const next = net.inbox.filter(x => x.type !== 'occupy')[0]?.events.find(e => e.type === 'battle'); return next?.from === at; }
+  if (!isBot(state.turn) || state.turn !== s.turn) return false;
+  const after = state.phase === 'occupy' ? G.play(state, botMove(state)).state : state;
+  if (after.phase !== 'attack') return false;
+  const next = botMove(after); return next.type === 'attack' && next.from === at;
+}
+// The piece that waits leaves when the next move is not the one it waited for.
+function endTrail(type, start) { if (trail !== null && type !== 'occupy' && !(type === 'attack' && start === trail)) { trail = null; scene.release(); } }
 function wakeBot() {
   clearTimeout(botTimer);
   if (net) return nextStep();
   if (!s || busy || dlg.open || hidden.size || s.phase === 'over' || s.phase === 'deal' || !isBot(s.turn)) return;
   botTimer = setTimeout(playBot, fast ? 90 : thinking());
 }
-const thinking = () => ({ setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 })[s.phase] ?? 0;
+const thinking = () => trail !== null ? 220 : ({ setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 })[s.phase] ?? 0;
 // ---------- online: show the moves that came from the server, one at a time
 let later = [];   // armies tapped while the server was answering
 function nextStep() {
@@ -210,7 +223,7 @@ function nextStep() {
     show(step, step.type);
     if (won && s.phase === 'attack' && !plan) attackFrom(won);
   };
-  const fight = step.events.find(e => e.type === 'battle');
+  const fight = step.events.find(e => e.type === 'battle'); endTrail(fight ? 'attack' : step.type, fight?.from);
   if (fight && !mine && (from !== fight.from || to !== fight.to)) {
     botTimer = setTimeout(() => {
       battle = null; from = fight.from; to = fight.to; note = `${name(from)} attaque ${name(to)}.`; draw(false);
@@ -249,9 +262,9 @@ function endPlan() {
   if (!plan?.running) return false;
   clearTimeout(planTimer); plan = null; from = to = null; scene.release(); return true;
 }
-function fresh() { held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); }
+function fresh() { trail = held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); }
 function playBot() {
-  const a = botMove(s);
+  const a = botMove(s); endTrail(a.type, a.from);
   // Show who attacks whom before the dice are rolled.
   if (a.type === 'attack' && (from !== a.from || to !== a.to)) {
     battle = null; from = a.from; to = a.to; note = `${name(a.from)} attaque ${name(a.to)}.`; draw(false);

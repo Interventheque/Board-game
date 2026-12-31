@@ -81,3 +81,18 @@ test('a robot takes back a region that was just broken, the better the more, but
   console.log('region taken back, of 70:', back); assert.ok(back.easy < back.normal && back.normal < back.hard);
   for (const level of ['normal', 'hard']) for (let i = 0; i < 35; i++) assert.equal(broken(level, 20, i).tries, 0);
 });
+test('the hard robot puts neutral armies in front of a stack that gathers', () => {
+  let near = 0, all = 0;
+  for (let i = 0; i < 60; i++) {
+    const rng = seeded(900 + i); let s = G.play(G.newGame(rng, { sides: ['human', 'bot', 'neutral'], levels: [null, 'hard', null] }), { type: 'deal' }, rng).state;
+    // The person piles everything up in one province with a neutral one beside it.
+    const at = G.owned(s, 0).find(p => G.NEIGHBOURS[p].some(q => s.owner[q] === 2));
+    while (s.phase === 'setup') {
+      const least = G.owned(s, 2).reduce((a, b) => s.armies[a] <= s.armies[b] ? a : b), robot = s.turn === 1 && !s.step.own;
+      const a = s.turn === 0 ? { type: 'place', p: s.step.own ? at : least } : botMove(s, rng);
+      if (robot) { all++; near += G.NEIGHBOURS[at].includes(a.p); }
+      s = G.play(s, a, rng).state;
+    }
+  }
+  assert.ok(near / all > .75, `${near} of ${all}`);
+});

@@ -7,7 +7,7 @@ import { odds, chooseCards, regionWish } from './bot.js';
 
 const REGION = PROVINCES.map(p => p.region), IN = REGIONS.map((_, r) => PROVINCES.map((_, p) => p).filter(p => REGION[p] === r));
 const AROUND = IN.map((list, r) => [...new Set(list.flatMap(p => G.NEIGHBOURS[p]))].filter(p => REGION[p] !== r));
-export const T = { horizon: 3.5, risk: .75, provRisk: .5, inner: .65, card: 2.5, gain: .012, nodes: 700, deep: 9, growth: .6, block: 1.4, rival: .3, aim: 2, mass: .1, watch: .1, hope: 1, regain: 1, grudge: .5 };
+export const T = { horizon: 3.5, risk: .75, provRisk: .5, inner: .65, card: 2.5, gain: .012, nodes: 700, deep: 9, growth: .6, block: 1.4, rival: .3, aim: 2, mass: .1, watch: .1, hope: 1, regain: 1, grudge: .5, read: 1.5, gate: 3, wall: .3, far: .5, self: .5 };
 
 // A region that was just broken comes first. If taking it back is too risky, a region of whoever broke it is the next best thing.
 const weight = (s, me, o, r) => o === me ? 1 + (s.memory.lost.includes(r) ? T.regain : 0) : 1 + (s.memory.by.has(o) ? T.grudge : 0);
@@ -128,11 +128,31 @@ export function hardMove(s) {
 function setup(s, me) {
   const wish = regionWish(s, me), top = (list, score) => list.reduce((b, p) => { const v = score(p); return !b || v > b.v ? { p, v } : b; }, null).p;
   const others = [0, 1, 2].filter(o => o !== me && G.isPlaying(s, o)), theirs = others.map(o => regionWish(s, o));
-  if (!s.step.own) return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), p => Math.max(...theirs.map(x => x[REGION[p]])) - T.block * wish[REGION[p]] - .15 * s.armies[p]) };
+  if (!s.step.own) return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), neutralWall(s, me, others[0], wish, theirs[0])) };
   const aims = wish.map((w, r) => [w - T.rival * Math.max(...theirs.map(x => x[r])), r]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
   return { type: 'place', p: top(front(s, me), p => {
     const near = r => REGION[p] === r ? 1 : G.targets(s, p).some(q => REGION[q] === r) ? .6 : 0;
     const enemies = G.targets(s, p).reduce((t, q) => t + (others.includes(s.owner[q]) ? s.armies[q] : 0), 0);
     return T.aim * (near(aims[0]) + .5 * near(aims[1])) + 5 * wish[REGION[p]] + T.mass * Math.min(8, s.armies[p]) + .8 * G.targets(s, p).filter(q => aims.includes(REGION[q])).length + T.watch * Math.min(8, enemies);
   }) };
+}
+
+// Where a neutral army hurts the other side most. Read again at every placement, so the wall follows a change of plan.
+function neutralWall(s, me, foe, wish, theirs) {
+  // The region it is after: what it held from the deal, and above all where it has been gathering armies since.
+  const extra = (o, r) => IN[r].concat(AROUND[r]).reduce((t, p) => t + (s.owner[p] === o ? s.armies[p] - 1 : 0) * (REGION[p] === r ? 1 : .7), 0);
+  const total = o => Math.max(6, G.owned(s, o).reduce((t, p) => t + s.armies[p] - 1, 0));
+  const plan = REGIONS.map((_, r) => theirs[r] + T.read * extra(foe, r) / total(foe) * theirs[r]), target = plan.indexOf(Math.max(...plan));
+  const stack = (o, p) => Math.max(0, ...G.NEIGHBOURS[p].map(q => s.owner[q] === o ? s.armies[q] - 1 : 0));
+  const neutral = G.owned(s, s.sides.indexOf('neutral')), big = Math.max(...G.owned(s, foe).map(p => s.armies[p] - 1)), gathered = big > total(foe) / 3;
+  // Once armies gather in one place, only a wall right in front of them counts. Before that: inside the target,
+  // or beside it when no neutral province is inside.
+  const front = p => stack(foe, p) === big, near = gathered && neutral.some(front), inside = neutral.some(p => REGION[p] === target);
+  const way = p => near ? +front(p) * (REGION[p] === target || !neutral.some(q => front(q) && REGION[q] === target) ? 1 : T.far)
+    : REGION[p] === target ? 1 : !inside && AROUND[target].includes(p) ? T.far : 0;
+  return p => {
+    const w = way(p);
+    return plan[REGION[p]] + w * (T.gate * stack(foe, p) / total(foe) + T.wall * Math.min(10, s.armies[p]) / 5) - (w ? 0 : .15 * s.armies[p])
+      - T.block * wish[REGION[p]] - T.self * stack(me, p) / total(me);
+  };
 }
