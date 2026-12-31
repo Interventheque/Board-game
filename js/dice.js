@@ -3,17 +3,17 @@
 // are the faces numbered, so that each die stops on the number it must show.
 // Without WebGL 2, cast() gives null and the flat dice of the panel are used instead.
 const HALF = .5, ROUND = .13, GRAVITY = 42, ROLL = 1000, STEP = 1 / 240;
-const UP = 66 * Math.PI / 180, SIN = Math.sin(UP), COS = Math.cos(UP), FAR = 17;   // how high the viewer stands
+const UP = 66 * Math.PI / 180, SIN = Math.sin(UP), COS = Math.cos(UP), EYE = [SIN, COS, 17];   // how high the viewer stands, and how far
 const LIGHT = [-.5, .42, .76];   // from the upper left, like the map and its pieces
 
 // ---------- turning: quaternions as [w, x, y, z]
 export const mul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
-const unit = q => { const n = Math.hypot(...q); return q.map(x => x / n); };
-const about = (axis, angle) => { const n = Math.hypot(...axis), k = Math.sin(angle / 2) / n; return [Math.cos(angle / 2), axis[0] * k, axis[1] * k, axis[2] * k]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = q => { const n = Math.hypot(...q); return q.map(x => x / n); };
+export const about = (axis, angle) => { const n = Math.hypot(...axis), k = Math.sin(angle / 2) / n; return [Math.cos(angle / 2), axis[0] * k, axis[1] * k, axis[2] * k]; };
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a.reduce((t, x, i) => t + x * b[i], 0);
 export const turn = (q, v) => { const u = [q[1], q[2], q[3]], t = cross(u, v).map(x => 2 * x), c = cross(u, t); return v.map((x, i) => x + q[0] * t[i] + c[i]); };
-const slerp = (a, b, k) => { let d = dot(a, b); const s = d < 0 ? -1 : 1; d = Math.min(1, d * s); const w = Math.acos(d); if (w < 1e-3) return b; const m = Math.sin((1 - k) * w) / Math.sin(w), n = Math.sin(k * w) / Math.sin(w) * s; return a.map((x, i) => x * m + b[i] * n); };
+export const slerp = (a, b, k) => { let d = dot(a, b); const s = d < 0 ? -1 : 1; d = Math.min(1, d * s); const w = Math.acos(d); if (w < 1e-3) return b; const m = Math.sin((1 - k) * w) / Math.sin(w), n = Math.sin(k * w) / Math.sin(w) * s; return a.map((x, i) => x * m + b[i] * n); };
 // The 24 ways a cube can lie square on the table, and where each number is on a die: opposite faces add up to 7.
 export const FLAT = []; for (const first of [[1, 0, 0, 0], about([1, 0, 0], Math.PI / 2), about([1, 0, 0], Math.PI), about([1, 0, 0], -Math.PI / 2), about([0, 1, 0], Math.PI / 2), about([0, 1, 0], -Math.PI / 2)]) for (let k = 0; k < 4; k++) FLAT.push(mul(about([0, 0, 1], k * Math.PI / 2), first));
 export const FACE = [null, [0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
@@ -25,15 +25,10 @@ export const numbering = (flat, n) => { const top = turn([flat[0], -flat[1], -fl
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1]);
 
 // ---------- the throw
-export function tumble(sides, dir, random) {
-  const across = [-dir[1], dir[0]], any = n => (random() - .5) * n;
-  const dice = sides.map((side, i) => {
-    const s = side ? -1 : 1, lane = (sides.slice(0, i).filter(x => x === side).length - (sides.filter(x => x === side).length - 1) / 2) * 1.35 + any(.3), back = 4.3 + random() * .9;
-    const speed = 8.6 + random() * 1.8, w = 9 + random() * 7;
-    return { p: [-dir[0] * back * s + across[0] * lane, -dir[1] * back * s + across[1] * lane, 1.5 + random() * .9], v: [dir[0] * speed * s + any(1.2) - across[0] * lane * .8, dir[1] * speed * s + any(1.2) - across[1] * lane * .8, any(1.5)],
-      q: unit([any(2), any(2), any(2), any(2)]), w: [-dir[1] * s * w + any(5), dir[0] * s * w + any(5), any(8)] };
-  });
-  const frames = [], hits = [], steps = Math.round(ROLL / 1000 / STEP);
+// Moves the dice for a while: { p, v, q, w } each, changed in place. rocks: dice that already lie there and do not move.
+// frames: where they are, 120 times a second; hits: the bounces, for the sounds.
+export function simulate(dice, ms, random, rocks = []) {
+  const any = n => (random() - .5) * n, frames = [], hits = [], steps = Math.round(ms / 1000 / STEP);
   for (let n = 0; n <= steps; n++) {
     if (n % 2 === 0) frames.push(dice.map(d => ({ p: [...d.p], q: [...d.q] })));
     const at = n * STEP * 1000;
@@ -59,12 +54,28 @@ export function tumble(sides, dir, random) {
       a.p = a.p.map((x, y) => x + u[y] * out); b.p = b.p.map((x, y) => x - u[y] * out);
       if (v < 0) { const j = -.72 * v; a.v = a.v.map((x, y) => x + u[y] * j); b.v = b.v.map((x, y) => x - u[y] * j); a.w[2] += any(4); b.w[2] += any(4); if (j > .7) hits.push({ at, force: Math.min(1, j / 4), knock: true }); }
     }
+    for (const d of dice) for (const at0 of rocks) {
+      const m = d.p.map((x, y) => x - at0[y]), far = Math.hypot(...m) || 1; if (far > 1.24) continue;
+      const u = m.map(x => x / far), v = dot(d.v, u); d.p = d.p.map((x, y) => x + u[y] * (1.24 - far) * .4);
+      if (v < 0) { d.v = d.v.map((x, y) => x - u[y] * v * 1.4); if (v < -.7) hits.push({ at, force: Math.min(1, -v / 5), knock: true }); }
+    }
     for (const d of dice) {
       d.p = d.p.map((x, i) => x + d.v[i] * STEP);
       const w = Math.hypot(...d.w); if (w > 1e-4) d.q = unit(mul(about(d.w, w * STEP), d.q));
       d.w = d.w.map(x => x * (1 - 1.1 * STEP));
     }
   }
+  return { frames, hits };
+}
+export function tumble(sides, dir, random) {
+  const across = [-dir[1], dir[0]], any = n => (random() - .5) * n;
+  const dice = sides.map((side, i) => {
+    const s = side ? -1 : 1, lane = (sides.slice(0, i).filter(x => x === side).length - (sides.filter(x => x === side).length - 1) / 2) * 1.35 + any(.3), back = 4.3 + random() * .9;
+    const speed = 8.6 + random() * 1.8, w = 9 + random() * 7;
+    return { p: [-dir[0] * back * s + across[0] * lane, -dir[1] * back * s + across[1] * lane, 1.5 + random() * .9], v: [dir[0] * speed * s + any(1.2) - across[0] * lane * .8, dir[1] * speed * s + any(1.2) - across[1] * lane * .8, any(1.5)],
+      q: unit([any(2), any(2), any(2), any(2)]), w: [-dir[1] * s * w + any(5), dir[0] * s * w + any(5), any(8)] };
+  });
+  const { frames, hits } = simulate(dice, ROLL, random);
   // A good throw: the dice lie flat, near the middle, and not on top of each other.
   const end = frames.at(-1), tilt = end.map(d => leaning(d.q));
   const cost = tilt.reduce((t, x) => t + x * 30, 0) + end.reduce((t, d) => t + Math.max(0, Math.hypot(d.p[0], d.p[1]) - 1.8) + Math.max(0, d.p[2] - .6) * 4, 0);
@@ -97,10 +108,11 @@ void main() { vec3 a = abs(local); vec3 n = normalize(flatN), t1, t2; vec2 u; in
 const GROUND = [`#version 300 es
 in vec2 at; uniform vec4 box; uniform vec4 view; uniform vec3 eye; out vec2 p;
 void main() { p = mix(box.xy, box.zw, at); float near = -p.y * eye.y, s = 1. / (1. - near / eye.z); vec2 q = mat2(view.z, view.w, -view.w, view.z) * (vec2(p.x, p.y * eye.x) * s); gl_Position = vec4(q * view.xy, 0., 1.); }`, `#version 300 es
-precision highp float; in vec2 p; uniform vec3 edge[8]; uniform float blur; uniform float alpha; uniform int ring; uniform vec2 mid; out vec4 colour;
+precision highp float; in vec2 p; uniform vec3 edge[8]; uniform float blur; uniform float alpha; uniform int ring; uniform vec2 mid; uniform vec2 yaw; uniform vec3 tint; out vec4 colour;
 void main() { float a;
-  if (ring == 1) { vec2 q = abs(p - mid) - .5; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .11; a = (1. - smoothstep(.045, .075, abs(d - .02))) * alpha; colour = vec4(vec3(1., .84, .42) * a, a); }
+  if (ring == 1) { vec2 q = p - mid; q = abs(vec2(q.x * yaw.x + q.y * yaw.y, q.y * yaw.x - q.x * yaw.y)) - .5; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .11; a = (1. - smoothstep(.045, .075, abs(d - .02))) * alpha; colour = vec4(tint * a, a); }
   else { float d = -9.; for (int i = 0; i < 8; i++) d = max(d, dot(edge[i].xy, p) - edge[i].z); a = (1. - smoothstep(-blur, blur, d)) * alpha; colour = vec4(vec3(.02, .03, .05) * a, a); } }`];
+export const GOLD = [1, .84, .42];
 function mesh() {
   const line = [-.5, -.47, -.43, -.4, -.37, 0, .37, .4, .43, .47, .5], points = [], index = [], n = line.length, inner = HALF - ROUND;
   for (let f = 0; f < 6; f++) for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) {
@@ -111,13 +123,13 @@ function mesh() {
   return [new Float32Array(points), new Uint16Array(index)];
 }
 let gl, canvas, die, ground, count, failed = false;
-function fit({ host, before = null, x, y, wide, high }) {
-  const dense = Math.min(2, devicePixelRatio || 1), W = Math.round(wide * dense), H = Math.round(high * dense);
+export function fit({ host, before = null, x, y, wide, high }) {
+  const dense = Math.min(2, devicePixelRatio || 1, Math.sqrt(3.2e6 / (wide * high))), W = Math.round(wide * dense), H = Math.round(high * dense);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   canvas.style.cssText = `position:absolute;pointer-events:none;width:${wide}px;height:${high}px;left:${x - wide / 2}px;top:${y - high / 2}px`;
   if (canvas.parentNode !== host) host.insertBefore(canvas, before);
 }
-function ready() {
+export function ready() {
   if (failed) return false;
   if (gl && !gl.isContextLost()) return true;
   canvas?.remove(); canvas = document.createElement('canvas'); canvas.id = 'dice';
@@ -141,7 +153,8 @@ function outline(points) {
   const hull = [...half(l), ...half(l.reverse())], edges = hull.map((a, i) => { const b = hull[(i + 1) % hull.length], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = [(b[1] - a[1]) / n, (a[0] - b[0]) / n]; return [...m, m[0] * a[0] + m[1] * a[1]]; });
   while (edges.length < 8) edges.push(edges[0]); return edges.slice(0, 8).flat();
 }
-function paint(o, list, alpha = 1) {
+export function paint(o, list, alpha = 1) {
+  const [SIN, COS, FAR] = o.eye ?? EYE;
   const c = Math.cos(o.turn), s = Math.sin(o.turn), light = [LIGHT[0] * c + LIGHT[1] * s, LIGHT[1] * c - LIGHT[0] * s, LIGHT[2]], view = [o.size * 2 / o.wide, o.size * 2 / o.high, c, s];
   const common = p => { gl.useProgram(p.p); gl.uniform4f(p.view, ...view); gl.uniform3f(p.eye, SIN, COS, FAR); };
   gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -151,7 +164,7 @@ function paint(o, list, alpha = 1) {
     const high = Math.max(0, d.p[2] - .5), blur = .07 + high * .16, xs = q.map(p => p[0]), ys = q.map(p => p[1]);
     gl.uniform1i(ground.ring, 0); gl.uniform4f(ground.box, Math.min(...xs) - blur, Math.min(...ys) - blur, Math.max(...xs) + blur, Math.max(...ys) + blur);
     gl.uniform3fv(ground.edge, outline(q)); gl.uniform1f(ground.blur, blur); gl.uniform1f(ground.alpha, .5 / (1 + high * .5) * alpha * d.alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform4f(ground.box, d.p[0] - .8, d.p[1] - .8, d.p[0] + .8, d.p[1] + .8); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform2f(ground.yaw, Math.cos(d.yaw ?? 0), Math.sin(d.yaw ?? 0)); gl.uniform3f(ground.tint, ...(d.tint ?? GOLD)); gl.uniform4f(ground.box, d.p[0] - 1, d.p[1] - 1, d.p[0] + 1, d.p[1] + 1); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   common(die); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(die.light, ...light.map(x => x / Math.hypot(...light)));
   for (const d of list) {
@@ -162,8 +175,11 @@ function paint(o, list, alpha = 1) {
 }
 
 // ---------- one roll
-const rgb = text => [1, 3, 5].map(i => parseInt(text.slice(i, i + 2), 16) / 255), smooth = k => k * k * (3 - 2 * k);
+export const rgb = text => [1, 3, 5].map(i => parseInt(text.slice(i, i + 2), 16) / 255);
+export const smooth = k => k * k * (3 - 2 * k);
 let lying = [], job = 0;
+// Only one owner draws at a time: a new throw, or the dice of a table, take the place of the last.
+export const take = () => { lying = []; return ++job; }, holds = n => n === job;
 export const LINE = 330, FULL = ROLL + LINE;   // the throw, then the lining up
 // o: host, x and y: the middle, in the host's pixels (before: the element of the host to stay under); wide, high: the
 // room to roll in; size: of a die; turn: which way the pairs face, in radians
@@ -239,6 +255,22 @@ export function throwDice(box, values, side, { ms = FULL, against = [], defendin
   const c = inBox(box, { attack: defending ? [] : values, defend: defending ? values : [], colours: [COLOURS[side], COLOURS[side]], ...more }); if (!c) return Promise.resolve(null);
   const mine = job, t0 = performance.now();
   return new Promise(done => { const tick = now => { if (mine !== job) return done(null); const t = Math.min(ms, now - t0); c.step(t, ms); if (t < ms) return requestAnimationFrame(tick); c.verdict(against); done(c); }; requestAnimationFrame(tick); });
+}
+// The same throw, but the dice roll off the far edge of the box: on a phone at a table, they go on to the iPad.
+// Resolves when the last one is gone, with true, or with null as above.
+export function sendDice(box, values, side, { ms = 850, hit } = {}) {
+  if (!ready()) return Promise.resolve(null);
+  const mine = take(), w = box.clientWidth, h = box.clientHeight, size = Math.min(72, w / (values.length * 1.5 + .6)), long = h / size / SIN, random = Math.random, any = n => (random() - .5) * n;
+  const o = { host: box, x: w / 2, y: h / 2, wide: w, high: h, size, turn: 0, colours: COLOURS.map(k => ({ paint: rgb(k.paint), pip: rgb(k.pip) })) }; fit(o);
+  const speed = (long + 4) / (ms / 1000) * 1.12, dice = values.map((_, i) => ({ p: [(i - (values.length - 1) / 2) * 1.35 + any(.2), -long / 2 - 1 - random() * .7, 1.4 + random() * .8], v: [any(1.2), speed * (1 + any(.12)), any(1.5)], q: unit([any(2), any(2), any(2), any(2)]), w: [-9 - random() * 8, any(5), any(8)] }));
+  const { frames, hits } = simulate(dice, ms * 1.5, random), t0 = performance.now(); let heard = 0, played = -99;
+  return new Promise(done => { const tick = now => {
+    if (mine !== job) return done(null);
+    const t = Math.max(0, now - t0), n = Math.min(frames.length - 1, Math.floor(t / 1000 / STEP / 2)), list = frames[n].map(d => ({ ...d, side, names: FLAT[0], scale: 1, alpha: 1 }));
+    while (heard < hits.length && hits[heard].at <= t) { const x = hits[heard++]; if (t - played > 38) { played = t; hit?.(x.force, !!x.knock); } }
+    paint(o, list); if (n < frames.length - 1 && list.some(d => d.p[1] < long / 2 + 1.6)) return requestAnimationFrame(tick);
+    clear(); done(true);
+  }; requestAnimationFrame(tick); });
 }
 // Both players' dice lying in pairs, the winners framed in gold. turn: which way they face, in radians. false when the device cannot draw them.
 export function showDice(box, attack, defend, attacker, defender, more = {}) {
