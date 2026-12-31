@@ -132,7 +132,7 @@ function onBattle(b, marks) {
   if (b.conquered) { from = b.to; to = null; if (s.phase === 'occupy') from = b.from; }
   else if (s.armies[b.from] < 2) { to = null; }
   if (!marks) return;
-  sound('dice'); sound(b.conquered ? 'conquest' : 'sword');
+  sound('dice'); sound('fight'); if (b.conquered) sound('conquest');
   if (b.lostA) lossMark(b.from, b.lostA);
   if (b.lostD) lossMark(b.to, b.lostD);
 }

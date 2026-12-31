@@ -12,8 +12,9 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/bot.js` : le robot. Il suit des règles fixes, sans service extérieur.
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/relief.jpg` : le dessin de la carte.
-- `js/scene.js` : les animations de combat.
-- `js/sound.js` : les sons, fabriqués par le navigateur, sans fichier audio.
+- `js/scene.js` : les animations de combat. Les soldats et les bateaux (`img/*.webp`) sont dessinés par `tools/figurines.py`.
+- `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées.
+- `js/clash.js` : huit vrais chocs d'épées, tirés de [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas (CC0).
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
 - `tests/` : vérification des règles et du robot, avec `npm test`.

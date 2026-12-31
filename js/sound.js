@@ -1,5 +1,9 @@
-// Every sound is made here by the browser's synthesizer: no audio files.
+// Sounds are made here by the browser's synthesizer, except the sword clashes,
+// which are recordings.
 // Browsers only allow sound after a touch, so the first touch turns it on.
+import { CLASHES } from './clash.js';
+
+let clashes = [], lastClash = -1;
 let ctx = null, out = null, on = true, noise = null;
 const last = {};
 
@@ -10,7 +14,7 @@ function wake() {
   if (!ctx) {
     // 'ambient': the iPad's own music keeps playing, and its silent mode is respected.
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
-    ctx = new Audio(); out = connect(ctx);
+    ctx = new Audio(); out = connect(ctx); loadClashes(ctx);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
@@ -22,6 +26,25 @@ function connect(c) {
   const gain = c.createGain(), limit = c.createDynamicsCompressor(); gain.gain.value = .8; gain.connect(limit); limit.connect(c.destination);
   noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return gain;
+}
+
+// Each recording starts at its first loud sample, so that the blow lands on time.
+async function loadClashes(c) {
+  const all = await Promise.all(CLASHES.map(async text => {
+    try {
+      const buffer = await c.decodeAudioData(Uint8Array.from(atob(text), x => x.charCodeAt(0)).buffer), d = buffer.getChannelData(0);
+      let i = 0; while (i < d.length && Math.abs(d[i]) < .1) i++;
+      return { buffer, start: Math.max(0, i / buffer.sampleRate - .004) };
+    } catch { return null; }
+  }));
+  clashes = all.filter(Boolean);
+}
+function clash(c, to, t, level) {
+  if (!clashes.length) return;
+  let k; do k = Math.floor(Math.random() * clashes.length); while (k === lastClash && clashes.length > 1);
+  lastClash = k;
+  const n = c.createBufferSource(), g = c.createGain(); n.buffer = clashes[k].buffer; n.playbackRate.value = .88 + Math.random() * .16;
+  g.gain.value = level; n.connect(g); g.connect(to); n.start(t, clashes[k].start);
 }
 
 // ---------- building blocks: all times in seconds
@@ -55,9 +78,11 @@ export const SOUNDS = {
   // The same knock played backwards: it swells and rises instead of falling away.
   unplace: [.05, (c, to, t) => { tone(c, to, t, { f: 210, end: 440, length: .13, attack: .11, level: .7 }); hiss(c, to, t + .085, { f: 1800, length: .035, attack: .03, level: .6 }); }],
   dice: [.11, (c, to, t) => { for (let i = 0; i < 6; i++) { const at = t + i * .055 + Math.random() * .025, level = 1.8 * (1 - i * .11); hiss(c, to, at, { f: vary(2600, .25), q: 5, length: .035, level }); tone(c, to, at, { f: vary(900, .2), end: 500, length: .03, level: level * .25, type: 'triangle' }); } }],
-  march: [.4, (c, to, t) => { for (let i = 0; i < 4; i++) { const at = t + i * .17; tone(c, to, at, { f: 115, end: 55, length: .14, level: .55 }); hiss(c, to, at, { f: 500, length: .06, level: .18 }); } }],
+  march: [.4, (c, to, t) => { for (let i = 0; i < 4; i++) { const at = t + i * .225; tone(c, to, at, { f: 115, end: 55, length: .14, level: .55 }); hiss(c, to, at, { f: 500, length: .06, level: .18 }); } }],
   sea: [.4, (c, to, t) => { for (let i = 0; i < 2; i++) hiss(c, to, t + i * .34, { f: 500, end: 1300, q: .7, length: .36, attack: .12, level: .8 }); tone(c, to, t, { f: 150, end: 120, length: .3, level: .07, type: 'sawtooth', attack: .08 }); }],
-  sword: [.13, (c, to, t) => { const f = vary(1500, .15); [1, 1.52, 2.27, 3.41].forEach((k, i) => tone(c, to, t, { f: f * k, end: f * k * .985, length: .42 - i * .08, level: .3 / (1 + i * .5), type: 'triangle' })); hiss(c, to, t, { f: 5200, type: 'highpass', length: .06, level: .6 }); }],
+  // One blow, for each roll of a long battle; an exchange of blows, for a single roll.
+  sword: [.13, (c, to, t) => clash(c, to, t, .5 + Math.random() * .2)],
+  fight: [.4, (c, to, t) => [[0, .5], [.17, .42], [.31, .55], [.56, .75]].forEach(([at, level]) => clash(c, to, t + at + Math.random() * .03, level))],
   card: [.2, (c, to, t) => hiss(c, to, t, { f: 900, end: 4200, q: 1.1, length: .24, attack: .1, level: .8 })],
   conquest: [.9, (c, to, t) => tune(c, to, t, [[0, G4, .13], [.14, C5, .13], [.28, E5, .42]], .13)],
   region: [.9, (c, to, t) => { tune(c, to, t, [[0, C5, .13], [.14, E5, .13], [.28, G5, .6], [.28, C5, .6]], .1); }],
@@ -75,4 +100,4 @@ export function sound(name) {
   last[name] = t; make(ctx, out, t + .005);
 }
 // For checking a sound without speakers.
-export function render(name, seconds = 4) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); SOUNDS[name][1](c, connect(c), 0); return c.startRendering(); }
+export async function render(name, seconds = 4) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadClashes(c); SOUNDS[name][1](c, connect(c), 0); return c.startRendering(); }
