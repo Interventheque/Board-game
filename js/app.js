@@ -53,6 +53,8 @@ function move(action) {
     note = PROBLEMS[e.code] ?? 'Ce coup n’est pas permis.'; draw(); return false;
   }
   const fight = result.events.find(e => e.type === 'battle');
+  const drawn = result.events.find(e => e.type === 'card');
+  if (motion && drawn) { joinPack(result, drawn.player); return true; }
   if (!fight || !motion) { settle(result, fight); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
@@ -63,6 +65,18 @@ function move(action) {
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, gone: p => $('t' + p).classList.add('gone'),
   }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
+}
+// End of a turn with a conquest: the new card goes into the pack before the next player starts.
+async function joinPack(result, player) {
+  save(result.state); from = to = battle = null;
+  const moved = result.events.find(e => e.type === 'moved');
+  setBusy(true); note = `${who(player)} gagne une carte.`; draw();
+  if (moved) for (const p of [moved.from, moved.to]) { showToken(p, player, result.state.armies[p]); bump(p); }
+  const pack = isBot(player) ? $('scores').children[player] : $('cards');
+  if (!await scene.playCard(pack, motion * (fast && isBot(player) ? .3 : 1))) return;
+  if (!isBot(player)) pack.textContent = `Cartes (${result.state.hands[player].length})`;
+  pack.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 260);
+  setTimeout(() => { if (s.turn === player && busy) { setBusy(false); settle(result); } }, isBot(player) ? 60 : 420);
 }
 function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') lost = [];
@@ -211,7 +225,7 @@ function diceRow(b = battle, rolling = false) {
 }
 const amountRow = (min, max) => `<div class="amount"><button data-add="-1" aria-label="Moins">−</button><input id="amt" type="range" min="${min}" max="${max}" value="${amount}" aria-label="Nombre d’armées"><button data-add="1" aria-label="Plus">+</button><output id="out">${amount}</output><button class="gold" data-go="ok" style="padding:0 14px;font-size:17px">Valider</button></div>`;
 function actPanel() {
-  if (busy) return `<h3>${name(from)} contre ${name(to)}</h3><div class="dice"></div>`;
+  if (busy && from !== null) return `<h3>${name(from)} contre ${name(to)}</h3><div class="dice"></div>`;
   if (isBot(s.turn) && s.phase !== 'over') return diceRow();
   if (s.phase === 'reinforce' && s.reinforcements > 1 && !G.mustTrade(s)) {
     const opt = [1, 5, 999].filter(n => n !== 5 || s.reinforcements > 5);
@@ -319,6 +333,8 @@ dlg.addEventListener('click', e => {
 
 const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
 function showStart() {
+  // Leaving in the middle of an animation: its move is already saved.
+  if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
   const old = load();
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seat = side => `<div class="seat">${badge(side)}<div class="seg">${(side === 2 ? ['neutral', 'bot', 'human'] : ['human', 'bot']).map(k => `<button data-seat="${side}" data-kind="${k}" aria-pressed="${wish.sides[side] === k}">${KIND[k]}</button>`).join('')}</div>${
@@ -378,25 +394,24 @@ function face(id, on) {
   }
   return `<button class="card" data-card="${id}" aria-pressed="${on}">${art}${icon}<span>${c.province >= 0 ? name(c.province) : ''}<br>${sets ? ICONS[c.symbol] : many(c.soldiers, 'soldat')}</span></button>`;
 }
-function showCards(shown = people().length < 2, chosen = [], bonus = null) {
+function showCards(chosen = [], bonus = null) {
   const hand = s.hands[s.turn], sets = G.cardGame(s) === 'sets', can = s.phase === 'reinforce', value = G.tradeValue(s, chosen), total = G.soldiers(chosen);
   const mine = sets && value && !s.cardBonusUsed ? chosen.map(c => G.card(c).province).filter(p => p >= 0 && s.owner[p] === s.turn) : [];
   if (!mine.includes(bonus)) bonus = mine[0] ?? null;
-  const intro = !hand.length ? 'Aucune carte. Conquérez au moins une province pendant votre tour pour en gagner une.' : !shown ? 'Vérifiez que personne d’autre ne regarde.'
+  const intro = !hand.length ? 'Aucune carte. Conquérez au moins une province pendant votre tour pour en gagner une.'
     : sets ? `Une série : trois symboles identiques ou trois différents. La prochaine vaut ${armies(G.setValue(s.trades))}.` : 'Choisissez les cartes à échanger. Plus le total de soldats est grand, plus il rapporte.';
-  const table = !sets && (shown || !hand.length) ? `<table class="rate"><tr><th>Soldats</th>${Object.keys(G.SOLDIER_TABLE).map(n => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${n}</td>`).join('')}</tr><tr><th>Armées</th>${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${v}</td>`).join('')}</tr></table>` : '';
+  const table = !sets ? `<table class="rate"><tr><th>Soldats</th>${Object.keys(G.SOLDIER_TABLE).map(n => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${n}</td>`).join('')}</tr><tr><th>Armées</th>${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${v}</td>`).join('')}</tr></table>` : '';
   const trade = value ? `Échanger contre ${armies(value)}` : sets ? 'Choisissez 3 cartes' : total ? 'Il faut au moins 2 soldats' : 'Choisissez des cartes';
   open(`<h2>Cartes de ${esc(who(s.turn))}</h2><p>${intro}</p>
-    ${hand.length ? `<div class="hand">${hand.map(id => shown ? face(id, chosen.includes(id)) : '<button class="card back" data-do="show" aria-label="Carte cachée">SPQR</button>').join('')}</div>` : ''}${table}
+    ${hand.length ? `<div class="hand">${hand.map(id => face(id, chosen.includes(id))).join('')}</div>` : ''}${table}
     ${!sets && total > 10 ? '<p style="margin-top:10px">Au-delà de 10 soldats, vous ne gagnez rien de plus. Gardez une carte.</p>' : ''}
     ${mine.length > 1 ? `<h3>2 armées de plus en</h3><div class="row pick" style="margin-top:6px">${mine.map(p => `<button data-bonus="${p}" aria-pressed="${p === bonus}">${name(p)}</button>`).join('')}</div>` : ''}
-    <div class="row">${hand.length && !shown ? '<button class="gold" data-do="show">Retourner mes cartes</button>' : ''}${shown && can ? `<button class="gold" data-do="trade" ${value ? '' : 'disabled'}>${trade}</button>${sets ? G.findSet(hand) ? '<button data-do="find">Trouver une série</button>' : '' : '<button data-do="all">Tout choisir</button>'}` : ''}<button data-do="close">Fermer</button></div>
-    ${shown && !can ? '<p style="margin-top:12px">Les échanges se font au début du tour, pendant les renforts.</p>' : ''}`, d => {
-    if (d.do === 'show') showCards(true);
-    else if (d.do === 'find') showCards(true, G.findSet(hand));
-    else if (d.do === 'all') showCards(true, [...hand]);
-    else if (d.bonus) showCards(true, chosen, +d.bonus);
-    else if (d.card && can) { const id = +d.card, more = [...chosen, id]; showCards(true, chosen.includes(id) ? chosen.filter(c => c !== id) : sets ? more.slice(-3) : more, bonus); }
+    <div class="row">${hand.length && can ? `<button class="gold" data-do="trade" ${value ? '' : 'disabled'}>${trade}</button>${sets ? G.findSet(hand) ? '<button data-do="find">Trouver une série</button>' : '' : '<button data-do="all">Tout choisir</button>'}` : ''}<button data-do="close">Fermer</button></div>
+    ${hand.length && !can ? '<p style="margin-top:12px">Les échanges se font au début du tour, pendant les renforts.</p>' : ''}`, d => {
+    if (d.do === 'find') showCards(G.findSet(hand));
+    else if (d.do === 'all') showCards([...hand]);
+    else if (d.bonus) showCards(chosen, +d.bonus);
+    else if (d.card && can) { const id = +d.card, more = [...chosen, id]; showCards(chosen.includes(id) ? chosen.filter(c => c !== id) : sets ? more.slice(-3) : more, bonus); }
     else if (d.do === 'trade') { dlg.close(); move({ type: 'trade', cards: chosen, bonus }); }
   });
 }

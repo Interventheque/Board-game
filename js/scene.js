@@ -7,8 +7,9 @@ const NS = 'http://www.w3.org/2000/svg';
 const ease = k => 1 - (1 - k) ** 3;
 let current = 0, hurry = false;
 
-export const cancel = () => { current++; document.querySelectorAll('#fx > *, #spill > *').forEach(n => n.remove()); };
-export const skip = () => { hurry = true; };
+let flight = null;
+export const cancel = () => { current++; flight?.cancel(); document.querySelectorAll('#fx > *, #spill > *').forEach(n => n.remove()); };
+export const skip = () => { hurry = true; flight?.finish(); };
 
 function add(layer, tag, attrs, inner = '') {
   const n = document.createElementNS(NS, tag);
@@ -38,6 +39,26 @@ function entry(from, to) {
   let best = null;
   for (let i = 0; i < 90; i++) { const q = outline.getPointAtLength(n * i / 90), d = Math.hypot(q.x - A.x, q.y - A.y); if (!best || d < best.d) best = { x: q.x, y: q.y, d }; }
   return best;
+}
+
+// A drawn card, face down, appears over the map and joins the player's pack.
+// Resolves to false when the scene was cancelled.
+export async function playCard(pack, pace) {
+  const me = ++current, card = document.createElement('div'), end = pack.getBoundingClientRect(), box = document.getElementById('map').getBoundingClientRect();
+  card.className = 'drawn'; card.textContent = 'SPQR'; document.getElementById('game').append(card);
+  const w = card.offsetWidth, h = card.offsetHeight, x = box.left + box.width / 2 - w / 2, y = Math.min(innerHeight, box.bottom) / 2 - h / 2 + 40;
+  const at = (dx, dy, scale, turn) => `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${turn}deg)`;
+  const X = end.left + end.width / 2 - w / 2, Y = end.top + end.height / 2 - h / 2;
+  flight = card.animate([
+    { transform: at(x, y + 50, .5, -10), opacity: 0, easing: 'ease-out' },
+    { transform: at(x, y, 1, 0), opacity: 1, offset: .25 },
+    { transform: at(x, y, 1, 0), opacity: 1, offset: .45, easing: 'ease-in-out' },
+    { transform: at(X, Y, .22, 8), opacity: 1, offset: .95 },
+    { transform: at(X, Y, .15, 8), opacity: 0 },
+  ], { duration: Math.max(1, 1300 * pace), fill: 'both' });
+  try { await flight.finished; } catch {}
+  flight = null; card.remove();
+  return me === current;
 }
 
 // battle: the event from rules.js. show: { pace(), colour(side), dice(roll, final), count(p, n), loss(p, n), gone(p), march }
