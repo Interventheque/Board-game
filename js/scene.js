@@ -27,9 +27,9 @@ function add(layer, tag, attrs, inner = '') {
 // comes from the same side. Eight columns, one for each direction, counted from the east
 // against the clock; one row for each pose. Each piece stands on the point (0, 0).
 const file = name => new URL(`../img/${name}.webp`, import.meta.url).href;
-// Rows of the soldier: standing, two steps, then with the sword: raised, coming down, striking.
+// Rows of the soldier: standing, two steps, then with the spear over the shield: drawn back, on its way, at full reach.
 // Rows of the ship: at rest, then the four times of a stroke of the oars.
-const STEPS = [1, 0, 2, 0], RAISED = 3, SWING = 4, STRIKE = 5;
+const STEPS = [1, 0, 2, 0], READY = 3, THRUST = 4, REACH = 5;
 const PIECES = {
   soldat: { w: 200, h: 250, cx: 1.6, cz: 15.5, span: 34, rows: 6, size: 32, half: 6 },
   bateau: { w: 280, h: 252, cx: 1, cz: 12, span: 52, rows: 5, bow: 19.5, size: 46 },
@@ -308,7 +308,7 @@ export async function playBattle(battle, attacker, armies, show) {
       troop.setAttribute('opacity', start ? 1 : Math.min(1, k * 8));
     });
   };
-  const ready = () => { looks = facing(way.at(1), { x: B.x, y: B.y + (way.sea ? 0 : 5) }); troop.look(looks, way.sea ? 0 : RAISED); };
+  const ready = () => { looks = facing(way.at(1), { x: B.x, y: B.y + (way.sea ? 0 : 5) }); troop.look(looks, way.sea ? 0 : READY); };
   // The fight at the end of the way. hits: when each blow lands, in milliseconds. hurt: at the end the attacker is thrown back.
   let ago = 1e6;   // since the last blow, from one part of the fight to the next
   const fight = (ms, hits, step = () => {}, hurt = false) => {
@@ -329,9 +329,10 @@ export async function playBattle(battle, attacker, armies, show) {
         return;
       }
       const until = next < hits.length ? hits[next] - t : 1e3, thrown = hurt && next === hits.length ? Math.max(0, Math.min(1, (since - 110) / 260)) : 0;
-      if (since < 85) { troop.look(looks, STRIKE); put(3 * (1 - since / 170), 5); }
-      else if (until < 60) { troop.look(looks, SWING); put(1.5, 0); }
-      else { const w = Math.sin(Math.min(1, until / 260) * Math.PI); troop.look(looks, RAISED); put(-1.8 * w - 5 * Math.sin(thrown * Math.PI), -4 * w - 13 * Math.sin(thrown * Math.PI), 2 * Math.sin(thrown * Math.PI)); }
+      // The whole body goes behind the spear, then draws back for the next thrust.
+      if (since < 110) { troop.look(looks, REACH); put(4.2 * (1 - since / 260), 3); }
+      else if (since < 150 || until < 55) { troop.look(looks, THRUST); put(until < 55 ? 2.4 * (1 - until / 55) : 2, 1); }
+      else { const w = Math.sin(Math.min(1, until / 260) * Math.PI); troop.look(looks, READY); put(-2.6 * w - 5 * Math.sin(thrown * Math.PI), -4 * w - 13 * Math.sin(thrown * Math.PI), 2 * Math.sin(thrown * Math.PI)); }
     });
   };
   // The next roll of the same attack: the piece is there again, without the march.
