@@ -1,8 +1,8 @@
 // The dice of a table: an iPad lies flat, and each player's dice come in from their own seat. They stay where
-// they stop, at their own angle, and are compared there by light alone. The next roll takes them away.
-import { simulate, paint, ready, fit, take, holds, clear, numbering, turn, mul, about, cross, slerp, unit, rgb, smooth, COLOURS, GOLD } from './dice.js';
+// they stop, at their own angle, and are compared there: those that win get a gold frame. The next roll takes them away.
+import { simulate, paint, ready, fit, take, holds, clear, numbering, turn, mul, about, cross, slerp, unit, rgb, smooth, COLOURS } from './dice.js';
 
-const EYE = [1, 0, 24], WHITE = [1, .98, .92], REST = 140;   // seen from straight above, the same from every seat
+const EYE = [1, 0, 24], REST = 140;   // seen from straight above, the same from every seat
 const POINTS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 // A die that stops almost flat is laid flat, without turning it.
 function lay(q) {
@@ -10,11 +10,12 @@ function lay(q) {
   return sin < 1e-4 ? q : unit(mul(about(axis, Math.atan2(sin, up[2])), q));
 }
 // One player's throw. Everything in dice, from the middle of the screen: from: where they come in; to: where they
-// should stop; rocks: dice already there; keep: circles { x, y, r } to leave free.
-export function roll(count, from, to, { random = Math.random, rocks = [], keep = [] } = {}) {
+// should stop; rocks: dice already there; keep: circles { x, y, r } to leave free;
+// room: { x, y }, how far the screen goes from its middle.
+export function roll(count, from, to, { random = Math.random, rocks = [], keep = [], room = null } = {}) {
   const any = n => (random() - .5) * n, D = Math.max(3, Math.hypot(to.x - from.x, to.y - from.y)), dir = [(to.x - from.x) / D, (to.y - from.y) / D], across = [-dir[1], dir[0]], ms = 950 + 38 * D;
   let best = null, pace = 1;
-  for (let n = 0; n < 12 && !(best?.cost < .6); n++) {
+  for (let n = 0; n < 24 && !(best?.cost < .6); n++) {
     const speed = Math.sqrt(26 * D) * pace, dice = Array.from({ length: count }, (_, i) => {
       const lane = (i - (count - 1) / 2) * 1.3 + any(.2), back = random() * .8, w = Math.min(26, speed * 1.2) + any(6);
       return { p: [from.x - dir[0] * back + across[0] * lane, from.y - dir[1] * back + across[1] * lane, 1.6 + random()], v: [dir[0] * speed + any(1.6), dir[1] * speed + any(1.6), any(2)], q: unit([any(2), any(2), any(2), any(2)]), w: [-dir[1] * w + any(5), dir[0] * w + any(5), any(9)] };
@@ -24,7 +25,7 @@ export function roll(count, from, to, { random = Math.random, rocks = [], keep =
     // What is still missing is spread over the whole way, too little to be seen.
     const at = end.map(d => [d.p[0] + miss[0], d.p[1] + miss[1]]);
     let cost = Math.max(0, off - 1) * 1.5 + end.reduce((t, d, i) => t + (1 - Math.max(...POINTS.map(a => turn(d.q, a)[2]))) * 30 + Math.max(0, d.p[2] - .6) * 5 + 3 * Math.hypot(d.p[0] - last[i].p[0], d.p[1] - last[i].p[1]), 0);
-    at.forEach((a, i) => { cost += Math.max(0, Math.hypot(a[0] - to.x, a[1] - to.y) - 1.9) * 1.5; for (const k of keep) cost += Math.max(0, k.r + .75 - Math.hypot(a[0] - k.x, a[1] - k.y)) * 6; for (const k of rocks) cost += Math.max(0, 1.5 - Math.hypot(a[0] - k[0], a[1] - k[1])) * 6; for (const b of at.slice(0, i)) cost += Math.max(0, 1.4 - Math.hypot(a[0] - b[0], a[1] - b[1])) * 5; });
+    at.forEach((a, i) => { if (room) cost += (Math.max(0, Math.abs(a[0]) + .8 - room.x) + Math.max(0, Math.abs(a[1]) + .8 - room.y)) * 8; cost += Math.max(0, Math.hypot(a[0] - to.x, a[1] - to.y) - 1.9) * 1.5; for (const k of keep) cost += Math.max(0, k.r + .9 - Math.hypot(a[0] - k.x, a[1] - k.y)) * 6; for (const k of rocks) cost += Math.max(0, 1.5 - Math.hypot(a[0] - k[0], a[1] - k[1])) * 6; for (const b of at.slice(0, i)) cost += Math.max(0, 1.4 - Math.hypot(a[0] - b[0], a[1] - b[1])) * 5; });
     if (!best || cost < best.cost) best = { frames, hits, miss, cost, ms };
     pace *= Math.max(.6, Math.min(1.6, Math.sqrt(D / Math.max(1, went))));
   }
@@ -63,7 +64,7 @@ export function diceTable(host, { before = null, size = 46, hit } = {}) {
   const colours = COLOURS.map(k => ({ paint: rgb(k.paint), pip: rgb(k.pip) })), wait = ms => new Promise(done => setTimeout(done, ms));
   const measure = () => { const w = host.clientWidth, h = host.clientHeight; o = { host, before, x: w / 2, y: h / 2, wide: w, high: h, size, turn: 0, eye: EYE, colours }; };
   const world = ({ x, y }) => ({ x: (x - o.wide / 2) / size, y: (o.high / 2 - y) / size });
-  // Light on a die: ring, its frame; gold, 0 for white; dark, for a die that loses; gone, when it fades.
+  // Light on a die: ring, the gold frame of a die that wins; gone, when it fades.
   const light = (d, goal, ms = 220) => { d.was = look(d, performance.now()); d.goal = { ...d.goal, ...goal }; d.since = performance.now(); d.ms = ms; go(); };
   const look = (d, now) => { const k = smooth(Math.min(1, (now - d.since) / d.ms)); return Object.fromEntries(Object.keys(d.goal).map(x => [x, d.was[x] + (d.goal[x] - d.was[x]) * k])); };
   function place(d, now) {
@@ -75,7 +76,7 @@ export function diceTable(host, { before = null, size = 46, hit } = {}) {
   function tick(now) {
     if (!holds(mine)) { running = false; dice = []; return; }
     dice = dice.filter(d => !(d.goal.gone && now - d.since >= d.ms));
-    const list = dice.map(d => { const l = look(d, now); return { ...place(d, now), side: d.colour, names: d.names, yaw: d.yaw, ring: l.ring, tint: WHITE.map((x, i) => x + (GOLD[i] - x) * l.gold), alpha: (1 - .34 * l.dark) * (1 - l.gone), scale: 1 }; });
+    const list = dice.map(d => { const l = look(d, now); return { ...place(d, now), side: d.colour, names: d.names, yaw: d.yaw, ring: l.ring, alpha: 1 - l.gone, scale: 1 }; });
     paint(o, list);
     if (dice.some(d => now - d.start < d.throw.ms + REST + 40 || now - d.since < d.ms + 40)) return requestAnimationFrame(tick);
     running = false; if (!dice.length) clear(), mine = take();
@@ -91,27 +92,23 @@ export function diceTable(host, { before = null, size = 46, hit } = {}) {
       measure(); fit(o);
       if (dice.some(d => d.attacker === attacker && !d.goal.gone)) fade();
       const at = world(to), away = Math.hypot(from.x - to.x, from.y - to.y) || 1, start = world({ x: from.x + (from.x - to.x) / away * size * 1.3, y: from.y + (from.y - to.y) / away * size * 1.3 });
-      const t = roll(values.length, start, at, { rocks: dice.filter(d => !d.goal.gone).map(d => place(d, 1e12).p), keep: keep.map(r => ({ ...world({ x: r.x + r.width / 2, y: r.y + r.height / 2 }), r: Math.max(r.width, r.height) / 2 / size })) });
+      const t = roll(values.length, start, at, { room: { x: o.wide / 2 / size, y: o.high / 2 / size }, rocks: dice.filter(d => !d.goal.gone).map(d => place(d, 1e12).p), keep: keep.map(r => ({ ...world({ x: r.x + r.width / 2, y: r.y + r.height / 2 }), r: Math.max(r.width, r.height) / 2 / size })) });
       // Which die shows the highest number is left to chance.
       const order = values.map((_, i) => i).sort(() => Math.random() - .5), now = performance.now(), me = mine;
       dice.push(...values.map((n, i) => {
         const flat = lay(t.frames.at(-1)[order[i]].q), names = numbering(flat, n), x = turn(mul(flat, names), Math.abs(turn(mul(flat, names), [1, 0, 0])[2]) > .5 ? [0, 1, 0] : [1, 0, 0]);
-        return { attacker, rank: i, value: n, colour: side, throw: t, k: order[i], flat, names, yaw: Math.atan2(x[1], x[0]), start: now, was: { ring: 0, gold: 0, dark: 0, gone: 0 }, goal: { ring: 0, gold: 0, dark: 0, gone: 0 }, since: 0, ms: 1 };
+        return { attacker, rank: i, value: n, colour: side, throw: t, k: order[i], flat, names, yaw: Math.atan2(x[1], x[0]), start: now, was: { ring: 0, gone: 0 }, goal: { ring: 0, gone: 0 }, since: 0, ms: 1 };
       }));
       go(); let last = -99; for (const h of t.hits) if (h.at - last > 38) { last = h.at; setTimeout(() => holds(me) && hit?.(h.force, !!h.knock), h.at); }
       await wait(t.ms + REST); return holds(me);
     },
-    // The highest two light up together, then the winner turns to gold and the other goes dark; then the second pair.
-    // each(pair, attackerWins) is called as each pair is settled, to take the army away.
+    // The dice that win get a gold frame, all at once; nothing else changes. One gold die: the other side loses one army.
+    // each(pair, attackerWins) is called for every pair at that moment, to take the armies away.
     async compare(each) {
-      const live = dice.filter(d => !d.goal.gone), of = side => live.filter(d => d.attacker === side), A = of(true), D = of(false), pairs = Math.min(A.length, D.length), me = mine;
-      live.filter(d => d.rank >= pairs).forEach(d => light(d, { dark: .7 }));
-      for (let i = 0; i < pairs; i++) {
-        const a = A.find(d => d.rank === i), b = D.find(d => d.rank === i), won = a.value > b.value;
-        for (const d of [a, b]) light(d, { ring: 1, gold: 0 }); await wait(480); if (!holds(me)) return false;
-        light(won ? a : b, { gold: 1 }); light(won ? b : a, { ring: 0, dark: 1 }); each?.(i, won); await wait(i < pairs - 1 ? 560 : 300); if (!holds(me)) return false;
-      }
-      return true;
+      const live = dice.filter(d => !d.goal.gone), of = side => live.filter(d => d.attacker === side).sort((a, b) => a.rank - b.rank), A = of(true), D = of(false), me = mine;
+      await wait(180); if (!holds(me)) return false;
+      A.slice(0, D.length).forEach((a, i) => { const won = a.value > D[i].value; light(won ? a : D[i], { ring: 1 }); each?.(i, won); });
+      await wait(500); return holds(me);
     },
     fade, clear() { dice = []; if (holds(mine)) clear(); },
   };

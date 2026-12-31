@@ -108,11 +108,10 @@ void main() { vec3 a = abs(local); vec3 n = normalize(flatN), t1, t2; vec2 u; in
 const GROUND = [`#version 300 es
 in vec2 at; uniform vec4 box; uniform vec4 view; uniform vec3 eye; out vec2 p;
 void main() { p = mix(box.xy, box.zw, at); float near = -p.y * eye.y, s = 1. / (1. - near / eye.z); vec2 q = mat2(view.z, view.w, -view.w, view.z) * (vec2(p.x, p.y * eye.x) * s); gl_Position = vec4(q * view.xy, 0., 1.); }`, `#version 300 es
-precision highp float; in vec2 p; uniform vec3 edge[8]; uniform float blur; uniform float alpha; uniform int ring; uniform vec2 mid; uniform vec2 yaw; uniform vec3 tint; out vec4 colour;
+precision highp float; in vec2 p; uniform vec3 edge[8]; uniform float blur; uniform float alpha; uniform int ring; uniform vec2 mid; uniform vec2 yaw; out vec4 colour;
 void main() { float a;
-  if (ring == 1) { vec2 q = p - mid; q = abs(vec2(q.x * yaw.x + q.y * yaw.y, q.y * yaw.x - q.x * yaw.y)) - .5; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .11; a = (1. - smoothstep(.045, .075, abs(d - .02))) * alpha; colour = vec4(tint * a, a); }
+  if (ring == 1) { vec2 q = p - mid; q = abs(vec2(q.x * yaw.x + q.y * yaw.y, q.y * yaw.x - q.x * yaw.y)) - .5; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .11; a = (1. - smoothstep(.045, .075, abs(d - .02))) * alpha; colour = vec4(vec3(1., .84, .42) * a, a); }
   else { float d = -9.; for (int i = 0; i < 8; i++) d = max(d, dot(edge[i].xy, p) - edge[i].z); a = (1. - smoothstep(-blur, blur, d)) * alpha; colour = vec4(vec3(.02, .03, .05) * a, a); } }`];
-export const GOLD = [1, .84, .42];
 function mesh() {
   const line = [-.5, -.47, -.43, -.4, -.37, 0, .37, .4, .43, .47, .5], points = [], index = [], n = line.length, inner = HALF - ROUND;
   for (let f = 0; f < 6; f++) for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) {
@@ -164,7 +163,7 @@ export function paint(o, list, alpha = 1) {
     const high = Math.max(0, d.p[2] - .5), blur = .07 + high * .16, xs = q.map(p => p[0]), ys = q.map(p => p[1]);
     gl.uniform1i(ground.ring, 0); gl.uniform4f(ground.box, Math.min(...xs) - blur, Math.min(...ys) - blur, Math.max(...xs) + blur, Math.max(...ys) + blur);
     gl.uniform3fv(ground.edge, outline(q)); gl.uniform1f(ground.blur, blur); gl.uniform1f(ground.alpha, .5 / (1 + high * .5) * alpha * d.alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform2f(ground.yaw, Math.cos(d.yaw ?? 0), Math.sin(d.yaw ?? 0)); gl.uniform3f(ground.tint, ...(d.tint ?? GOLD)); gl.uniform4f(ground.box, d.p[0] - 1, d.p[1] - 1, d.p[0] + 1, d.p[1] + 1); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform2f(ground.yaw, Math.cos(d.yaw ?? 0), Math.sin(d.yaw ?? 0)); gl.uniform4f(ground.box, d.p[0] - 1, d.p[1] - 1, d.p[0] + 1, d.p[1] + 1); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   common(die); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(die.light, ...light.map(x => x / Math.hypot(...light)));
   for (const d of list) {

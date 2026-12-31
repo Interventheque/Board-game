@@ -15,11 +15,11 @@ test('thrown dice stay on the table and stop near the middle', () => {
   assert.ok(slow > 150, `${slow} of 300 dice lie flat`); console.log('flat', slow, 'ms a throw', ((performance.now() - t0) / 60).toFixed(1));
 });
 test('dice of a table stop where they should, apart from each other and from the tokens', () => {
-  let bad = 0, far = 0; const t0 = performance.now(), n = 60;
+  let bad = 0, far = 0, out = 0; const t0 = performance.now(), n = 60;
   for (let i = 0; i < n; i++) {
     const a = i * 2.399, from = { x: 13 * Math.cos(a), y: 9 * Math.sin(a) }, to = { x: 3 * Math.cos(i), y: 2 * Math.sin(i * 1.7) }, token = { x: to.x + 2.6, y: to.y, r: .5 }, first = i % 2 ? [[to.x, to.y + 3.6, .5]] : [];
-    const t = roll(1 + i % 3, from, to, { rocks: first, keep: [token] }), end = t.frames.at(-1).map(d => [d.p[0] + t.miss[0], d.p[1] + t.miss[1]]);
-    end.forEach((p, k) => { far = Math.max(far, Math.hypot(p[0] - to.x, p[1] - to.y)); if ([...end.slice(0, k), ...first].some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.05) || Math.hypot(p[0] - token.x, p[1] - token.y) < .95) bad++; });
+    const t = roll(1 + i % 3, from, to, { rocks: first, keep: [token], room: { x: Math.abs(to.x) + 2.6, y: 9 } }), end = t.frames.at(-1).map(d => [d.p[0] + t.miss[0], d.p[1] + t.miss[1]]);
+    end.forEach((p, k) => { if (Math.abs(p[0]) > Math.abs(to.x) + 2.1) out++; far = Math.max(far, Math.hypot(p[0] - to.x, p[1] - to.y)); if ([...end.slice(0, k), ...first].some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.05) || Math.hypot(p[0] - token.x, p[1] - token.y) < .95) bad++; });
   }
-  assert.ok(bad <= 2, `${bad} dice too close`); console.log('table: farthest', far.toFixed(1), 'too close', bad, 'ms', ((performance.now() - t0) / n).toFixed(0));
+  assert.ok(bad <= 2, `${bad} dice too close`); assert.ok(out <= 1, `${out} dice off the screen`); console.log('table: farthest', far.toFixed(1), 'too close', bad, 'out', out, 'ms', ((performance.now() - t0) / n).toFixed(0));
 });
