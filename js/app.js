@@ -212,7 +212,9 @@ const NET = {
   steps: () => nextStep(),
   waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
   status: () => { if (net?.started && !busy) draw(); },
-  refused(code) { later = []; note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
+  // A campaign whose move got lost on the way would wait for ever, so it ends here.
+  steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
+  refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
     stopScene(); fresh(); later = []; fast = false;
     s = m.state; names = m.seats.map(x => x.name); stats = m.stats; lost = m.lost;
@@ -229,6 +231,10 @@ const NET = {
     else if (s.phase === 'reinforce' && !away(s.turn) && !s.placed.length) showTurn({ player: s.turn, income: G.income(s, s.turn) });
   },
 };
+function endPlan() {
+  if (!plan?.running) return false;
+  clearTimeout(planTimer); plan = null; from = to = null; scene.release(); return true;
+}
 function fresh() { held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); }
 function playBot() {
   const a = botMove(s);

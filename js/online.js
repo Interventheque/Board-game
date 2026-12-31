@@ -2,6 +2,7 @@
 // a game. app.js still draws the board; it receives moves through `ui`:
 //   ui.snapshot(state message)   show this position
 //   ui.steps()                   new moves are waiting in game.inbox
+//   ui.steady()                  the connection is back and nothing changed meanwhile
 //   ui.status()                  the connection or the players present changed
 //   ui.refused(code)             the server turned a move down
 //   ui.leave()                   back to the start screen
@@ -78,7 +79,7 @@ class Game {
       const same = this.started && m.seq === this.seq;
       Object.assign(this, { online: true, tries: 0, waiting: false, side: m.side, seats: m.seats });
       if (!m.state) return lobby();
-      if (same) return ui.status();
+      if (same) return ui.steady();
       this.seq = m.seq; this.inbox = []; this.started = true;
       return ui.snapshot(m);
     }
