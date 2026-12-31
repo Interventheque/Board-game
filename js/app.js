@@ -6,7 +6,7 @@ import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as dice from './dice.js';
 import * as scene from './scene.js';
-import { sound, setSound } from './sound.js';
+import { sound, setSound, setMuted, FAMILIES } from './sound.js';
 import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
@@ -57,9 +57,10 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 
 // ---------- settings: animation speed, 0 turns them off
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
-let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, busy = false, marched = '', inAir = null;
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; } catch {}
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud, wish, typed })); } catch {} };
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, muted = [], busy = false, marched = '', inAir = null;
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
+setMuted(muted);
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion, loud, muted, wish, typed })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud);
 }
@@ -758,9 +759,13 @@ function showCards(chosen = [], bonus = null) {
 function showMenu() {
   const full = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen, on = document.fullscreenElement || document.webkitFullscreenElement;
   open(`<h2>Menu</h2><p>${net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
-    <h3>Son</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>
+    <h3>Son</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${loud ? `<div class="opts sounds">${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`, d => {
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
+    if (d.family) {
+      const off = !muted.includes(d.family); muted = off ? [...muted, d.family] : muted.filter(k => k !== d.family); setMuted(muted); keepOptions();
+      dlg.querySelector(`[data-family="${d.family}"]`).setAttribute('aria-checked', !off); return off || sound(FAMILIES[d.family][2]);   // turned on: it is heard at once
+    }
     if (d.speed) { motion = +d.speed; keepOptions(); return showMenu(); }
     if (d.do === 'full') {
       try { const r = on ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : full.call(document.documentElement); r?.catch?.(() => {}); } catch {}
