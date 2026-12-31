@@ -61,7 +61,7 @@ export async function playCard(pack, pace) {
   card.remove();
 }
 
-// battle: the event from rules.js. show: { pace(), colour(side), dice(roll, final), count(p, n), loss(p, n), gone(p), march }
+// battle: the event from rules.js. show: { pace(), sound(name), colour(side), dice(roll, final), count(p, n), loss(p, n), gone(p), march }
 // Resolves to false when the scene was cancelled.
 export async function playBattle(battle, attacker, armies, show) {
   const me = ++current; hurry = false;
@@ -86,7 +86,7 @@ export async function playBattle(battle, attacker, armies, show) {
   };
   // 1. The march
   if (show.march) {
-    way = wayBetween(from, to);
+    way = wayBetween(from, to); show.sound(way.sea ? 'sea' : 'march');
     const at = way.forward ? 1 : -1;
     way.path.setAttribute('stroke-dasharray', way.n);
     troop = add('fx', 'g', {}, way.sea ? `<g>${GALLEY(colour)}</g>` : [0, 1, 2].map(() => `<g>${LEGIONARY(colour)}</g>`).join(''));
@@ -97,8 +97,9 @@ export async function playBattle(battle, attacker, armies, show) {
   const rolls = battle.history, each = rolls.length > 1 ? Math.max(170, Math.min(520, 2200 / rolls.length)) : 750;
   for (const [i, roll] of rolls.entries()) {
     const tumble = rolls.length > 1 ? Math.min(180, each * .45) : 480; let face = -1;
+    show.sound('dice');
     if (!await run(tumble, k => { const f = Math.floor(k * tumble / 65); if (f !== face && k < 1) { face = f; show.dice(roll, true); } })) return false;
-    show.dice(roll, false);
+    show.dice(roll, false); show.sound('sword');
     a -= roll.lostA; d -= roll.lostD;
     if (roll.lostA) { show.count(from, a); show.loss(from, roll.lostA); }
     if (roll.lostD) { if (d > 0) show.count(to, d); show.loss(to, roll.lostD); }
@@ -106,7 +107,7 @@ export async function playBattle(battle, attacker, armies, show) {
   }
   // 3. The conquest, or the retreat
   if (battle.conquered) {
-    show.gone(to);
+    show.gone(to); show.sound('conquest');
     const q = entry(from, to), b = document.getElementById('p' + to).getBBox();
     const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(c => Math.hypot(c[0] - q.x, c[1] - q.y)));
     const spill = add('spill', 'g', {}, `<clipPath id="spillclip"><path d="${SHAPES[to]}"/></clipPath><g clip-path="url(#spillclip)"><circle cx="${q.x}" cy="${q.y}" r="0" fill="${colour}" fill-opacity=".82"/><circle cx="${q.x}" cy="${q.y}" r="0" fill="none" stroke="#fff3d6" stroke-width="1.6" stroke-opacity=".8"/></g>`);

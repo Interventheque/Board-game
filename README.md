@@ -13,6 +13,8 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/relief.jpg` : le dessin de la carte.
 - `js/scene.js` : les animations de combat.
+- `js/sound.js` : les sons, fabriqués par le navigateur, sans fichier audio.
+- `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 

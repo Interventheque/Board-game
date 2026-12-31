@@ -28,6 +28,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #msg { font-size: 17px; line-height: 1.2; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 #main { flex: 1 1 150px; }
+#mute { width: 46px; padding: 8px 9px; line-height: 0; }
+#mute svg { width: 100%; }
+#mute[aria-pressed=true] { opacity: .65; }
 #act { left: 8px; bottom: 8px; width: min(400px, 36vw); display: grid; gap: 8px; }
 #act h3 { font-size: 16px; font-weight: 700; }
 #act .row .all { flex-grow: 2.2; }
@@ -137,5 +140,20 @@ dialog .card { height: 156px; padding: 8px 5px; display: grid; grid-template-row
 .card svg { width: 100%; height: 100%; }
 dialog .card[aria-pressed=true] { box-shadow: 0 0 0 4px var(--red); }
 .pick button[aria-pressed=true] { background: var(--wine); color: #fff3d6; }
-@media (max-height: 620px) { .hero { height: 90px; } }
+/* Victory screen */
+.triumph { position: relative; overflow: hidden; margin: -24px -26px 14px; padding: 12px 20px 14px; text-align: center; color: var(--cream); background: radial-gradient(circle at 50% 35%, #a02a2f, #4e0f12 75%); border-bottom: 3px solid #b8892f; }
+.triumph > svg { height: 138px; display: block; margin: 0 auto; }
+.triumph h2 { color: var(--gold); font-size: 32px; margin: 4px 0; overflow-wrap: anywhere; }
+.triumph > :not(i) { position: relative; }
+.triumph i { position: absolute; top: -16px; width: 10px; height: 13px; border-radius: 80% 10% 70% 20%; animation: petal 4s linear infinite backwards; }
+@keyframes petal { from { transform: translate(0, 0) rotate(0); } 50% { transform: translate(22px, 150px) rotate(170deg); } to { transform: translate(-8px, 310px) rotate(400deg); } }
+.recap { width: 100%; border-collapse: collapse; text-align: center; }
+.recap th, .recap td { padding: 7px 6px; }
+.recap tbody tr { border-top: 1px solid #d3bd8c; }
+.recap tbody th { text-align: left; font-weight: 500; }
+.recap td { font-size: 22px; font-weight: 800; line-height: 1.05; }
+.recap small { display: block; font-size: 14px; font-weight: 500; }
+.recap thead svg { width: 26px; height: 26px; display: block; margin: 0 auto 2px; }
+.recap .w { background: #e9b93f40; }
+@media (max-height: 620px) { .triumph > svg { height: 90px; } .hero { height: 90px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
