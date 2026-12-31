@@ -29,15 +29,15 @@ class Player {
     this.ws.send(JSON.stringify({ t: 'coup', seq: this.seq, action: s.phase === 'setup' ? { type: 'autoSetup' } : botMove(s) }));
   }
 }
-await Promise.all(['neutral', 'bot', 'human'].map(async third => {
-  const { code, ...host } = await post('/api/parties', { name: 'A', third }), seats = [host], people = third === 'human' ? 3 : 2;
+await Promise.all(['rome', 'china'].flatMap(map => ['neutral', 'bot', 'human'].map(third => [map, third])).map(async ([map, third]) => {
+  const { code, ...host } = await post('/api/parties', { name: 'A', third, map }), seats = [host], people = third === 'human' ? 3 : 2;
   const early = new Player(code, host, 7);   // the host waits in the lobby
   while (seats.length < people) { const r = await post(`/api/parties/${code}/rejoindre`, { name: 'B' }); assert.equal(r.status, 200); seats.push(r); }
   assert.equal((await post(`/api/parties/${code}/rejoindre`, {})).status, 409);
   const players = [early, ...seats.slice(1).map(x => new Player(code, x, 0))];
-  await Promise.all(players.map(p => p.done));
+  await Promise.all(players.map(p => p.done)); assert.equal(early.state.map, map); assert.equal((await (await fetch(`${base}/api/parties/${code}`)).json()).map, map);
   for (const p of players) assert.deepEqual(p.state.armies, early.state.armies);
-  console.log(`${third}: finished at move ${early.seq}, winner ${early.state.winner}, ${early.back} reconnections`);
+  console.log(`${map}, ${third}: finished at move ${early.seq}, winner ${early.state.winner}, ${early.back} reconnections`);
   players.forEach(p => p.ws.close());
 }));
 assert.equal((await fetch(base + '/api/parties/ZZZZZZZZ')).status, 404);

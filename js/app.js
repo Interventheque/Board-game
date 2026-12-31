@@ -544,8 +544,8 @@ function dress() {
   }
   turnLabels(); if (role) document.body.style.setProperty('--side', FRAME[role === 'phone' ? net.side : s.phase === 'over' ? s.winner : s.turn]);
   if (role === 'board') {
-    // Messages and dice lie on the empty land in the north-east, facing the player to move.
-    const land = new DOMPoint(300, 73).matrixTransform($('world').getScreenCTM());
+    // Messages and dice lie where the map is empty, facing the player to move.
+    const land = new DOMPoint(...W.clear).matrixTransform($('world').getScreenCTM());
     for (const [k, v] of [['--x', `${land.x}px`], ['--y', `${land.y}px`], ['--turn', `${facing + quarter * 90}deg`]]) document.body.style.setProperty(k, v);
     const text = !net.online ? 'Connexion perdue. Nouvel essai…' : lookAt !== null ? note : waitingFor() ? `Le téléphone de ${who(s.turn)} n’est pas connecté.` : notice;
     const lost = text && net.online && lookAt === null && waitingFor(), key = `${text}/${lost}`;
@@ -1166,10 +1166,11 @@ const ICON = [
   '<path d="M3 26h28v3H3zM8 26l9-13 9 13h-4l-5-8-5 8z"/><path d="M14 17 27 5l2 2-13 12z"/><circle cx="29" cy="6" r="4"/><circle cx="9" cy="30" r="3"/><circle cx="26" cy="30" r="3"/>',
   '<path d="m18 2 4.5 10.5 11.5 1-8.7 7.5 2.7 11L18 26l-10 6 2.7-11L2 13.500l11.5-1z"/>'];
 const SOLDIER = '<path d="M13 5C13 1 25 1 25 5l-2 1h-8zM14 7h10v5l-3 3h-4l-3-3zM11 17h16l1 12h-4l-1 13h-3V31h-2v11h-3l-1-13h-4z"/><path d="M4 18h10v14c0 3-5 5-5 5s-5-2-5-5z" stroke="#fffaf0" stroke-width="1.4"/><path d="M30 3l2 5h-1.200v34h-1.600V8H28z"/>';
+const HALBERD = '<path d="M14 5l5-5 5 5zM12 6h14v3H12zM14 10h10v3l-3 3h-4l-3-3zM11 17h16l3 14h-6l-1 11h-3V32h-2v10h-3l-1-11H8z"/><circle cx="10" cy="25" r="7.500" stroke="#fffaf0" stroke-width="1.4"/><circle cx="10" cy="25" r="2.200" fill="#fffaf0"/><path d="M30.500 0l2 5-1 3c3 0 4 2 4 5-1-1.500-2.500-2-4-2v31h-1.800V5z"/>';
 function face(id, on) {
   const c = G.card(id), sets = G.cardGame(s) === 'sets';
   const icon = sets ? `<svg viewBox="0 0 36 34" fill="var(--wine)" aria-hidden="true">${ICON[c.symbol]}</svg>`
-    : `<svg viewBox="0 0 ${c.soldiers * 36} 44" fill="var(--wine)" aria-hidden="true">${SOLDIER}${c.soldiers > 1 ? `<g transform="translate(36 0)">${SOLDIER}</g>` : ''}</svg>`;
+    : `<svg viewBox="0 0 ${c.soldiers * 36} 44" fill="var(--wine)" aria-hidden="true">${W.plum ? HALBERD : SOLDIER}${c.soldiers > 1 ? `<g transform="translate(36 0)">${W.plum ? HALBERD : SOLDIER}</g>` : ''}</svg>`;
   let art = `<svg viewBox="0 0 60 30" aria-hidden="true"><text x="30" y="21" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="17" fill="var(--wine)">${W.mark}</text></svg>`;
   if (c.province >= 0) {
     const b = $('p' + c.province).getBBox(), pad = 3;
@@ -1307,13 +1308,20 @@ const LAUREL = (() => {
   return `<circle r="39.5" fill="none" stroke="#8a5f12" stroke-width="1.8" stroke-dasharray="218 30" transform="rotate(-68)"/>${half}<g transform="scale(-1 1)">${half}</g>
     <g fill="#a3181d" stroke="#5a0d10" stroke-width=".8" stroke-linejoin="round"><path d="M-2 40-19 60l7-.5 3 6.500L3 43zM2 40 19 60l-7-.5-3 6.500L-3 43z"/><path d="M0 41Q-11 32-14 40T0 41Q11 32 14 40T0 41z"/><circle cy="40.5" r="3.2" fill="url(#gold)"/></g>`;
 })();
+// On the Chinese map: a wreath of plum blossom, and its petals fall.
+const PETAL = 'M0 0C5-6 12-5 14 0 12 5 5 6 0 0z';
+const blossom = (x, y, size) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size})">${[0, 72, 144, 216, 288].map(a => `<path d="M0 0C-6-4-5-11 0-10.500 5-11 6-4 0 0z" transform="rotate(${a + x * 7 | 0})" fill="#f7a9bf" stroke="#a33a5e" stroke-width=".8"/>`).join('')}<circle r="2.6" fill="#ffd970" stroke="#a33a5e" stroke-width=".7"/></g>`;
+const PLUM = (() => {
+  const half = Array.from({ length: 9 }, (_, i) => { const a = Math.PI / 2 - .25 - i * .285, r = i % 2 ? 44 : 37; return blossom(Math.cos(a) * r, Math.sin(a) * r, i % 2 ? .62 : .82 - i * .02); }).join('');
+  return `<circle r="40" fill="none" stroke="#5b3326" stroke-width="3" stroke-dasharray="218 33.3" transform="rotate(-66)"/>${half}<g transform="scale(-1 1)">${half}</g><g fill="var(--wine)" stroke="#4a1029" stroke-width=".8" stroke-linejoin="round"><path d="M-2 40-19 60l7-.5 3 6.500L3 43zM2 40 19 60l-7-.5-3 6.500L-3 43z"/><path d="M0 41Q-11 32-14 40T0 41Q11 32 14 40T0 41z"/><circle cy="40.5" r="3.2" fill="url(#gold)"/></g>`;
+})();
 function showWin() {
   const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral' || s.quit?.includes(side));
   const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${sides.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
   // Around a table the leaves and the wreath are for the map; a phone gives the result, still.
-  const petals = motion && !isPhone() ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
-  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : s.quit?.length && new Set(s.owner).size > 1 ? 'Le dernier adversaire s’est rendu' : W.won} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
+  const petals = motion && !isPhone() ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${W.plum ? `<path d="${PETAL}" fill="#f7a9bf" stroke="#c75f82" stroke-width=".7"/>` : leafAt(0, 0, 0)}</svg></i>`).join('') : '';
+  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${W.plum ? PLUM : LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : s.quit?.length && new Set(s.owner).size > 1 ? 'Le dernier adversaire s’est rendu' : W.won} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
     <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(names[side])}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}

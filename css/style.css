@@ -338,6 +338,10 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 /* An iPad held upright, or a map turned across the screen, shows more land than was painted: its mirror goes on, off the lit map. */
 body:not(.board) .beyond { display: none; } .board #ocean { transform: translate(9px, 106px) rotate(-80deg); }
 @media (max-aspect-ratio: 1/1) { .board[data-quarter="3"] #tools { right: auto; left: calc(26px + var(--l)); } }   /* clear of the shield of Oriens */
+/* On the map of China the buttons stay over the open sea, in its south-east corner. */
+body.board[data-map=china]:is([data-quarter="0"], [data-quarter="1"]) #tools { top: auto; bottom: calc(26px + var(--b)); }
+body.board[data-map=china]:is([data-quarter="1"], [data-quarter="2"]) #tools { right: auto; left: calc(26px + var(--l)); }
+body.board[data-map=china][data-quarter="3"] #tools { left: auto; right: calc(26px + var(--r)); }
 
 /* The guide of the table mode, and the hints of the first turn. */
 .devices { background: radial-gradient(#4a3a2c, #2a1f18); } .learn > button { width: 100%; margin-top: 10px; }

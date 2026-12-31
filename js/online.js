@@ -263,7 +263,7 @@ function addPlayer() {
 }
 export function showDevice(back) {
   ui.open(`<h2>Changer d’appareil</h2><p>Ce lien personnel ouvre votre place dans cette partie, avec vos cartes. Gardez-le pour vous.</p><p>Il sert aussi si vous passez de Safari à l’icône de l’écran d’accueil : collez-le dans « Jouer en ligne ».</p>
-    <div class="row"><button class="gold" data-do="share">Envoyer ou copier le lien</button><button data-do="back">Retour</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(address(`#retour=${game.code}.${game.token}`), 'Ma place dans SPQR', b) : back());
+    <div class="row"><button class="gold" data-do="share">Envoyer ou copier le lien</button><button data-do="back">Retour</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(address(`#retour=${game.code}.${game.token}`), `Ma place dans la ${W.party.replace('P', 'p')}`, b) : back());
 }
 
 // Looks for a server. On GitHub Pages there is none, and online play stays hidden.

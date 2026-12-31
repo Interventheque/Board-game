@@ -311,7 +311,7 @@ export async function playBattle(battle, attacker, armies, show) {
   const march = async (ms, start) => {
     const kind = afloat(from, to) ? 'bateau' : 'soldat';
     way = wayBetween(from, to, kind, start); begin = start?.scale ?? .12; show.sound(way.sea ? 'sea' : 'march');
-    troop = piece(kind, attacker); const boat = way.wet && piece('bateau', attacker), small = .62; let on = false;
+    troop = piece(kind, attacker); const boat = way.wet ? piece('bateau', attacker) : null, small = .62; let on = false;
     const done = await run(ms * (way.wet ? Math.max(1.35, Math.min(2, way.n / 45)) : 1), k => {
       const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; place(e, 0, k);
       const now = way.at(e);

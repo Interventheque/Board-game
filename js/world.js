@@ -13,14 +13,14 @@ const sea = (x, y, text, more = '', kind = '') => `<text class="sea-name${kind}"
 const petals = [[334, 182, 3], [352, 150, 2.4], [370, 60, 2.6], [322, 90, 2.2], [256, 262, 2.6], [232, 281, 2.2]];
 
 // colours: of the three sides, for the tokens: light, main, dark, then the edge and the number. Change them here.
-// view, table: what one sees of the board, alone on an iPad and around a table. signs: the bonuses of the regions,
+// view, table: what one sees of the board, alone on an iPad and around a table. clear: where messages lie around a table. signs: the bonuses of the regions,
 // in free space. labels: names that do not go under their token. pieces: see scene.js.
 const LOOKS = {
   rome: {
     ...romeShapes, PLACES: romePlaces, TURNED: romeTurned,
     title: 'SPQR', name: 'Rome', party: 'Partie de SPQR', mark: 'SPQR', realm: 'le monde romain', won: 'Le monde romain est conquis', where: 'la Méditerranée', aria: 'Carte du monde romain', folder: 'img/',
     colours: [['#dd4a43', '#a3181d', '#6d0c10', '#fff3d6'], ['#4a86d8', '#1a4a94', '#0d2a5c', '#fff3d6'], ['#ffffff', '#ece4d2', '#c3b696', '#33261a']],
-    view: { x: -14, y: 14, w: 386, h: 280 }, table: { x: 2, y: 27, w: 366, h: 268 },
+    view: { x: -14, y: 14, w: 386, h: 280 }, table: { x: 2, y: 27, w: 366, h: 268 }, clear: [300, 73],
     signs: [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]],
     tableSigns: { 0: [30, 104], 1: [88, 184], 5: [308, 232] },   // the closer view of the table has other clear spots
     signSize: .85,
@@ -48,15 +48,15 @@ const LOOKS = {
   },
   china: {
     ...chinaShapes, PLACES: chinaPlaces, TURNED: chinaTurned,
-    title: 'Trois Royaumes', name: 'Trois Royaumes', party: 'Partie des Trois Royaumes', kingdoms: true, mark: '三國', realm: 'toute la Chine', won: 'Toute la Chine est conquise', where: 'les deux grands fleuves', aria: 'Carte de la Chine des Trois Royaumes', folder: 'img/china/',
+    title: 'Trois Royaumes', name: 'Trois Royaumes', plum: true, party: 'Partie des Trois Royaumes', kingdoms: true, mark: '三國', realm: 'toute la Chine', won: 'Toute la Chine est conquise', where: 'les deux grands fleuves', aria: 'Carte de la Chine des Trois Royaumes', folder: 'img/china/',
     colours: [['#ea5563', '#b8182f', '#700d20', '#fff3ea'], ['#4a86d8', '#1c4b94', '#0d2a5c', '#fff3ea'], ['#ffffff', '#ece4d2', '#c3b696', '#33191f']],
-    view: { x: -22, y: 6.5, w: 402, h: 279 }, table: { x: 0, y: 8, w: 372, h: 277 },
+    view: { x: -22, y: 6.5, w: 402, h: 279 }, table: { x: 0, y: 8, w: 372, h: 277 }, clear: [322, 222],
     signs: [[353, 27], [141, 21], [72, 29], [302, 104], [304, 126], [33, 164], [308, 148], [311, 170]],
-    tableSigns: {}, signSize: 1, rivers: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11],   // the passages of SEA over a river; the other one is the open sea
+    tableSigns: { 1: [141, 25], 2: [72, 28], 3: [303, 102], 4: [304, 131], 6: [307, 160], 7: [313, 189] }, signSize: 1, rivers: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11],   // the passages of SEA over a river; the other one is the open sea
     sign: r => `<path class="body" d="M-13-7.500H13V9H-13Z"/><path d="M-13-7.500H13V-.6H-13Z" fill="${r.color}"/><path class="rod" d="M-15-8H15M-15 9.300H15"/><text class="rn" y="-2.200">${r.name}</text><text class="rb" y="7">+${r.bonus}</text>`,
     labels: { Luoyang: [-19, 2], Bohai: [6, -9.3], Nanyang: [-21.5, 2], Runan: [17.5, 2], Jiangling: [21, 2], Lujiang: [3, -10.6] },
-    under: sea(20, 24, 'STEPPES', ' style="font-size:6px"', ' wild') + sea(8, 128, 'TIBET', ' style="font-size:6px"', ' wild')
-      + sea(321, 86, 'MER JAUNE', ' style="font-size:3.900px"') + sea(349, 128, 'MER DE CHINE', ' style="font-size:4.600px"')
+    under: sea(20, 24, 'STEPPES', ' style="font-size:6px"', ' wild') + sea(20, 137, 'TIBET', ' style="font-size:6px"', ' wild')
+      + sea(321, 86, 'MER JAUNE', ' style="font-size:3.900px"') + sea(346, 132, 'MER DE CHINE', ' style="font-size:4.600px"')
       + `<image href="img/china/prunier.webp" x="-44" y="197" width="83" height="91.900"/>`
       + petals.map(([x, y, r], i) => `<path class="petal" transform="translate(${x} ${y}) rotate(${i * 67}) scale(${r / 2.6})" d="M0 0C-3.400-1.200-3.300-5.300 0-5.200 3.300-5.300 3.400-1.200 0 0Z"/>`).join(''),
     over: chinaShapes.PEAKS.map(([x, y, k, size]) => `<image class="peak" href="img/china/mont-${k}.webp" x="${(x - 10 * size).toFixed(1)}" y="${(y - 13.2 * size).toFixed(1)}" width="${20 * size}" height="${20 * size}"/>`).join('')

@@ -123,7 +123,8 @@ def render(kind,colours,W,H,cx,cz,span,tilt=24,ss=2,yaw=0,mid=0):
     f0=KINDS[kind]; ya=np.radians(yaw); Y=np.array([[np.cos(ya),np.sin(ya),0],[-np.sin(ya),np.cos(ya),0],[0,0,1]]); side=np.array([1,-1 if np.cos(ya)<-.1 else 1,1]); f=lambda p:f0((p@Y.T)*side+np.array([mid,0,0])); w,h=W*ss,H*ss; t=np.radians(tilt); fw=np.array([0,np.cos(t),-np.sin(t)]); up=np.array([0,np.sin(t),np.cos(t)]); rt=np.array([1.,0,0])
     X,Yy=np.meshgrid((np.arange(w)+.5)/w-.5,.5-(np.arange(h)+.5)/h); s=span; O=np.array([cx,0,cz])+(X*s)[...,None]*rt+(Yy*s*h/w)[...,None]*up-60*fw
     P=O.reshape(-1,3).copy(); n=len(P); T=np.zeros(n); act=np.arange(n); hit=np.zeros(n,bool)
-    d=lambda q: np.min([a for a,_ in f(q)],0)
+    near_=lambda q: np.min([a for a,_ in f(q)],0)
+    d=lambda q: near_(q) if len(q)<5000 else np.concatenate([near_(q[i:i+4000]) for i in range(0,len(q),4000)]) # small pieces stay in the processor's cache
     for _ in range(140):
         v=d(P[act]+0); T[act]+=np.clip(v,.0,8)*.8; P[act]+=(np.clip(v,0,8)*.8)[:,None]*fw; ok=v<.02; hit[act[ok]]=True; act=act[~ok&(T[act]<120)]
         if len(act)==0: break
@@ -141,7 +142,7 @@ def render(kind,colours,W,H,cx,cz,span,tilt=24,ss=2,yaw=0,mid=0):
     dif=np.clip(N@lit,0,1)*sh; sky=.5+.5*N[:,2]; hv=lit-fw; hv/=L(hv); spec=np.clip(N@hv,0,1)**38*sh*sp; fres=(1-np.clip(-(N@fw),0,1))**3
     A=hit.astype(float)
     # cast shadow on the table (z=0)
-    M=np.where(~hit)[0]; O2=O.reshape(-1,3)[M]; k=-O2[:,2]/fw[2]; G=O2+k[:,None]*fw; near=(np.abs(G[:,0])<45)&(np.abs(G[:,1])<40); M=M[near];G=G[near]; soft=np.zeros(len(G)); 
+    M=np.where(~hit)[0]; O2=O.reshape(-1,3)[M]; k=-O2[:,2]/fw[2]; G=O2+k[:,None]*fw; near=(G[:,0]>-24)&(G[:,0]<23)&(G[:,1]>-22)&(G[:,1]<40); M=M[near];G=G[near]; soft=np.zeros(len(G)); 
     if kind in LOOSE: A[M]=0
     elif not kind.startswith(('ship','siege')):
         soft=1-shade(G,np.tile([0,0,1.],(len(G),1))); A[M]=soft*.5*np.clip(1-(G[:,0]-6)/13,0,1)
