@@ -333,6 +333,7 @@ function useWorld(id = s.map) {
   document.body.dataset.map = mapId(id);
   if (!setWorld(id)) return;
   document.querySelector('.spqr').textContent = W.title;
+  document.title = W.name; document.querySelector('link[rel=icon]').href = W.folder + 'icon.png';   // the browser tab
   held = lookAt = facing = null; buildMap(); scene.prepare(); zoom.fitTo(W.view, W.table);
 }
 function buildMap() {
