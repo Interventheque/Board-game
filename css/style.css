@@ -47,10 +47,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .amount button { min-width: 44px; font-size: 22px; padding: 0; }
 
 /* Portrait and phones: map on top, panels below. */
-@media (max-aspect-ratio: 124/100) {
+@media (max-aspect-ratio: 129/100) {
   #game { position: static; min-height: 100vh; overflow: visible; display: grid; gap: 8px; align-content: start; padding-bottom: 12px; }
   #map, #hud, #act { position: static; }
-  #map { height: calc(100vw * 280 / 364); }
+  #map { height: calc(100vw * 280 / 386); }
   #hud, #act { width: auto; margin-inline: 8px; }
 }
 @media (max-width: 600px) { .seat { grid-template-columns: 34px minmax(0, 1fr); } .seat > :last-child { grid-column: 2; } }

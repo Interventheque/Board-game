@@ -14,8 +14,8 @@ const armies = n => many(n, 'armée');
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const name = p => PROVINCES[p].name;
 
-// Where each region's shield sits: open water next to the region.
-const SHIELD = [[45, 108], [92, 194], [161, 178], [294, 119], [205, 190], [287, 239], [172, 241]];
+// Where each region's shield sits: free space next to the region.
+const SHIELD = [[31, 97], [0, 163], [163, 178], [294, 119], [205, 190], [358, 262], [172, 241]];
 
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
 let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
@@ -137,7 +137,7 @@ function buildMap() {
   const label = (p, i) => { const up = p.name === 'Magna Graecia'; return `<text class="nm" id="n${i}" x="${p.x + (up ? 9 : 0)}" y="${up ? p.y - 9.4 : p.y + 14.4}">${p.name}</text>`; };
   map.innerHTML = `<defs>${grad}</defs><image href="img/relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>
     <text class="sea-name" x="214" y="225">MARE NOSTRUM</text><text class="sea-name" x="322" y="142" style="font-size:5.4px">PONTVS EVXINVS</text>
-    <text class="sea-name" transform="translate(15 92) rotate(-80)" style="font-size:6px">OCEANVS</text>
+    <text class="sea-name" transform="translate(3 106) rotate(-80)" style="font-size:6px">OCEANVS</text>
     <text class="sea-name wild" x="92" y="272">SAHARA</text><text class="sea-name wild" x="318" y="98" style="font-size:6px">SARMATIA</text>`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
