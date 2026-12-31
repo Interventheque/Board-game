@@ -94,7 +94,7 @@ const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 // when no real player is left, so that nobody comes back to a finished game.
 function advance(room, rng, side = -1) {
   const steps = [], began = room.state.turn;
-  const filled = s => s.turn === side || room.seats.some((x, k) => x.kind === 'human' && !x.robot && s.owner.includes(k));
+  const filled = s => s.turn === side || room.seats.some((x, k) => s.sides[k] === 'human' && !x.robot && s.owner.includes(k));
   while (!finished(room)) {
     const s = room.state, seat = room.seats[s.turn];
     if (side >= 0 && s.turn !== began) side = -1;
@@ -121,13 +121,21 @@ export function aim(m) {
 // Around a table the board gives a player's seat to a robot, at any time, and the robot goes on from there.
 // how: 'temp', until the player or the board takes the seat back; 'perm', until the end; anything else gives it back.
 export function relieve(room, side, how, level, rng = random) {
-  const seat = room.seats[side], s = room.state, lives = k => room.seats[k].kind === 'human' && s.owner.includes(k);
+  const seat = room.seats[side], s = room.state, lives = k => s?.sides[k] === 'human' && s.owner.includes(k);
   if (!s || finished(room) || !seat || !lives(side) || seat.kept === 'perm') throw new G.RuleError('wrongPhase');
   if (how !== 'temp' && how !== 'perm') { seat.robot = false; seat.kept = null; return []; }
   if (!room.seats.some((x, k) => k !== side && lives(k) && !x.robot)) throw new G.RuleError('wrongPhase');
   seat.robot = true; seat.kept = how;
   room.state = { ...s, levels: room.seats.map((_, k) => k === side ? level === 'easy' ? 'easy' : 'normal' : s.levels?.[k] ?? room.level) };
   return s.turn === side ? advance(room, rng, side) : [];
+}
+// Around a table a player may give up at any time, from their own phone.
+export function surrender(room, side, rng = random) {
+  const s = room.state, seat = room.seats[side];
+  if (!s || finished(room) || s.sides[side] !== 'human' || seat.kept === 'perm') throw new G.RuleError('wrongPhase');
+  const step = apply(room, { type: 'surrender', side }, rng);
+  seat.robot = seat.quick = false; seat.kept = null; room.news = forget(room.news, side);
+  return [step, ...advance(room, rng)];
 }
 // A robot plays for an absent player, from where they stopped, until they come back.
 export function replace(room, rng = random) {
