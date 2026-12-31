@@ -14,8 +14,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 #game { position: fixed; inset: 0; overflow: hidden; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 #hud, #act { position: absolute; background: linear-gradient(#7d1b20, #5a1115); border: 2px solid var(--gold); border-radius: 10px; box-shadow: 0 6px 22px #0009; padding: 10px 12px; }
-#hud { top: 8px; right: 8px; width: min(790px, 60vw); display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 4px 12px; padding: 5px 9px 5px; border: 3px solid var(--side, var(--gold)); box-shadow: 0 0 0 1.5px var(--gold), 0 6px 22px #0009; transition: border-color .3s; }
-#scores { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 4px; }
+#hud { top: 8px; right: 8px; width: min(760px, 57.6vw); display: grid; grid-template: auto auto 1fr / minmax(0, 1fr) auto; gap: 4px 12px; padding: 5px 9px 5px; border: 3px solid var(--side, var(--gold)); box-shadow: 0 0 0 1.5px var(--gold), 0 6px 22px #0009; transition: border-color .3s; }
+.head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.spqr { font: 700 25px/1 Cinzel, Georgia, serif; letter-spacing: .06em; color: var(--gold); padding-left: 2px; }
+#scores { display: flex; min-width: 0; }
+#scores .score + .score { margin-left: 19px; position: relative; }
+#scores .score + .score::before { content: ''; position: absolute; left: -10px; top: 5px; bottom: 5px; width: 1px; background: #f0c65a80; }
 #scores .score { min-height: 40px; border: 0; background: none; text-align: left; opacity: 1; display: flex; align-items: center; gap: 7px; font-size: 16px; line-height: 1.1; white-space: nowrap; padding: 3px 10px 3px 6px; border-radius: 7px; }
 #scores .score.on { background: #0006; box-shadow: inset 0 0 0 2px var(--side); }
 .score > svg { width: 26px; height: 26px; flex: none; }
@@ -74,8 +78,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 }
 @media (max-width: 600px) { .seat { grid-template-columns: 34px minmax(0, 1fr); } .seat > :last-child { grid-column: 2; } }
 /* Narrow: the numbers go under the names, then the buttons under the steps. */
-@media (min-width: 701px) and (max-width: 1100px) and (min-aspect-ratio: 129/100) { #steps ol { font-size: 11.5px; } #main { width: 146px; } .keys { gap: 5px; } }
-@media (max-width: 700px) { #hud { grid-template: none / minmax(0, 1fr); } .keys { grid-area: auto; } #main { flex: 1; } #scores .score { flex: 1 1 0; gap: 4px; } .score b { font-size: 14px; } .score > svg { width: 20px; } .score em { margin-left: 4px; } .has { font-size: 14px; } .has svg { margin: 0 2px 0 4px; } #scores .score { padding-inline: 4px; } }
+@media (min-width: 701px) and (max-width: 1100px) and (min-aspect-ratio: 129/100) { .spqr { font-size: 20px; } #scores .score { padding-right: 6px; } #scores .score + .score { margin-left: 13px; } #scores .score + .score::before { left: -7px; } #steps ol { font-size: 11.5px; } #main { width: 146px; } .keys { gap: 5px; } }
+@media (max-width: 700px) { .spqr { display: none; } #scores { flex: 1; } #scores .score + .score { margin-left: 9px; } #scores .score + .score::before { left: -5px; } #hud { grid-template: none / minmax(0, 1fr); } .keys { grid-area: auto; } #main { flex: 1; } #scores .score { flex: 1 1 0; gap: 4px; } .score b { font-size: 14px; } .score > svg { width: 20px; } .score em { margin-left: 4px; } .has { font-size: 13px; } .has svg { margin: 0 1px 0 4px; } #scores .score { padding-inline: 4px; } }
 
 /* While a battle plays, the other controls wait. */
 .busy #cards, .busy #undo { opacity: .4; }
