@@ -45,7 +45,7 @@ const auto = side => isBot(side) || !!net?.robots[side];   // a robot, or one fi
 // At a table, one device shows only the map, and each player holds a phone. See the table section below.
 const isBoard = () => net?.side === online.BOARD, isPhone = () => !!net?.table && net.side >= 0 && !isBoard();
 const me = () => net && !isBoard() ? net.side : s.turn;
-const beaten = () => net && !isBoard() ? s.winner !== net.side : isBot(s.winner) && people().length === 1;
+const beaten = () => net && !isBoard() ? !here(s.winner) : isBot(s.winner) && people().length === 1;
 const pace = side => motion * (net?.inbox.length > 6 || fast && away(side) ? .3 : 1);
 const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
@@ -70,7 +70,7 @@ function setLoud(value) {
   loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
-function stopScene() { duel = heard = ruled = defendNow = null; felt?.clear(); clearTimeout(planTimer); plan = trail = null; scene.cancel(); setBusy(false); marched = ''; }
+function stopScene() { opening = ''; duel = heard = ruled = defendNow = null; felt?.clear(); clearTimeout(planTimer); plan = trail = null; scene.cancel(); setBusy(false); marched = ''; }
 
 // ---------- playing a move
 function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, news, stats })); } catch {} }
@@ -226,7 +226,7 @@ const thinking = () => trail !== null ? 220 : ({ setup: 260, reinforce: 800, att
 // ---------- online: show the moves that came from the server, one at a time
 let later = [];   // armies tapped while the server was answering
 function nextStep() {
-  if (busy || dlg.open || hidden.size) return;
+  if (busy || dlg.open || hidden.size || opening) return;
   // A quick setup sends dozens of placements at once: show one in four, or slow devices fall behind.
   for (let n = 0; n < 3 && net.inbox.length > 6 && net.inbox[0].type === 'place' && net.inbox[1].type === 'place'; n++) net.inbox.shift();
   const step = net.inbox[0], from1 = net;
@@ -540,7 +540,7 @@ function lossText(b) {
 function padView() {
   const mine = !away(s.turn), me = net.side;
   if (s.phase === 'over') return { body: `<h2>${esc(who(s.winner))} domine le monde romain</h2>`, foot: large('data-pad="next"', 'Résumé') };
-  if (s.phase === 'deal' || hidden.size) return { body: '<h2>Distribution des provinces</h2><p>Regardez la carte.</p>' };
+  if (s.phase === 'deal' || hidden.size) return { body: `<h2>${opening === 'roll' ? 'Qui commence ?' : here(s.turn) && !net.held.length ? 'Vous commencez !' : `${esc(who(s.turn))} commence !`}</h2><p>Regardez la carte.</p>` };
   if (duel) {
     const { fight, a, d } = duel, D = fight.defender, roll = (list, side) => `<div class="roll" data-throw="${list}" data-side="${side}"></div>`;
     if (here(D) && a !== 'mine') {
@@ -1030,7 +1030,15 @@ function showStart() {
   }, true);
 }
 // Everyone rolls a die to see who begins. The rules have already decided; this shows it.
+// Around a table the map shows who begins and the deal; the phones only wait as long, with one still line.
+let opening = '';   // 'roll' while the dice decide, then 'known' until the provinces are dealt
+function waitFirst() {
+  const game = s, rolls = s.opening.length; opening = 'roll'; draw();
+  const after = (ms, step) => setTimeout(() => { if (s === game && net) step(); }, ms);
+  after(rolls * 975 * motion + (rolls - 1) * (motion ? 1500 * motion : 900), () => { opening = 'known'; draw(); after(2200, () => { opening = ''; wakeBot(); }); });
+}
 function showFirst() {
+  if (isPhone()) return waitFirst();
   const game = s, players = s.opening[0].map(r => r[0]), any = () => 1 + Math.floor(random() * 6);
   open(`<h2>Qui commence ?</h2><p>Chacun lance un dé. Le plus haut commence.</p>
     <div class="first">${players.map(side => `<div data-side="${side}"><b>${esc(who(side))}</b><i></i></div>`).join('')}</div>
@@ -1232,8 +1240,9 @@ function showWin() {
   const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral');
   const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${sides.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
-const petals = motion ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
-  open(`<div class="triumph">${petals}<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg><h2>${beaten() ? 'Défaite' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
+  // Around a table the leaves and the wreath are for the map; a phone gives the result, still.
+  const petals = motion && !isPhone() ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
+  open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
     <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(who(side))}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}
@@ -1241,7 +1250,7 @@ const petals = motion ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(
     ${row('Armées perdues', side => stats.lost[side])}
     ${row('Moyenne aux dés', dice, 'un dé normal fait 3,5')}</tbody></table>
     ${stats.since > 1 ? `<p style="font-size:15px;margin-top:10px">Compté depuis le tour ${stats.since}.</p>` : ''}
-    <div class="row"><button class="gold" data-do="new">${net ? 'Rejouer ensemble' : 'Nouvelle partie'}</button>${net ? '<button data-do="quit">Quitter</button>' : ''}<button data-do="close">Voir la carte</button></div>`, d => d.do === 'quit' ? quitOnline() : d.do === 'new' && (net ? net.again() : showStart()));
+    <div class="row"><button class="gold" data-do="new">${net ? 'Rejouer ensemble' : 'Nouvelle partie'}</button>${net ? '<button data-do="quit">Quitter</button>' : ''}<button data-do="close">${isPhone() ? 'Fermer' : 'Voir la carte'}</button></div>`, d => d.do === 'quit' ? quitOnline() : d.do === 'new' && (net ? net.again() : showStart()));
 }
 
 setLoud(loud); buildMap(); zoom.start(map, $('zoom'), () => motion);
