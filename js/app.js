@@ -107,7 +107,7 @@ function show(result, type) {
     pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
     cast: (roll, quick) => {
-      const act = $('act'), d = dice.cast({ ...diceSpot(fight), host: $('game'), before: $('hud'), attack: roll.attack, defend: roll.defend, quick, colours: [attacker, fight.defender].map(k => DICE[k]), hit: (force, knock) => sound(knock ? 'knock' : 'bounce', force) });
+      const act = $('act'), d = dice.cast({ ...diceSpot(fight), host: $('game'), before: $('hud'), attack: roll.attack, defend: roll.defend, quick, colours: [attacker, fight.defender].map(k => dice.COLOURS[k]), hit: (force, knock) => sound(knock ? 'knock' : 'bounce', force) });
       if (d && !quick) { act.hidden = false; act.innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3><div class="dice"></div>`; }
       return d;
     },
@@ -395,8 +395,7 @@ function message() {
   }
 }
 const FRAME = ['#e0474a', '#4a86d8', '#ece4d2'];
-// The dice on the map: the players' colours, and the clear place nearest to the battle.
-const DICE = [{ paint: '#d3242b', pip: '#fff6e4' }, { paint: '#2a68cc', pip: '#fff6e4' }, { paint: '#f3ecdc', pip: '#33261a' }];
+// The dice on the map: the clear place nearest to the battle.
 function diceSpot({ from, to }) {
   const box = e => { const r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tokens = PROVINCES.map((_, p) => box($('t' + p))), home = $('game').getBoundingClientRect();
   const A = tokens[from], B = tokens[to], mid = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }), a = mid(A), b = mid(B), size = Math.max(32, Math.min(56, Math.min(A.width, A.height) * 1.05)), w = size * 2.6, h = size * 1.75;

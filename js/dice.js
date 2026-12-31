@@ -2,7 +2,7 @@
 // The rules have already rolled. The throw is worked out in full before it is shown, and only then
 // are the faces numbered, so that each die stops on the number it must show.
 // Without WebGL 2, cast() gives null and the flat dice of the panel are used instead.
-const HALF = .5, ROUND = .13, GRAVITY = 30, ROLL = 950, STEP = 1 / 240;
+const HALF = .5, ROUND = .13, GRAVITY = 42, ROLL = 1000, STEP = 1 / 240;
 const UP = 66 * Math.PI / 180, SIN = Math.sin(UP), COS = Math.cos(UP), FAR = 17;   // how high the viewer stands
 const LIGHT = [-.5, .42, .76];   // from the upper left, like the map and its pieces
 
@@ -17,13 +17,15 @@ const slerp = (a, b, k) => { let d = dot(a, b); const s = d < 0 ? -1 : 1; d = Ma
 // The 24 ways a cube can lie square on the table, and where each number is on a die: opposite faces add up to 7.
 export const FLAT = []; for (const first of [[1, 0, 0, 0], about([1, 0, 0], Math.PI / 2), about([1, 0, 0], Math.PI), about([1, 0, 0], -Math.PI / 2), about([0, 1, 0], Math.PI / 2), about([0, 1, 0], -Math.PI / 2)]) for (let k = 0; k < 4; k++) FLAT.push(mul(about([0, 0, 1], k * Math.PI / 2), first));
 export const FACE = [null, [0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]];
-export const nearest = q => FLAT.reduce((a, b) => Math.abs(dot(q, b)) > Math.abs(dot(q, a)) ? b : a);
+// 0 for a die that lies flat, whichever way it faces.
+export const leaning = q => 1 - Math.max(...turn([q[0], -q[1], -q[2], -q[3]], [0, 0, 1]).map(Math.abs));
+const nearest = q => FLAT.reduce((a, b) => Math.abs(dot(q, b)) > Math.abs(dot(q, a)) ? b : a);
 // How to number a die that lies as `flat`, so that n is on top.
 export const numbering = (flat, n) => { const top = turn([flat[0], -flat[1], -flat[2], -flat[3]], [0, 0, 1]); return FLAT.reduce((a, b) => dot(turn(b, FACE[n]), top) > dot(turn(a, FACE[n]), top) + .1 ? b : a); };
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1]);
 
 // ---------- the throw
-export function throwDice(sides, dir, random) {
+export function tumble(sides, dir, random) {
   const across = [-dir[1], dir[0]], any = n => (random() - .5) * n;
   const dice = sides.map((side, i) => {
     const s = side ? -1 : 1, lane = (sides.slice(0, i).filter(x => x === side).length - (sides.filter(x => x === side).length - 1) / 2) * 1.35 + any(.3), back = 4.3 + random() * .9;
@@ -43,7 +45,7 @@ export function throwDice(sides, dir, random) {
         const spin = cross(d.w, r), v = d.v.map((x, i) => x + spin[i]);
         if (v[2] < 0) {
           const push = m => { const x = cross(r, m); return 1 + 6 * dot(x, x); }, up = [0, 0, 1];
-          const j = -(v[2] < -1.2 ? 1.4 : 1) * v[2] / push(up), slide = Math.hypot(v[0], v[1]), kick = [0, 0, j];
+          const j = -(v[2] < -1.2 ? 1.34 : 1) * v[2] / push(up), slide = Math.hypot(v[0], v[1]), kick = [0, 0, j];
           if (slide > 1e-4) { const t = [-v[0] / slide, -v[1] / slide, 0], f = Math.min(.42 * j, slide / push(t)); kick[0] = t[0] * f; kick[1] = t[1] * f; }
           d.v = d.v.map((x, i) => x + kick[i]); const x = cross(r, kick); d.w = d.w.map((y, i) => y + 6 * x[i]);
           if (j > .9) hits.push({ at, force: Math.min(1, j / 5) });
@@ -64,8 +66,8 @@ export function throwDice(sides, dir, random) {
     }
   }
   // A good throw: the dice lie flat, near the middle, and not on top of each other.
-  const end = frames.at(-1), tilt = end.map(d => 1 - Math.abs(dot(d.q, nearest(d.q))));
-  const cost = tilt.reduce((t, x) => t + x * 60, 0) + end.reduce((t, d) => t + Math.max(0, Math.hypot(d.p[0], d.p[1]) - 1.8) + Math.max(0, d.p[2] - .6) * 4, 0);
+  const end = frames.at(-1), tilt = end.map(d => leaning(d.q));
+  const cost = tilt.reduce((t, x) => t + x * 30, 0) + end.reduce((t, d) => t + Math.max(0, Math.hypot(d.p[0], d.p[1]) - 1.8) + Math.max(0, d.p[2] - .6) * 4, 0);
   return { frames, hits, cost };
 }
 
@@ -182,7 +184,7 @@ export function cast(o) {
     });
   } else {
     const a = o.from.x, b = -o.from.y / SIN, x = -(a * Math.cos(o.turn) + b * Math.sin(o.turn)), y = -(b * Math.cos(o.turn) - a * Math.sin(o.turn)), n = Math.hypot(x, y) || 1;
-    let best = null; for (let i = 0; i < 8 && !(best?.cost < .5); i++) { const t = throwDice(sides, [x / n, y / n], random); if (!best || t.cost < best.cost) best = t; }
+    let best = null; for (let i = 0; i < 8 && !(best?.cost < 1); i++) { const t = tumble(sides, [x / n, y / n], random); if (!best || t.cost < best.cost) best = t; }
     // From left to right the highest first, so that the dice do not cross when they line up.
     const end = best.frames.at(-1), rank = [0, 1].map(side => sides.map((_, k) => k).filter(k => sides[k] === side).sort((i, k) => end[i].p[0] - end[k].p[0]));
     dice = sides.map((side, k) => { const i = rank[side].indexOf(k), flat = nearest(end[k].q); return { side, i, k, flat, names: numbering(flat, (side ? o.defend : o.attack)[i]), end: end[k] }; });
@@ -218,7 +220,29 @@ export function cast(o) {
     },
     // against: for a phone, the numbers of the other player, once they are known.
     verdict(against = []) { if (!list) return; other = against; list = dice.frames ? full(FULL) : hop(1); lying = list; later(200, k => show(judged(k))); },
+    // The dice already lying in their places, without a throw.
+    settle() { if (dice.frames) heard = 1e9; list = dice.frames ? full(FULL) : hop(1); },
     leave(wait = 900) { if (!list) return; later(wait, () => {}, () => later(380, k => show(judged(1), 1 - k), clear)); },
   };
+}
+// Each player's dice: the body and the pips.
+export const COLOURS = [{ paint: '#d3242b', pip: '#fff6e4' }, { paint: '#2a68cc', pip: '#fff6e4' }, { paint: '#f3ecdc', pip: '#33261a' }];
+// The same dice in any box of a page, without the map. A page shows one group of dice at a time.
+const inBox = (box, o) => {
+  const w = box.clientWidth, h = box.clientHeight, pairs = Math.max(o.attack.length, o.defend.length), rows = o.attack.length && o.defend.length ? 2 : 1;
+  return cast({ host: box, x: w / 2, y: h / 2, wide: w, high: h, size: Math.min(72, w / (pairs * 1.5 + .6), h / (rows * 1.7 + .5)), from: { x: 0, y: 1 }, ...o });
+};
+// One player's dice, thrown from the bottom of the box. values: highest first; side: 0 red, 1 blue, 2 white.
+// ms: how long; defending: these are the defender's dice, which win when the numbers are equal; against: the other player's numbers, if they are known already; hit(force, knock): for the sounds.
+// Resolves when they lie still, with { verdict(against), leave(wait) }, or with null when the device cannot draw them.
+export function throwDice(box, values, side, { ms = FULL, against = [], defending = false, ...more } = {}) {
+  const c = inBox(box, { attack: defending ? [] : values, defend: defending ? values : [], colours: [COLOURS[side], COLOURS[side]], ...more }); if (!c) return Promise.resolve(null);
+  const mine = job, t0 = performance.now();
+  return new Promise(done => { const tick = now => { if (mine !== job) return done(null); const t = Math.min(ms, now - t0); c.step(t, ms); if (t < ms) return requestAnimationFrame(tick); c.verdict(against); done(c); }; requestAnimationFrame(tick); });
+}
+// Both players' dice lying in pairs, the winners framed in gold. turn: which way they face, in radians. false when the device cannot draw them.
+export function showDice(box, attack, defend, attacker, defender, more = {}) {
+  const c = inBox(box, { attack, defend, colours: [COLOURS[attacker], COLOURS[defender]], ...more }); if (!c) return false;
+  c.settle(); c.verdict(); return true;
 }
 export function clear() { job++; lying = []; if (canvas) canvas.style.visibility = 'hidden'; }
