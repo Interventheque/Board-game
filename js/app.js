@@ -84,7 +84,7 @@ function show(result, type) {
   if (!fight || !motion) { settle(result, fight); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
-  const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.usesCatapult(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
+  const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
   scene.playBattle(fight, attacker, s.armies, {
     pace: () => pace(attacker), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
@@ -106,7 +106,7 @@ function settle(result, fight) {
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
   let turn = null, drew = null, won = null, out = false;
   for (const e of result.events) {
-    if (e.type === 'battle') { battle = e; onBattle(e, e === fight, scene.usesCatapult(e.from, e.to, before.armies[e.from])); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
+    if (e.type === 'battle') { battle = e; onBattle(e, e === fight, scene.machineFor(e.from, e.to, before.armies[e.from])); if (e.conquered && s.sides[e.defender] === 'human') lost.push({ p: e.to, side: e.defender, by: before.turn }); }
     if (e.type === 'turn') turn = e;
     if (e.type === 'card') drew = e.player;
     if (e.type === 'win') won = e.player;
@@ -182,11 +182,11 @@ function playBot() {
   if (a.type === 'fortify') note = '';
   move(a);
 }
-function onBattle(b, marks, catapult) {
+function onBattle(b, marks, machine) {
   if (b.conquered) { from = b.to; to = null; if (s.phase === 'occupy') from = b.from; }
   else if (s.armies[b.from] < 2) { to = null; }
   if (!marks) return;
-  sound('dice'); sound(catapult ? 'smash' : 'fight'); if (b.conquered) sound('conquest');
+  sound('dice'); sound({ catapulte: 'smash', galere: 'ignite' }[machine] ?? 'fight'); if (b.conquered) sound('conquest');
   if (b.lostA) lossMark(b.from, b.lostA);
   if (b.lostD) lossMark(b.to, b.lostD);
 }
@@ -455,7 +455,7 @@ function showStart() {
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
   const old = load();
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
-  const seat = side => `<div class="seat">${badge(side)}<div class="seg">${(side === 2 ? ['neutral', 'bot', 'human'] : ['human', 'bot']).map(k => `<button data-seat="${side}" data-kind="${k}" aria-pressed="${wish.sides[side] === k}">${KIND[k]}</button>`).join('')}</div>${
+  const seat = side => `<div class="seat">${badge(side)}<div class="seg">${(side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot']).map(k => `<button data-seat="${side}" data-kind="${k}" aria-pressed="${wish.sides[side] === k}">${KIND[k]}</button>`).join('')}</div>${
     wish.sides[side] === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${PLAIN[side].toLowerCase()}" value="${esc(typed[side])}">` : `<span>${wish.sides[side] === 'bot' ? ROBOTS[side] : 'Ne font que se défendre'}</span>`}</div>`;
   const noOne = !wish.sides.includes('human');
   open(`<div class="hero"><h1>SPQR</h1></div>
@@ -475,8 +475,41 @@ function showStart() {
     stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
     if (d.do === 'resume') { s = old.s; names = old.names; lost = old.lost ?? []; stats = old.stats ?? blank(s.round); dlg.close(); return draw(); }
     names = wish.sides.map((k, i) => k === 'bot' ? ROBOTS[i] : typed[i] || PLAIN[i]);
-    s = G.newGame(random, wish); stats = blank(); save(); draw(); showWho();
+    s = G.newGame(random, wish); stats = blank(); save(); draw(); showFirst();
   }, true);
+}
+// Everyone rolls a die to see who begins. The rules have already decided; this shows it.
+function showFirst() {
+  const game = s, players = s.opening[0].map(r => r[0]), any = () => 1 + Math.floor(random() * 6);
+  open(`<h2>Qui commence ?</h2><p>Chacun lance un dé. Le plus haut commence.</p>
+    <div class="first">${players.map(side => `<div data-side="${side}"><b>${esc(who(side))}</b><i></i></div>`).join('')}</div>
+    <p class="verdict" aria-live="polite"></p>
+    <div class="row"><button class="gold" data-do="go" style="visibility:hidden">Continuer</button></div>`, () => showWho(), true);
+  const cell = side => dlg.querySelector(`.first [data-side="${side}"]`), verdict = dlg.querySelector('.verdict'), here = () => s === game && verdict.isConnected && dlg.open;
+  const put = (side, n, turn = 0) => { const i = cell(side).querySelector('i'); i.innerHTML = die(n, side); i.style.transform = `rotate(${turn}deg)`; };
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  (async () => {
+    for (const [n, roll] of game.opening.entries()) {
+      const top = Math.max(...roll.map(r => r[1])), best = roll.filter(r => r[1] === top).map(r => r[0]);
+      for (const side of players) cell(side).className = roll.some(r => r[0] === side) ? '' : 'out';
+      if (motion) for (let i = 0; i < 13; i++) {
+        if (!here()) return;
+        if (i % 4 === 0) sound('dice');
+        for (const [side] of roll) put(side, any(), Math.round(random() * 60 - 30));
+        await wait(75 * motion);
+      }
+      if (!here()) return;
+      for (const [side, value] of roll) { put(side, value); cell(side).className = best.includes(side) ? 'best' : 'out'; }
+      if (n < game.opening.length - 1) {
+        verdict.textContent = `Égalité entre ${best.map(who).join(' et ').replace(/ et (?=.* et )/, ', ')}. On relance !`;
+        await wait(motion ? 1500 * motion : 900);
+        if (!here()) return;
+        verdict.textContent = '';
+      }
+    }
+    verdict.innerHTML = `<strong>${esc(who(game.turn))} commence !</strong>`; sound('region');
+    dlg.querySelector('[data-do=go]').style.visibility = '';
+  })();
 }
 function showWho() {
   const line = (side, text) => `<li>${badge(side)}<span><b>${esc(who(side))}</b>${isBot(side) ? ' (robot)' : ''} : ${text}</span></li>`;
@@ -555,7 +588,7 @@ function showMenu() {
 function showRules(back) {
   open(`<h2>Règles</h2>
     <h3>But</h3><p>Éliminer tous les autres joueurs en prenant leurs provinces. Il n’est pas nécessaire d’éliminer les Neutres.</p>
-    <h3>Début de partie</h3><p>Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
+    <h3>Début de partie</h3><p>Chacun lance un dé et le plus haut commence. Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
     <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos cartes échangées. L’écusson d’une région prend votre couleur quand son bonus est actif.</p>
     <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>

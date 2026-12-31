@@ -91,13 +91,23 @@ export const targets = (s, from) => NEIGHBOURS[from].filter(q => s.owner[q] !== 
 //   sides  who plays each side, see CLASSIC
 //   cards  'soldiers' or 'sets'
 // The map starts empty. The first action is 'deal'.
+// Who begins: everyone rolls one die and the highest wins; those who tie for it roll again.
+export function rollOff(players, rng) {
+  const rolls = [];
+  for (let left = players; left.length > 1;) {
+    const roll = left.map(side => [side, die(rng)]), top = Math.max(...roll.map(r => r[1]));
+    rolls.push(roll); left = roll.filter(r => r[1] === top).map(r => r[0]);
+    if (left.length === 1) return { first: left[0], rolls };
+  }
+  return { first: players[0], rolls };
+}
 export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers' } = {}) {
   const players = [0, 1, 2].filter(side => sides[side] !== 'neutral');
   need(players.length >= 2, 'badSides');
   const spare = STARTING_ARMIES[players.length] - N / 3;
-  const first = players[Math.floor(rng() * players.length)];
+  const { first, rolls } = rollOff(players, rng);
   return {
-    version: 1, sides: [...sides], cards, phase: 'deal', turn: first, round: 0,
+    version: 1, sides: [...sides], cards, phase: 'deal', turn: first, round: 0, opening: rolls,
     owner: PROVINCES.map(() => NOBODY), armies: PROVINCES.map(() => 0),
     pool: [spare, spare, spare],            // armies still to place during setup
     step: setupStep({ sides }),             // left to place in this setup turn
