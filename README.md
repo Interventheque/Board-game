@@ -1,6 +1,6 @@
-# SPQR, la conquête
+# Conquête
 
-Jeu de conquête au tour par tour sur une carte du monde romain, pour un à trois joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre.
+Jeu de conquête au tour par tour sur la carte du monde romain ou celle des Trois Royaumes de Chine, pour un à trois joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre.
 
 **Jouer : https://interventheque.github.io/Board-game/**
 
@@ -20,6 +20,9 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/places.js` : l'endroit d'où tire chaque catapulte (sur la terre) et chaque galère de siège (dans l'eau), sans cacher les deux chiffres.
 - `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées, la catapulte et la galère.
 - `js/recordings.js` : les sons enregistrés, tous CC0. Épées : [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas. Catapulte : montage de sons de [Kenney](https://kenney.nl) et du SFX Kit de Wyzowl.
+- `js/maps.js`, `js/china/`, `img/china/` : les deux cartes du jeu, et celle des Trois Royaumes.
+- `js/world.js` : l'aspect de chaque carte. Les couleurs des camps, les écussons, les noms et les pièces se changent ici.
+- `tools/figurines_china.py` : dessine les pièces des Trois Royaumes. `tools/turned.mjs` : place les noms quand la carte est tournée.
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/online.js` : le jeu en ligne côté iPad (créer, rejoindre, revenir). Caché quand il n'y a pas de serveur, comme sur GitHub Pages.
 - `server/room.js` : une partie en ligne, avec les places, les coups permis et ce que chacun peut voir.
@@ -29,4 +32,4 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 
 ## Sources de la carte
 
-Côtes : Natural Earth (domaine public). Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen sur AWS, d'après SRTM, GMTED2010 et ETOPO1.
+Côtes : Natural Earth (domaine public). Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen sur AWS, d'après SRTM, GMTED2010 et ETOPO1. Même origine pour la carte de Chine ; ses provinces sont simplifiées pour le jeu.

@@ -161,7 +161,7 @@ function settle(result, fight) {
   save();
   if (!known) s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
   if (drew !== null && won === null) joinPack(drew);
-  if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory'); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player) && !isPhone()) showTurn(turn);
+  if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory', W.kingdoms && s.winner); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player) && !isPhone()) showTurn(turn);
   if (plan && s.turn !== before.turn) { plan = null; scene.release(); draw(); }
   if (plan?.running) planTimer = setTimeout(goOn, motion ? 120 * motion : 550);
 }
@@ -332,6 +332,7 @@ const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">$
 function useWorld(id = s.map) {
   document.body.dataset.map = mapId(id);
   if (!setWorld(id)) return;
+  document.querySelector('.spqr').textContent = W.title;
   held = lookAt = facing = null; buildMap(); scene.prepare(); zoom.fitTo(W.view, W.table);
 }
 function buildMap() {
@@ -909,7 +910,7 @@ function draw(wake = true) {
   // The three steps of a turn, the current one lit. Before and after the game, a title instead.
   const at = ['reinforce', 'attack', 'fortify'].indexOf(s.phase === 'occupy' ? 'attack' : s.phase), side = s.phase === 'over' ? s.winner : s.turn;
   $('steps').innerHTML = at < 0 ? `<h2>${esc(who(side))} · ${PHASES[s.phase]}</h2>` : `<ol>${['reinforce', 'attack', 'fortify'].map((p, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"${i === at ? ' aria-current="step"' : ''}>${PHASES[p]}</li>`).join('')}</ol>`;
-  $('hud').style.setProperty('--side', FRAME[side]); document.querySelector('.spqr').textContent = W.title;
+  $('hud').style.setProperty('--side', FRAME[side]);
   $('msg').textContent = message();
   const m = $('main'), hand = s.hands[me()].length - (inAir === me() ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = away(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
   m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
@@ -1062,7 +1063,7 @@ function showStart() {
   const noOne = !wish.sides.includes('human');
   const board = id => `<button data-map="${id}" aria-pressed="${wish.map === id}"><i></i><b>${lookOf(id).name}</b><span>33 provinces · ${lookOf(id).where}</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2>Nouvelle partie</h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <h2 class="name">Conquête <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
     <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
