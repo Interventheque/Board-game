@@ -1,0 +1,110 @@
+// One online game: seats, whose move it is, and what each player may see.
+// No network or storage code here, so the tests can run it directly.
+// A room is plain JSON. worker.js stores it and passes messages along.
+import * as G from '../js/rules.js';
+import { botMove } from '../js/bot.js';
+import { blank, record } from '../js/stats.js';
+
+const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassus'];
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no I, L, O, 0, 1
+export const CODE = new RegExp(`^[${LETTERS}]{8}$`);
+export const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+export const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
+const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+const cleanName = (name, side) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 12) : '') || PLAIN[side];
+
+// third: who plays the third side, 'neutral', 'bot' or 'human'. The first two are always people.
+export function createRoom(code, { third, cards } = {}) {
+  const sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
+  return {
+    version: 1, code, cards: cards === 'sets' ? 'sets' : 'soldiers',
+    seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
+    seq: 0, state: null, stats: null, lost: [],
+    gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
+  };
+}
+// Takes the first free seat. Returns null when there is none.
+export function join(room, name) {
+  const side = room.seats.findIndex(x => x.kind === 'human' && !x.token);
+  if (side < 0) return null;
+  Object.assign(room.seats[side], { name: cleanName(name, side), token: newToken() });
+  return { side, token: room.seats[side].token };
+}
+export const sideOf = (room, token) => typeof token === 'string' && token ? room.seats.findIndex(x => x.token === token) : -1;
+export const ready = room => room.seats.every(x => x.kind !== 'human' || x.token);
+export const seats = room => room.seats.map(({ kind, name, token }) => ({ kind, name, taken: kind !== 'human' || !!token }));
+const alive = s => s.sides.some((kind, side) => kind === 'human' && s.owner.includes(side));
+export const finished = room => !!room.state && room.state.phase !== 'deal' && (room.state.phase === 'over' || !alive(room.state));
+
+// What one side may know: its own cards, and only how many the others hold.
+export function view(s, side) {
+  const hide = list => list.map(() => null);
+  return { ...s, hands: s.hands.map((hand, i) => i === side ? hand : hide(hand)), deck: hide(s.deck), discard: hide(s.discard) };
+}
+export const snapshot = (room, side) => ({
+  t: 'etat', code: room.code, side, seats: seats(room), seq: room.seq,
+  state: room.state && view(room.state, side), stats: room.stats, lost: room.lost,
+});
+export const stepFor = (step, side) => ({ ...step, state: view(step.state, side) });
+
+// Empties the map for a new game. deal() is separate so that players see the empty map first.
+export function start(room, rng = random) {
+  room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards });
+  room.stats = blank(); room.lost = []; room.seq++;
+  for (const x of room.seats) x.quick = x.robot = false;
+}
+export const deal = (room, rng = random) => [apply(room, { type: 'deal' }, rng), ...advance(room, rng)];
+
+function apply(room, action, rng) {
+  const before = room.state, { state, events } = G.play(before, action, rng), by = before.turn;
+  for (const e of events) {
+    record(room.stats, e, by, before.round);
+    if (e.type === 'battle' && e.conquered && state.sides[e.defender] === 'human') room.lost.push({ p: e.to, side: e.defender, by });
+  }
+  // A player reads what was taken from them during their turn, so forget it afterwards.
+  if (state.turn !== by) room.lost = room.lost.filter(l => l.side !== by);
+  room.state = state; room.seq++;
+  return { seq: room.seq, by, type: action.type, state, events };
+}
+const pick = (list, rng) => list[Math.floor(rng() * list.length)];
+// Plays for the robots, and for players who asked for a quick setup, until a person has to decide.
+// `side`: an absent player whose turn is played at least once. Otherwise robots stop filling in
+// when no real player is left, so that nobody comes back to a finished game.
+function advance(room, rng, side = -1) {
+  const steps = [], began = room.state.turn;
+  const filled = s => s.turn === side || room.seats.some((x, k) => x.kind === 'human' && !x.robot && s.owner.includes(k));
+  while (!finished(room)) {
+    const s = room.state, seat = room.seats[s.turn];
+    if (side >= 0 && s.turn !== began) side = -1;
+    if (seat.kind === 'bot' || seat.robot && filled(s)) steps.push(apply(room, botMove(s), rng));
+    else if (s.phase === 'setup' && seat.quick) steps.push(apply(room, { type: 'place', p: pick(G.owned(s, s.step.own ? s.turn : s.sides.indexOf('neutral')), rng) }, rng));
+    else break;
+  }
+  return steps;
+}
+// Copies only the known fields, so nothing else reaches the rules or the other players.
+function clean(a) {
+  const out = { type: a?.type };
+  for (const k of ['p', 'n', 'from', 'to', 'dice', 'bonus', 'floor']) if (Number.isInteger(a?.[k])) out[k] = a[k];
+  if (a?.all === true) out.all = true;
+  if (Array.isArray(a?.cards)) out.cards = a.cards.slice(0, 40);
+  return out;
+}
+// A robot plays for an absent player, from where they stopped, until they come back.
+export function replace(room, rng = random) {
+  if (!room.state || finished(room) || room.seats[room.state.turn].kind !== 'human') throw new G.RuleError('wrongPhase');
+  const side = room.state.turn; room.seats[side].robot = true;
+  return advance(room, rng, side);
+}
+// A move asked by one player. Returns the steps to show, or throws RuleError.
+export function act(room, side, action, rng = random) {
+  const s = room.state, a = clean(action);
+  if (!s || finished(room)) throw new G.RuleError('wrongPhase');
+  if (s.turn !== side) throw new G.RuleError('notYourTurn');
+  if (a.type === 'autoSetup') {   // online, it only places this player's own armies
+    if (s.phase !== 'setup') throw new G.RuleError('wrongPhase');
+    room.seats[side].quick = true;
+    return advance(room, rng);
+  }
+  return [apply(room, a, rng), ...advance(room, rng)];
+}

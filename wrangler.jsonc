@@ -1,0 +1,11 @@
+// Settings for Cloudflare. The game itself needs no build: its files are sent as they are.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "board-game",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  // Everything in this folder is public except what .assetsignore lists.
+  "assets": { "directory": ".", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "PARTIES", "class_name": "Partie" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Partie"] }]
+}

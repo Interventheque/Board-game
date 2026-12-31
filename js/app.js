@@ -7,6 +7,7 @@ import { botMove } from './bot.js';
 import * as scene from './scene.js';
 import { sound, setSound } from './sound.js';
 import { blank, record, luck } from './stats.js';
+import * as online from './online.js';
 
 const $ = id => document.getElementById(id);
 const SAVE = 'spqr-partie-1', TINT = ['#a3181d', '#1a4a94', '#ece4d2'], EDGE = ['#fff3d6', '#fff3d6', '#33261a'];
@@ -28,6 +29,13 @@ let botTimer = 0, fast = false, lost = [];   // lost: provinces taken since each
 let from = null, to = null, amount = 1, step = 1, battle = null, note = '';
 const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassus'];
 const isBot = side => s.sides[side] === 'bot';
+// Online, `net` is the connection and this device plays only one side. See online.js.
+let net = null;
+const away = side => isBot(side) || !!net && side !== net.side;   // played by a robot or on another device
+const auto = side => isBot(side) || !!net?.robots[side];   // a robot, or one filling in for an absent player
+const me = () => net ? net.side : s.turn;
+const beaten = () => net ? s.winner !== net.side : isBot(s.winner) && people().length === 1;
+const pace = side => motion * (net?.inbox.length > 6 || fast && away(side) ? .3 : 1);
 const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
 
@@ -36,7 +44,7 @@ const PROBLEMS = {
   notYours: 'Cette province n’est pas à vous.', placeNeutral: 'Il reste à placer l’armée neutre : touchez un losange.',
   placeOwn: 'L’armée neutre est déjà placée. Touchez une de vos provinces.', mustTrade: 'Vous avez 5 cartes ou plus : échangez d’abord une série.',
   armiesLeft: 'Placez d’abord toutes vos armées.', needTwo: 'Il faut au moins 2 armées pour attaquer.', badTarget: 'Cette province n’est pas voisine.',
-  notConnected: 'Vos provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.',
+  notConnected: 'Vos provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.', notYourTurn: 'Ce n’est pas votre tour.',
 };
 const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs'];
 const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts', attack: 'Attaque', occupy: 'Conquête', fortify: 'Fortification', over: 'Victoire' };
@@ -55,7 +63,7 @@ const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); }
 function stopScene() { clearTimeout(planTimer); plan = null; scene.cancel(); setBusy(false); marched = ''; }
 
 // ---------- playing a move
-function save(state = s) { try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, lost, stats })); } catch {} }
+function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, lost, stats })); } catch {} }
 function load() {
   try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; return d; } } catch {}
   return null;
@@ -68,16 +76,21 @@ function move(action) {
     if (!(e instanceof G.RuleError)) throw e;
     note = PROBLEMS[e.code] ?? 'Ce coup n’est pas permis.'; draw(); return false;
   }
+  // Online the server plays the move, and the result comes back in the inbox.
+  if (net) { if (!net.play(action) && action.type === 'place' && later.length < 40) later.push(action); return false; }
+  return show(result, action.type);
+}
+function show(result, type) {
   const fight = result.events.find(e => e.type === 'battle');
   for (const e of result.events) record(stats, e, s.turn, s.round);
-  if (action.type === 'undo') sound('unplace');
+  if (type === 'undo') sound('unplace');
   if (!fight || !motion) { settle(result, fight); return true; }
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
   const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
   scene.playBattle(fight, attacker, s.armies, {
     keep: !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
-    pace: () => motion * (fast && isBot(attacker) ? .3 : plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
+    pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
     dice: (roll, rolling) => { $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling); },
     count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound, shake, gone: p => $('t' + p).classList.add('gone'),
   }).then(done => { if (!done) return; marched = pair; setBusy(false); settle(result); });
@@ -87,9 +100,9 @@ function move(action) {
 async function joinPack(player) {
   if (!motion) return;
   inAir = player; draw(false); sound('card');
-  await scene.playCard(isBot(player) ? $('scores').children[player] : $('cards'), () => motion * (fast && isBot(player) ? .3 : 1));
+  await scene.playCard(away(player) ? $('scores').children[player] : $('cards'), () => pace(player));
   inAir = null; draw(false);
-  if (s.turn === player) (isBot(player) ? $('scores').children[player] : $('cards')).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 280);
+  if (s.turn === player) (away(player) ? $('scores').children[player] : $('cards')).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 280);
 }
 function settle(result, fight) {
   const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') lost = [];
@@ -107,12 +120,13 @@ function settle(result, fight) {
     if (e.type === 'eliminated') note = `${who(e.player)} n’a plus de province.`;
   }
   if (s.phase === 'over') { from = to = battle = null; note = ''; }
-  if (s.phase === 'occupy') amount = isBot(s.turn) ? botMove(s).n : s.occupy.max;
+  if (s.phase === 'occupy') amount = isBot(s.turn) ? botMove(s).n : away(s.turn) ? s.occupy.min : s.occupy.max;
   draw();
   save();
   s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
   if (drew !== null) joinPack(drew);
-  if (won !== null) { showWin(); sound(isBot(won) && people().length === 1 ? 'defeat' : 'victory'); } else if (out) showOut(); else if (turn && !isBot(turn.player)) showTurn(turn);
+  if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory'); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player)) showTurn(turn);
+  if (plan && s.turn !== before.turn) { plan = null; scene.release(); draw(); }
   if (plan?.running) planTimer = setTimeout(goOn, motion ? 120 * motion : 550);
 }
 // ---------- a campaign: the attacks of a chosen way, one after the other, each an ordinary move
@@ -162,10 +176,60 @@ function drawPlan() {
 // ---------- computer players: one move at a time, slowly enough to follow
 function wakeBot() {
   clearTimeout(botTimer);
+  if (net) return nextStep();
   if (!s || busy || dlg.open || hidden.size || s.phase === 'over' || s.phase === 'deal' || !isBot(s.turn)) return;
-  const wait = { setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 }[s.phase];
-  botTimer = setTimeout(playBot, fast ? 90 : wait);
+  botTimer = setTimeout(playBot, fast ? 90 : thinking());
 }
+const thinking = () => ({ setup: 260, reinforce: 800, attack: battle ? (motion ? 650 : 1100) : 650, occupy: 700, fortify: 650 })[s.phase] ?? 0;
+// ---------- online: show the moves that came from the server, one at a time
+let later = [];   // armies tapped while the server was answering
+function nextStep() {
+  if (busy || dlg.open || hidden.size) return;
+  const step = net.inbox[0], from1 = net;
+  if (!step) { if (later.length && net.online && !net.waiting) { const a = later.shift(); if (!away(s.turn)) move(a); else later = []; } return; }
+  const mine = step.by === net.side, robot = auto(step.by), hurry = fast || net.inbox.length > 40;
+  const go = () => {
+    if (net !== from1 || net.inbox[0] !== step) return;
+    net.inbox.shift();
+    if (step.type === 'deal') return showDeal(() => show(step, step.type));
+    const won = s.phase === 'occupy' && mine ? s.occupy : null;
+    show(step, step.type);
+    if (won && s.phase === 'attack' && !plan) attackFrom(won);
+  };
+  const fight = step.events.find(e => e.type === 'battle');
+  if (fight && !mine && (from !== fight.from || to !== fight.to)) {
+    botTimer = setTimeout(() => {
+      battle = null; from = fight.from; to = fight.to; note = `${name(from)} attaque ${name(to)}.`; draw(false);
+      botTimer = setTimeout(go, hurry ? 60 : motion ? 200 : 850);
+    }, robot && !hurry ? thinking() : 0);
+  } else botTimer = setTimeout(go, mine ? 0 : hurry ? 60 : robot ? thinking() : 120);
+}
+const NET = {
+  open, esc, close: () => dlg.close(), badge: side => badge(side), cards: () => wish.cards,
+  enter(game) { stopScene(); net = game; later = []; clearTimeout(botTimer); },
+  found: () => { if (dlg.open && dlg.querySelector('.hero')) { keepNames(); showStart(); } },
+  leave() { net = null; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random); if (old) names = old.names; fresh(); draw(); showStart(); },
+  steps: () => nextStep(),
+  waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
+  status: () => { if (net?.started && !busy) draw(); },
+  refused(code) { later = []; note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
+  snapshot(m) {
+    stopScene(); fresh(); later = []; fast = false;
+    s = m.state; names = m.seats.map(x => x.name); stats = m.stats; lost = m.lost;
+    if (dlg.open) dlg.close();
+    // Someone who arrives just after the deal still sees the dice and the deal.
+    if (s.phase === 'setup' && s.armies.every(n => n === 1)) {
+      net.inbox.unshift({ seq: m.seq, by: s.turn, type: 'deal', state: s, events: [] });
+      s = { ...s, phase: 'deal', owner: s.owner.map(() => G.NOBODY), armies: s.armies.map(() => 0) };
+    }
+    if (m.back) note = 'Un robot a joué pendant votre absence.';
+    draw(); if (s.phase === 'deal') showFirst();
+    if (s.phase === 'over') showWin();
+    else if (s.phase !== 'deal' && !s.owner.includes(net.side)) showOut();
+    else if (s.phase === 'reinforce' && !away(s.turn) && !s.placed.length) showTurn({ player: s.turn, income: G.income(s, s.turn) });
+  },
+};
+function fresh() { held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); }
 function playBot() {
   const a = botMove(s);
   // Show who attacks whom before the dice are rolled.
@@ -237,7 +301,7 @@ map.addEventListener('click', e => {
   tap(near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p);
 });
 // Touching a shield lights up the region and what is missing to hold it.
-const viewer = () => isBot(s.turn) ? people()[0] : s.turn;
+const viewer = () => net ? net.side : isBot(s.turn) ? people()[0] : s.turn;
 const listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
 function look(k) {
   if (lookAt === k) { lookAt = null; note = ''; return draw(); }
@@ -247,7 +311,7 @@ function look(k) {
   draw();
 }
 function tap(p) {
-  if (isBot(s.turn)) return draw();
+  if (away(s.turn)) return draw();
   note = '';
   if (s.phase === 'occupy' || plan?.running) return;
   if (plan) return planTap(p);
@@ -267,12 +331,16 @@ function tap(p) {
 }
 
 // ---------- panels
+// The absent player that everyone is waiting for.
+const waitingFor = () => !!net && !busy && away(s.turn) && !isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal' && net.isAway(s.turn);
 function message() {
   if (note) return note;
   const f = from !== null && name(from);
   if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? `Touchez la province suivante, ou lancez la campagne.` : `Touchez la première province à conquérir depuis ${name(plan.start)}.`;
   if (hidden.size) return 'Les provinces sont distribuées au hasard…';
-  if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return { setup: 'Place ses armées.', reinforce: `Place ${armies(s.reinforcements)}.`, attack: 'Cherche une attaque.', occupy: `Prend ${s.occupy && name(s.occupy.to)}.`, fortify: 'Déplace ses armées.' }[s.phase];
+  if (net && !net.online) return 'Connexion perdue. Nouvel essai…';
+  if (waitingFor()) return `En attente de ${who(s.turn)}, qui n’est pas en ligne.${net.canReplace(s.turn) ? ' Un robot peut jouer en attendant son retour.' : ''}`;
+  if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return { setup: 'Place ses armées.', reinforce: `Place ${armies(s.reinforcements)}.`, attack: 'Cherche une attaque.', occupy: `Prend ${s.occupy && name(s.occupy.to)}.`, fortify: 'Déplace ses armées.' }[s.phase];
   switch (s.phase) {
     case 'deal': return 'La carte est vide. Distribuez les provinces.';
     case 'setup': {
@@ -300,7 +368,7 @@ function diceRow(b = battle, rolling = false) {
   const tie = b.rolls === 1 && A.some((n, i) => n === D[i]) ? ' Égalité : le défenseur gagne.' : '';
   const loss = [b.lostA && `${who(s.turn)} perd ${b.lostA}`, b.lostD && `${s.sides[b.defender] === 'neutral' ? 'les Neutres perdent' : who(b.defender) + ' perd'} ${b.lostD}`].filter(Boolean).join(', ').replace(/^l/, 'L');
   const other = [0, 1, 2].find(o => o !== s.turn && s.sides[o] === 'human');
-  const roller = s.sides[b.defender] === 'neutral' && other !== undefined ? names[other] + ' lance pour les Neutres. ' : '';
+  const roller = !net && s.sides[b.defender] === 'neutral' && other !== undefined ? names[other] + ' lance pour les Neutres. ' : '';
   return `<div class="dice">${pairs}<p>${b.rolls > 1 ? `${b.rolls} lancers. ` : esc(roller)}${esc(loss)}.${tie}</p></div>`;
 }
 const amountRow = (min, max) => `<div class="amount"><button data-add="-1" aria-label="Moins">−</button><input id="amt" type="range" min="${min}" max="${max}" value="${amount}" aria-label="Nombre d’armées"><button data-add="1" aria-label="Plus">+</button><output id="out">${amount}</output><button class="gold" data-go="ok" style="padding:0 14px;font-size:17px">Valider</button></div>`;
@@ -311,11 +379,12 @@ function actPanel() {
     + counter('leave', 'Laisser dans chaque province', plan.leave) + counter('floor', 'Arrêter s’il en reste moins de', plan.floor, plan.floor < 3 ? 'Jamais' : undefined)
     + `<div class="row"><button data-back="1" ${plan.path.length ? '' : 'disabled'}>Effacer la dernière</button><button data-drop="1">Annuler</button></div>`;
   if (busy && from !== null) return `<h3>${name(from)} contre ${name(to)}</h3><div class="dice"></div>`;
-  if (isBot(s.turn) && s.phase !== 'over') return diceRow();
+  if (away(s.turn) && s.phase !== 'over') return diceRow();
   if (s.phase === 'reinforce' && s.reinforcements > 1 && !G.mustTrade(s)) {
     const opt = [1, 5, 999].filter(n => n !== 5 || s.reinforcements > 5);
     return `<h3>Armées par toucher</h3><div class="row">${opt.map(n => `<button data-step="${n}" class="${n === step ? 'gold' : ''}">${n === 999 ? 'Toutes' : n}</button>`).join('')}</div>`;
   }
+  if (s.phase === 'occupy' && plan) return diceRow();
   if (s.phase === 'occupy') return diceRow() + amountRow(s.occupy.min, s.occupy.max);
   if (s.phase === 'fortify' && to !== null) return `<h3>${name(from)} vers ${name(to)}</h3>` + amountRow(1, s.armies[from] - 1) + '<div class="row"><button data-drop="1">Annuler le déplacement</button></div>';
   if (s.phase === 'attack' && to !== null) {
@@ -326,7 +395,7 @@ function actPanel() {
   return s.phase === 'attack' ? diceRow() : '';
 }
 // While choosing how many armies advance or move, both tokens show the result.
-const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && !isBot(s.turn) ? { from, to } : null);
+const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && !away(s.turn) ? { from, to } : null);
 function shown(p) { const o = transfer(); return s.armies[p] + (p === o?.to ? amount : p === o?.from ? -amount : 0); }
 function draw(wake = true) {
   if (!s) return;
@@ -337,7 +406,7 @@ function draw(wake = true) {
     $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : plan?.path.includes(i) ? ' hit chosen' : ' hit'));
     const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i];
     showToken(i, side, shown(i)); t.classList.remove('gone');
-    t.classList.toggle('can', !hidden.size && !isBot(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
+    t.classList.toggle('can', !hidden.size && !away(s.turn) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
     t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
   });
   SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', lookAt === null && focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
@@ -346,16 +415,18 @@ function draw(wake = true) {
     const next = s.phase !== 'deal' && s.phase !== 'over' && !hidden.size && G.isPlaying(s, side) ? `<em>+${G.income(s, side).total}</em>` : '';
     return `<button class="score${side === s.turn ? ' on' : ''}" data-side="${side}" ${next ? '' : 'disabled'}>${badge(side)}<span><b>${esc(who(side))}${next}</b>${mine.length} prov. · ${mine.reduce((t, p) => t + s.armies[p], 0)} arm.</span></button>`;
   }).join('');
-  $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)} · ${PHASES[s.phase]}`;
+  $('phase').textContent = `${who(s.phase === 'over' ? s.winner : s.turn)}${net?.robots[s.turn] && s.phase !== 'over' ? ' (robot)' : ''} · ${PHASES[s.phase]}`;
   $('msg').textContent = message();
-  const m = $('main'), hand = s.hands[s.turn].length - (inAir === s.turn ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
-  m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: 'Nouvelle partie' }[s.phase];
+  const m = $('main'), hand = s.hands[me()].length - (inAir === me() ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = away(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
+  m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
   m.className = s.phase === 'setup' || s.phase === 'reinforce' && s.reinforcements && !forced ? '' : 'gold';
   if (bot) { m.textContent = fast ? 'Ralentir' : 'Accélérer'; m.className = ''; }
-  m.hidden = !bot && s.phase === 'occupy';
+  const offer = waitingFor() && net.canReplace(s.turn);
+  if (offer) { m.textContent = 'Laisser un robot jouer'; m.className = 'gold'; }
+  m.hidden = bot ? !offer && !auto(s.turn) : s.phase === 'occupy' || !!net && s.phase === 'deal';
   m.disabled = hidden.size > 0 || !bot && s.phase === 'reinforce' && s.reinforcements > 0 && !forced;
   $('undo').hidden = bot || s.phase !== 'setup' && s.phase !== 'reinforce'; $('undo').disabled = !s.placed.length;
-  $('cards').hidden = early || bot; $('cards').textContent = s.phase === 'over' ? 'Résumé' : `Cartes (${hand})`;
+  $('cards').hidden = early || bot && !net || !!net && s.phase === 'over'; $('cards').textContent = s.phase === 'over' ? 'Résumé' : `Cartes (${hand})`;
   if (plan) {
     m.textContent = !plan.running ? 'Lancer la campagne' : plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne';
     m.className = 'gold'; m.hidden = false; m.disabled = plan.running ? plan.stopping : !plan.path.length; $('cards').hidden = true;
@@ -363,7 +434,14 @@ function draw(wake = true) {
   drawPlan(); if (!plan) $('stops').innerHTML = '';
   drawRegions();
   const html = actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
+  if (html) stepAside(plan && !plan.running ? [planEnd(), ...hits] : [from, to].filter(p => p !== null));
   if (wake) wakeBot();
+}
+// The lower panel moves to the other corner when it would hide a province that matters now.
+function stepAside(provinces) {
+  const act = $('act'), hides = () => { const b = act.getBoundingClientRect(); return provinces.filter(p => { const t = $('t' + p).getBoundingClientRect(); return t.left < b.right + 6 && t.right > b.left - 6 && t.bottom > b.top - 6 && t.top < b.bottom; }).length; };
+  act.classList.remove('right'); const left = hides(); if (!left) return;
+  act.classList.add('right'); if (hides() >= left) act.classList.remove('right');
 }
 function preview() {
   $('out').textContent = amount; const o = transfer();
@@ -383,8 +461,12 @@ $('act').addEventListener('click', e => {
   if (d.dice) move({ type: 'attack', from, to, ...(d.dice === 'all' ? { all: true } : { dice: +d.dice }) });
 });
 function confirmAmount() {
-  if (s.phase === 'occupy') { const o = s.occupy; if (move({ type: 'occupy', n: amount }) && s.phase === 'attack') { battle = null; from = s.armies[o.to] > 1 && G.targets(s, o.to).length ? o.to : s.armies[o.from] > 1 && G.targets(s, o.from).length ? o.from : null; draw(); } }
+  if (s.phase === 'occupy') { const o = s.occupy; if (move({ type: 'occupy', n: amount }) && s.phase === 'attack') attackFrom(o); }
   else move({ type: 'fortify', from, to, n: amount });
+}
+// After a conquest, get ready to attack from there, or else from the same place again.
+function attackFrom(o) {
+  battle = null; from = s.armies[o.to] > 1 && G.targets(s, o.to).length ? o.to : s.armies[o.from] > 1 && G.targets(s, o.from).length ? o.from : null; draw();
 }
 // Who holds each region: the shield and the outline take that player's colour.
 function drawRegions() {
@@ -407,9 +489,11 @@ $('scores').onclick = e => {
   open(`<h2>Prochains renforts de ${esc(who(side))}</h2><p>Une armée par groupe de 3 provinces, au moins 3, plus les régions entières. Les cartes s’ajoutent à ce total.</p>${incomeTable(G.income(s, side))}<div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
 };
 $('main').onclick = () => {
+  if (plan?.running && net && !net.online) { plan = null; scene.release(); return draw(); }
   if (plan?.running) { plan.stopping = true; $('main').textContent = 'Arrêt après ce combat…'; $('main').disabled = true; return; }
   if (plan) { if (!busy && plan.path.length) { plan.running = true; plan.taken = 0; note = ''; goOn(); } return; }
-  if (isBot(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
+  if (waitingFor()) return net.canReplace(s.turn) && net.replace();
+  if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
   if (busy) return;
   if (s.phase === 'deal') deal();
   else if (s.phase === 'setup') move({ type: 'autoSetup' });
@@ -418,12 +502,13 @@ $('main').onclick = () => {
   else if (s.phase === 'occupy') confirmAmount();
   // A move that shows on the tokens counts: ending the turn makes it.
   else if (s.phase === 'fortify') to !== null ? confirmAmount() : move({ type: 'endTurn' });
-  else showStart();
+  else net ? showWin() : showStart();
 };
 // The rules deal everything at once; the display turns the provinces over one by one.
-function deal() {
+const deal = () => showDeal(() => move({ type: 'deal' }));
+function showDeal(play) {
   const free = G.owned(s, G.NOBODY); hidden = new Set(free);
-  if (!move({ type: 'deal' })) { hidden = new Set(); return; }
+  if (!play()) { hidden = new Set(); return; }
   const order = [0, 1, 2].map(side => free.filter(p => s.owner[p] === side)), queue = [];
   while (order.some(l => l.length)) order.forEach(l => l.length && queue.push(l.splice(Math.floor(random() * l.length), 1)[0]));
   const game = s.owner;
@@ -456,6 +541,7 @@ dlg.addEventListener('click', e => {
 });
 
 const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
+const keepNames = () => dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
@@ -469,12 +555,15 @@ function showStart() {
     <h3 style="margin-top:0">Qui joue ?</h3>${[0, 1, 2].map(seat).join('')}
     ${noOne ? '<p style="margin-top:8px">Il faut au moins un joueur.</p>' : ''}
     <h3>Cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>
-    <div class="row"><button class="${old ? '' : 'gold'}" data-do="new" ${noOne ? 'disabled' : ''}>Nouvelle partie</button><button data-do="rules">Règles</button></div>`, d => {
-    dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
+    <div class="row"><button class="${old ? '' : 'gold'}" data-do="new" ${noOne ? 'disabled' : ''}>Nouvelle partie</button>${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="rules">Règles</button></div>
+    ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
+    keepNames();
     const at = dlg.scrollTop;
     if (d.cards) { wish.cards = d.cards; showStart(); dlg.scrollTop = at; return; }
     if (d.seat) { wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k); showStart(); dlg.scrollTop = at; return; }
     if (d.do === 'rules') return showRules(showStart);
+    if (d.do === 'online') return online.showOnline();
+    if (d.do === 'rejoin') return online.resume();
     stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; lost = [];
     if (d.do === 'resume') { s = old.s; names = old.names; lost = old.lost ?? []; stats = old.stats ?? blank(s.round); dlg.close(); return draw(); }
     names = wish.sides.map((k, i) => k === 'bot' ? ROBOTS[i] : typed[i] || PLAIN[i]);
@@ -487,7 +576,7 @@ function showFirst() {
   open(`<h2>Qui commence ?</h2><p>Chacun lance un dé. Le plus haut commence.</p>
     <div class="first">${players.map(side => `<div data-side="${side}"><b>${esc(who(side))}</b><i></i></div>`).join('')}</div>
     <p class="verdict" aria-live="polite"></p>
-    <div class="row"><button class="gold" data-do="go" style="visibility:hidden">Continuer</button></div>`, () => showWho(), true);
+    <div class="row"><button class="gold" data-do="go" style="visibility:hidden">Continuer</button></div>`, () => net ? dlg.close() : showWho(), true);
   const cell = side => dlg.querySelector(`.first [data-side="${side}"]`), verdict = dlg.querySelector('.verdict'), here = () => s === game && verdict.isConnected && dlg.open;
   const put = (side, n, turn = 0) => { const i = cell(side).querySelector('i'); i.innerHTML = die(n, side); i.style.transform = `rotate(${turn}deg)`; };
   const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -528,7 +617,7 @@ function showTurn(e) {
   const gone = lost.filter(l => l.side === e.player && s.owner[l.p] !== e.player);
   lost = lost.filter(l => l.side !== e.player); save();
   const by = [...new Set(gone.map(l => l.by))].map(o => `${esc(who(o))} vous a pris ${[...new Set(gone.filter(l => l.by === o).map(l => name(l.p)))].join(', ')}.`).join(' ');
-  open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>${several ? `Passez l’iPad à ${esc(who(e.player))}. ` : ''}${by}</p>` : ''}
+  open(`<h2>Au tour de ${esc(who(e.player))}</h2>${s.round > 1 ? `<p>${several && !net ? `Passez l’iPad à ${esc(who(e.player))}. ` : ''}${by}</p>` : ''}
     ${incomeTable(i)}
     ${G.mustTrade(s) ? '<p>Vous avez 5 cartes ou plus : il faudra échanger une série.</p>' : ''}
     <div class="row"><button class="gold" data-do="close">Commencer</button></div>`, null, true);
@@ -552,14 +641,14 @@ function face(id, on) {
   return `<button class="card" data-card="${id}" aria-pressed="${on}">${art}${icon}<span>${c.province >= 0 ? name(c.province) : ''}<br>${sets ? ICONS[c.symbol] : many(c.soldiers, 'soldat')}</span></button>`;
 }
 function showCards(chosen = [], bonus = null) {
-  const hand = s.hands[s.turn], sets = G.cardGame(s) === 'sets', can = s.phase === 'reinforce', value = G.tradeValue(s, chosen), total = G.soldiers(chosen);
-  const mine = sets && value && !s.cardBonusUsed ? chosen.map(c => G.card(c).province).filter(p => p >= 0 && s.owner[p] === s.turn) : [];
+  const hand = s.hands[me()], sets = G.cardGame(s) === 'sets', can = s.phase === 'reinforce' && !away(s.turn), value = G.tradeValue(s, chosen), total = G.soldiers(chosen);
+  const mine = sets && value && !s.cardBonusUsed ? chosen.map(c => G.card(c).province).filter(p => p >= 0 && s.owner[p] === me()) : [];
   if (!mine.includes(bonus)) bonus = mine[0] ?? null;
   const intro = !hand.length ? 'Aucune carte. Conquérez au moins une province pendant votre tour pour en gagner une.'
     : sets ? `Une série : trois symboles identiques ou trois différents. La prochaine vaut ${armies(G.setValue(s.trades))}.` : 'Choisissez les cartes à échanger. Plus le total de soldats est grand, plus il rapporte.';
   const table = !sets ? `<table class="rate"><tr><th>Soldats</th>${Object.keys(G.SOLDIER_TABLE).map(n => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${n}</td>`).join('')}</tr><tr><th>Armées</th>${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `<td class="${+n === Math.min(10, total) ? 'on' : ''}">${v}</td>`).join('')}</tr></table>` : '';
   const trade = value ? `Échanger contre ${armies(value)}` : sets ? 'Choisissez 3 cartes' : total ? 'Il faut au moins 2 soldats' : 'Choisissez des cartes';
-  open(`<h2>Cartes de ${esc(who(s.turn))}</h2><p>${intro}</p>
+  open(`<h2>Cartes de ${esc(who(me()))}</h2><p>${intro}</p>
     ${hand.length ? `<div class="hand">${hand.map(id => face(id, chosen.includes(id))).join('')}</div>` : ''}${table}
     ${!sets && total > 10 ? '<p style="margin-top:10px">Au-delà de 10 soldats, vous ne gagnez rien de plus. Gardez une carte.</p>' : ''}
     ${mine.length > 1 ? `<h3>2 armées de plus en</h3><div class="row pick" style="margin-top:6px">${mine.map(p => `<button data-bonus="${p}" aria-pressed="${p === bonus}">${name(p)}</button>`).join('')}</div>` : ''}
@@ -574,13 +663,15 @@ function showCards(chosen = [], bonus = null) {
 }
 function showMenu() {
   const full = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen, on = document.fullscreenElement || document.webkitFullscreenElement;
-  open(`<h2>Menu</h2><p>La partie est enregistrée sur cet iPad après chaque coup.</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}<button data-do="regions">Régions</button><button data-do="rules">Règles</button><button data-do="new">Nouvelle partie</button><button class="gold" data-do="close">Retour au jeu</button></div>
+  open(`<h2>Menu</h2><p>${net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}<button data-do="regions">Régions</button><button data-do="rules">Règles</button>${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`, d => {
     if (d.speed) { motion = +d.speed; keepOptions(); return showMenu(); }
     if (d.do === 'full') {
       try { const r = on ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : full.call(document.documentElement); r?.catch?.(() => {}); } catch {}
       dlg.close();
     }
+    if (d.do === 'device') online.showDevice(showMenu);
+    if (d.do === 'quit') quitOnline();
     if (d.do === 'rules') showRules(showMenu);
     if (d.do === 'regions') open(`<h2>Régions</h2><p>Une région entière rapporte des renforts à chaque tour.</p><table class="sum">${REGIONS.map((r, k) => `<tr><td style="font-size:18px;font-weight:500;color:inherit;border-bottom:1px solid #d3bd8c"><b>${r.name}</b><br>${PROVINCES.filter(p => p.region === k).map(p => p.name).join(', ')}</td><td style="font-size:20px;border-bottom:1px solid #d3bd8c">+${r.bonus}</td></tr>`).join('')}</table><div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
     if (d.do === 'new') open('<h2>Nouvelle partie ?</h2><p>La partie en cours sera effacée quand vous commencerez la nouvelle.</p><div class="row"><button class="gold" data-do="go">Oui</button><button data-do="close">Non, continuer</button></div>', x => x.do === 'go' && showStart());
@@ -591,7 +682,7 @@ function showRules(back) {
     <h3>But</h3><p>Éliminer tous les autres joueurs en prenant leurs provinces. Il n’est pas nécessaire d’éliminer les Neutres.</p>
     <h3>Début de partie</h3><p>Chacun lance un dé et le plus haut commence. Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
     <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos cartes échangées. L’écusson d’une région prend votre couleur quand son bonus est actif.</p>
-    <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes.</p>
+    <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par une route maritime. L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes. « Campagne » enchaîne les attaques : touchez les provinces à conquérir dans l’ordre, choisissez combien d’armées laisser derrière, puis lancez.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>
     <h3>Cartes</h3><p>Dès votre première conquête du tour, vous gagnez une carte. C’est une seule carte par tour. Les échanges se font pendant les renforts.</p>
     <p><b>1 ou 2 soldats :</b> échangez autant de cartes que vous voulez. Ce n’est jamais obligatoire. Le total de soldats donne les armées : ${Object.entries(G.SOLDIER_TABLE).map(([n, v]) => `${n} pour ${v}`).join(', ')}.</p>
@@ -599,8 +690,13 @@ function showRules(back) {
         <p style="margin-top:16px;font-size:14px">Carte : côtes de Natural Earth, relief des Terrain Tiles de Mapzen (AWS), d’après SRTM, GMTED2010 et ETOPO1.</p>
     <div class="row"><button class="gold" data-do="back">Retour</button></div>`, d => d.do === 'back' && back());
 }
+const quitOnline = () => { net.leave(); NET.leave(); };
 function showOut() {
   sound('defeat');
+  if (net) {
+    const on = people().some(side => s.owner.includes(side));
+    return open(`<h2>Défaite</h2><p>Vous n’avez plus de province. ${on ? 'Vous pouvez regarder la suite.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
+  }
   open(`<h2>Défaite</h2><p>Vous n’avez plus de province. Les robots continuent sans vous.</p><div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="watch">Regarder la fin</button></div>`, d => {
     if (d.do === 'new') return showStart();
     fast = true; dlg.close(); draw();
@@ -620,11 +716,10 @@ const LAUREL = (() => {
 })();
 function showWin() {
   const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral');
-  const beaten = isBot(w) && people().length === 1;
   const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${sides.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
 const petals = motion ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${leafAt(0, 0, 0)}</svg></i>`).join('') : '';
-  open(`<div class="triumph">${petals}<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg><h2>${beaten ? 'Défaite' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
+  open(`<div class="triumph">${petals}<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg><h2>${beaten() ? 'Défaite' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : 'Le monde romain est conquis'} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
     <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(who(side))}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}
@@ -632,7 +727,7 @@ const petals = motion ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(
     ${row('Armées perdues', side => stats.lost[side])}
     ${row('Moyenne aux dés', dice, 'un dé normal fait 3,5')}</tbody></table>
     ${stats.since > 1 ? `<p style="font-size:15px;margin-top:10px">Compté depuis le tour ${stats.since}.</p>` : ''}
-    <div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="close">Voir la carte</button></div>`, d => d.do === 'new' && showStart());
+    <div class="row"><button class="gold" data-do="new">${net ? 'Rejouer ensemble' : 'Nouvelle partie'}</button>${net ? '<button data-do="quit">Quitter</button>' : ''}<button data-do="close">Voir la carte</button></div>`, d => d.do === 'quit' ? quitOnline() : d.do === 'new' && (net ? net.again() : showStart()));
 }
 
 setLoud(loud); buildMap();
@@ -640,3 +735,4 @@ const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?
 if (kept?.s.cards) wish.cards = kept.s.cards;
 s = kept ? kept.s : G.newGame(random); draw();
 showStart();
+online.init(NET);

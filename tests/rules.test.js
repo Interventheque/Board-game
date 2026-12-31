@@ -167,3 +167,11 @@ test('who begins: the highest die, and only those who tie for it roll again', ()
   const wins = [0, 0, 0]; for (let i = 0; i < 3000; i++) wins[G.rollOff([0, 1, 2], seeded(i)).first]++;
   for (const n of wins) assert.ok(Math.abs(n - 1000) < 120, wins.join());
 });
+test('an attack to the end stops when fewer armies than the floor are left', () => {
+  const s = map(['Roma']); const R = id('Roma'), C = id('Cisalpina'); s.phase = 'attack'; s.armies[R] = 12; s.armies[C] = 40;
+  for (let i = 0; i < 30; i++) {
+    const { state } = G.play(s, { type: 'attack', from: R, to: C, all: true, floor: 6 }, seeded(i));
+    assert.ok([4, 5].includes(state.armies[R]) && state.armies[C] > 0, String(state.armies[R]));
+  }
+  fails(s, { type: 'attack', from: R, to: C, all: true, floor: 'x' }, 'badNumber');
+});
