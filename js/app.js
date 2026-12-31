@@ -45,11 +45,11 @@ const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
 
 const PROBLEMS = {
-  badKeep: 'Il n’y a pas assez d’armées pour en garder autant.', badSet: 'Ces cartes ne peuvent pas être échangées.',
-  notYours: 'Cette province n’est pas à vous.', placeNeutral: 'Il reste à placer l’armée neutre : touchez un losange.',
-  placeOwn: 'L’armée neutre est déjà placée. Touchez une de vos provinces.', mustTrade: 'Vous avez 5 cartes ou plus : échangez d’abord une série.',
-  armiesLeft: 'Placez d’abord toutes vos armées.', needTwo: 'Il faut au moins 2 armées pour attaquer.', badTarget: 'Cette province n’est pas voisine.',
-  notConnected: 'Vos provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.', notYourTurn: 'Ce n’est pas votre tour.',
+  badKeep: 'Pas assez d’armées pour en garder autant.', badSet: 'Ces cartes ne s’échangent pas.',
+  notYours: 'Cette province n’est pas à vous.', placeNeutral: 'Il reste l’armée neutre à placer.',
+  placeOwn: 'Touchez une de vos provinces.', mustTrade: 'Échangez d’abord vos cartes.',
+  armiesLeft: 'Placez d’abord toutes vos armées.', needTwo: 'Il faut au moins 2 armées ici.', badTarget: 'Cette province n’est pas voisine.',
+  notConnected: 'Ces provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.', notYourTurn: 'Ce n’est pas votre tour.',
 };
 const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs'];
 const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts', attack: 'Attaque', occupy: 'Conquête', fortify: 'Fortification', over: 'Victoire' };
@@ -128,7 +128,7 @@ function settle(result, fight) {
     if (e.type === 'card') drew = e.player;
     if (e.type === 'win') won = e.player;
     if (e.type === 'placed') sound('place');
-    if (e.type === 'traded') note = `+${armies(e.value)}${e.extra !== null ? `, et 2 de plus en ${name(e.extra)}` : ''}.`;
+    if (e.type === 'traded') note = `+${armies(e.value)}${e.extra !== null ? `, et 2 en ${name(e.extra)}` : ''}.`;
     if (e.type === 'eliminated' && s.sides[e.player] === 'human' && !people().some(side => s.owner.includes(side))) out = true;
     if (e.type === 'eliminated') note = `${who(e.player)} n’a plus de province.`;
   }
@@ -343,11 +343,11 @@ function tap(p) {
   if (p === from) { from = to = battle = null; return draw(); }
   if (s.owner[p] === s.turn) {
     battle = null; from = p; to = null;
-    if (s.armies[p] < 2) note = s.phase === 'attack' ? PROBLEMS.needTwo : 'Il faut laisser au moins une armée ici.';
-    else if (!choices().length) note = s.phase === 'attack' ? 'Aucun ennemi à côté de cette province.' : 'Cette province n’est reliée à aucune autre des vôtres.';
+    if (s.armies[p] < 2) note = s.phase === 'attack' ? PROBLEMS.needTwo : 'Laissez au moins une armée ici.';
+    else if (!choices().length) note = s.phase === 'attack' ? 'Aucun ennemi à côté.' : 'Cette province est isolée.';
     return draw();
   }
-  note = from === null ? 'Choisissez d’abord une de vos provinces.' : s.phase === 'attack' ? PROBLEMS.badTarget : PROBLEMS.notConnected;
+  note = from === null ? 'Choisissez une de vos provinces.' : s.phase === 'attack' ? PROBLEMS.badTarget : PROBLEMS.notConnected;
   draw();
 }
 
@@ -357,21 +357,21 @@ const waitingFor = () => !!net && !busy && away(s.turn) && !isBot(s.turn) && s.p
 function message() {
   if (note) return note;
   const f = from !== null && name(from);
-  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? `Touchez la province suivante, ou lancez la campagne.` : `Touchez la première province à conquérir depuis ${name(plan.start)}.`;
-  if (hidden.size) return 'Les provinces sont distribuées au hasard…';
+  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? 'Touchez la province suivante.' : 'Touchez la première cible.';
+  if (hidden.size) return 'Distribution au hasard…';
   if (net && !net.online) return 'Connexion perdue. Nouvel essai…';
-  if (waitingFor()) return `En attente de ${who(s.turn)}, qui n’est pas en ligne.${net.canReplace(s.turn) ? ' Un robot peut jouer en attendant son retour.' : ''}`;
+  if (waitingFor()) return `${who(s.turn)} n’est pas en ligne.`;
   if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return `${who(s.turn)}${net?.robots[s.turn] ? ' (robot)' : ''} ${{ setup: 'place ses armées', reinforce: `place ${armies(s.reinforcements)}`, attack: 'cherche une attaque', occupy: `prend ${s.occupy && name(s.occupy.to)}`, fortify: 'déplace ses armées' }[s.phase]}.`;
   switch (s.phase) {
-    case 'deal': return 'La carte est vide. Distribuez les provinces.';
+    case 'deal': return 'Distribuez les provinces.';
     case 'setup': {
-      const parts = []; if (s.step.own) parts.push(`${armies(s.step.own)} sur vos ${SIGN[s.turn]}`); if (s.step.neutral) parts.push('1 armée neutre sur un losange blanc');
+      const parts = []; if (s.step.own) parts.push(armies(s.step.own)); if (s.step.neutral) parts.push(s.step.own ? '1 neutre' : '1 armée neutre');
       return `Placez ${parts.join(' et ')}. Reste ${s.pool[s.turn]}.`;
     }
-    case 'reinforce': return G.mustTrade(s) ? PROBLEMS.mustTrade : s.reinforcements ? `Encore ${armies(s.reinforcements)} à placer. Touchez vos ${SIGN[s.turn]}.` : 'Tout est placé. Passez à l’attaque.';
-    case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : `${f} attaque ${name(to)}. Choisissez vos dés.`;
-    case 'occupy': return `${name(s.occupy.to)} est conquise ! Combien d’armées avancent ?`;
-    case 'fortify': return from === null ? 'Un dernier déplacement ? Touchez la province de départ.' : to === null ? `${f} : touchez la province d’arrivée.` : `De ${f} vers ${name(to)}.`;
+    case 'reinforce': return G.mustTrade(s) ? PROBLEMS.mustTrade : s.reinforcements ? `Encore ${armies(s.reinforcements)} à placer.` : 'Tout est placé.';
+    case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : `${f} attaque ${name(to)}.`;
+    case 'occupy': return `${name(s.occupy.to)} est conquise !`;
+    case 'fortify': return from === null ? 'Un déplacement ? Touchez le départ.' : to === null ? `${f} : touchez l’arrivée.` : `De ${f} vers ${name(to)}.`;
     default: return `${who(s.winner)} domine le monde romain.`;
   }
 }
