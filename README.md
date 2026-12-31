@@ -12,8 +12,9 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/bot.js` : le robot. Il suit des règles fixes, sans service extérieur.
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/relief.jpg` : le dessin de la carte.
-- `js/scene.js` : les animations de combat. Les soldats et les bateaux (`img/*.webp`) sont dessinés par `tools/figurines.py`.
-- `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées et la catapulte.
+- `js/scene.js` : les animations de combat. Les pièces (`img/*.webp`), en 8 directions, sont dessinées par `tools/figurines.py`.
+- `js/places.js` : l'endroit d'où tire chaque catapulte (sur la terre) et chaque galère de siège (dans l'eau).
+- `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées, la catapulte et la galère.
 - `js/recordings.js` : les sons enregistrés, tous CC0. Épées : [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas. Catapulte : montage de sons de [Kenney](https://kenney.nl) et du SFX Kit de Wyzowl.
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.

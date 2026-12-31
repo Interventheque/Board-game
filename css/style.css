@@ -140,6 +140,16 @@ dialog .card { height: 170px; padding: 8px 5px; display: grid; grid-template-row
 .card svg { width: 100%; height: 100%; }
 dialog .card[aria-pressed=true] { box-shadow: 0 0 0 4px var(--red); }
 .pick button[aria-pressed=true] { background: var(--wine); color: #fff3d6; }
+/* Who begins */
+.first { display: flex; justify-content: center; gap: 26px; margin: 22px 0 8px; }
+.first > div { display: grid; justify-items: center; gap: 12px; min-width: 110px; transition: opacity .25s, transform .25s; }
+.first b { font-size: 20px; }
+.first i { display: block; line-height: 0; min-height: 74px; }
+.first .die { width: 74px; height: 74px; border-radius: 14px; }
+.first .out { opacity: .4; }
+.first .best { transform: scale(1.08); } .first .best .die { box-shadow: 0 0 0 4px #d9a52f, 0 4px 10px #0006; }
+.verdict { min-height: 52px; text-align: center; font-size: 19px; margin-top: 16px; }
+.verdict strong { font: 700 34px/1.3 Cinzel, Georgia, serif; color: var(--wine); }
 /* Victory screen */
 dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 2px solid #6b470b; box-shadow: 0 0 0 5px #7a4d0c55, 0 0 60px #ffd75e66, 0 20px 60px #000a; }
 .triumph { position: relative; overflow: hidden; margin: -24px -26px 0; padding: 16px 26px 14px; text-align: center; color: var(--cream); background: repeating-conic-gradient(from 0deg at 50% 42%, #ffd75e1c 0 7.500deg, #0000 0 15deg), radial-gradient(circle at 50% 42%, #b5342f, #4e0f12 72%); }

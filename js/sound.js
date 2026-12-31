@@ -91,6 +91,9 @@ export const SOUNDS = {
   launch: [.12, (c, to, t) => recording(c, to, t, 'launch', .7)],
   smash: [.12, (c, to, t) => recording(c, to, t, 'smash', .95)],
   crack: [.5, (c, to, t) => recording(c, to, t, 'crack', .95)],
+  // The siege galley: its pot of fire breaks and burns, and at last its own tower does.
+  ignite: [.12, (c, to, t) => recording(c, to, t, 'ignite', .95)],
+  burn: [.5, (c, to, t) => recording(c, to, t, 'burn', .95)],
   card: [.2, (c, to, t) => hiss(c, to, t, { f: 900, end: 4200, q: 1.1, length: .24, attack: .1, level: .8 })],
   conquest: [.9, (c, to, t) => tune(c, to, t, [[0, G4, .13], [.14, C5, .13], [.28, E5, .42]], .13)],
   region: [.9, (c, to, t) => { tune(c, to, t, [[0, C5, .13], [.14, E5, .13], [.28, G5, .6], [.28, C5, .6]], .1); }],

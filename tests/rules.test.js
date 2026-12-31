@@ -159,3 +159,11 @@ for (const options of [{ sides: two, cards: 'sets' }, { sides: two, cards: 'sold
   }
   console.log('average turns per game', rounds / 200);
 });
+test('who begins: the highest die, and only those who tie for it roll again', () => {
+  const roll = (...faces) => () => (faces.shift() - .5) / 6;
+  assert.deepEqual(G.rollOff([0, 1], roll(2, 5)), { first: 1, rolls: [[[0, 2], [1, 5]]] });
+  assert.deepEqual(G.rollOff([0, 1, 2], roll(6, 3, 6, 4, 1)), { first: 0, rolls: [[[0, 6], [1, 3], [2, 6]], [[0, 4], [2, 1]]] });
+  const s = G.newGame(seeded(3)); assert.equal(Math.max(...s.opening.at(-1).map(r => r[1])), s.opening.at(-1).find(r => r[0] === s.turn)[1]);
+  const wins = [0, 0, 0]; for (let i = 0; i < 3000; i++) wins[G.rollOff([0, 1, 2], seeded(i)).first]++;
+  for (const n of wins) assert.ok(Math.abs(n - 1000) < 120, wins.join());
+});
