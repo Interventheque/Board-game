@@ -64,7 +64,7 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
 let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, busy = false, marched = '', inAir = null;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; } catch {}
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, wish, typed, places, over })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, wish, typed, places, over, turning })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
@@ -106,15 +106,17 @@ function show(result, type) {
   // The move is already saved; the screen catches up when the scene ends.
   save(result.state); setBusy(true); note = `${name(fight.from)} attaque ${name(fight.to)}.`; battle = null; from = fight.from; to = fight.to; draw();
   const pair = `${s.turn}/${fight.from}/${fight.to}/${scene.machineFor(fight.from, fight.to, s.armies[fight.from])}`, attacker = s.turn;
-  const now = s, before = s.armies;
+  const now = s, before = s.armies; field = {};
   trail = fight.conquered && !plan && carriesOn(result.state, fight.to) ? fight.to : null;
-  (hands ? throwBoth(fight) : zoom.reveal([fight.from, fight.to].map(p => PROVINCES[p]))).then(() => s === now && busy && (motion ? scene.playBattle(fight, attacker, before, {
+  // The piece walks up while the dice are thrown, and strikes once they are compared.
+  const gate = hands ? throwBoth(fight) : null;
+  (hands ? motion ? Promise.resolve() : gate : zoom.reveal([fight.from, fight.to].map(p => PROVINCES[p]))).then(() => s === now && busy && (motion ? scene.playBattle(fight, attacker, before, {
     keep: trail !== null || !!plan?.running && plan.path.at(-1) !== fight.to && !plan.stopping,
-    pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
-    dice: (roll, rolling) => { if (hands && felt) return; $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling && !hands, hands);
+    gate, roll: net?.table && !hands ? (...a) => throwLong(fight, ...a) : null, pace: () => pace(attacker) * (plan?.running ? .7 : 1), colour: side => TINT[side], march: marched !== pair,
+    dice: (roll, rolling) => { if (isBoard() && felt) return; $('act').hidden = false; $('act').innerHTML = `<h3>${name(fight.from)} contre ${name(fight.to)}</h3>` + diceRow({ ...fight, ...roll, rolls: 1 }, rolling && !net?.table, !!net?.table);
       if (isPhone() && !rolling) { battle = { ...fight, ...roll, rolls: 1, conquered: false }; draw(false); } },
-    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); }, loss: lossMark, sound: n => { if (n !== 'dice' || !hands) sound(n); }, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
-  }) : true)).then(done => { felt?.fade(); if (!done) return; marched = pair; setBusy(false); settle(result); });
+    count: (p, n) => { showToken(p, s.owner[p], n); bump(p); if (isPhone()) { field[p] = n; drawPhone(); } }, loss: lossMark, sound: n => { if (n !== 'dice' || !net?.table) sound(n); }, shake, province: greatest === 'province', gone: p => $('t' + p).classList.add('gone'),
+  }) : true)).then(done => { felt?.fade(); field = {}; if (!done) return; marched = pair; setBusy(false); settle(result); });
   return true;
 }
 // The first conquest of a turn earns a card. It flies into the pack without holding up the game.
@@ -254,7 +256,7 @@ const NET = {
     : `<h2>Pas encore</h2><p>Le téléphone de ${esc(who(side))} semble encore connecté. Fermez le jeu dessus, ou réessayez dans une minute.</p><div class="row"><button class="gold" data-do="close">Fermer</button></div>`); },
   places: done => { dlg.close(); askPlaces(done); },
   present: () => { if (isBoard()) net.send({ t: 'allure', v: motion }); },
-  touch, skip: () => scene.skip(), rolled: at => { if (at === shownSeq) heard?.(); }, judged: at => { if (at === shownSeq) ruled?.(); },
+  touch, skip: () => scene.skip(), rolled: at => { if (at === shownSeq) heard?.(); }, judged: (at, k = 0) => { verdict = { at, k }; ruled?.(); },
   pace: v => { if (isPhone()) motion = v; },
   aim: m => { aimed = m; if (net.started && !busy) draw(false); },
   waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
@@ -394,8 +396,8 @@ function tap(p) {
 let shownSeq = -1, aimed = null, ghost = null;   // shownSeq: number of the position shown; aimed: a choice just received; ghost: the campaign path to draw
 let ownMotion = motion;   // a phone follows the speed of the board, and takes its own back afterwards
 // Where each side sits: 0 is the bottom of the board, then every eighth of a turn, with the clock. over: the map is upside down.
-let places = [2, 6, 0], over = false;
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; over = o?.over === true; } catch {}
+let places = [2, 6, 0], over = false, turning = true;   // turning: the labels face the player to move, otherwise they stay straight with the map
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; over = o?.over === true; turning = o?.turning !== false; } catch {}
 const SPOT = [[50, 100], [0, 100], [0, 50], [0, 0], [50, 0], [100, 0], [100, 50], [100, 100]];   // in % of the screen
 let facing = null, lastPlayer = 0, dressed = '';
 const edgeOf = side => { const [x, y] = isBot(side) ? [50, 50] : SPOT[places[side]]; return { getBoundingClientRect: () => ({ left: innerWidth * x / 100, top: innerHeight * y / 100, width: 0, height: 0 }) }; };
@@ -410,7 +412,7 @@ function turnLabels() {
   }
   if (s.sides[s.turn] === 'human' && s.phase !== 'over') lastPlayer = s.turn;
   if (s.sides[lastPlayer] !== 'human') lastPlayer = 0;
-  const want = places[lastPlayer] * 45 - (over ? 180 : 0), now = facing ?? want, next = now + ((want - now) % 360 + 540) % 360 - 180;
+  const want = turning ? places[lastPlayer] * 45 - (over ? 180 : 0) : 0, now = facing ?? want, next = now + ((want - now) % 360 + 540) % 360 - 180;
   if (facing === next) return;
   facing = next;
   const names = TURNED[(next % 360 + 360) % 360];
@@ -483,7 +485,7 @@ function dress() {
   if (role === 'board') {
     // Messages and dice lie on the empty land in the north-east, facing the player to move.
     const land = new DOMPoint(266, 46).matrixTransform($('world').getScreenCTM());
-    for (const [k, v] of [['--x', `${land.x}px`], ['--y', `${land.y}px`], ['--turn', `${places[lastPlayer] * 45}deg`]]) document.body.style.setProperty(k, v);
+    for (const [k, v] of [['--x', `${land.x}px`], ['--y', `${land.y}px`], ['--turn', `${facing + (over ? 180 : 0)}deg`]]) document.body.style.setProperty(k, v);
     const text = !net.online ? 'Connexion perdue. Nouvel essai…' : lookAt !== null ? note : waitingFor() ? `Le téléphone de ${who(s.turn)} n’est pas connecté.` : '';
     $('say').hidden = !text; $('say').textContent = text;
   }
@@ -543,7 +545,7 @@ function padView() {
       foot: small(undo, n > 1 && ['data-pad="all"', 'Tout placer', step > 1]) + large('data-pad="next"', 'Passer à l’attaque', n > 0) };
   }
   if (plan) {
-    const stops = [plan.start, ...plan.path], list = `<ol class="stops">${stops.map((p, i) => `<li>${i ? `<i>${i + (plan.taken ?? 0)}</i>` : badge(s.turn)}<b>${name(p)}</b><span>${armies(s.armies[p])}</span></li>`).join('')}</ol>`;
+    const stops = [plan.start, ...plan.path], list = `<ol class="stops">${stops.map((p, i) => `<li>${i ? `<i>${i + (plan.taken ?? 0)}</i>` : badge(s.turn)}<b>${name(p)}</b><span>${armies(field[p] ?? shown(p))}</span></li>`).join('')}</ol>`;
     if (plan.running) return { body: `<h2>Campagne en cours</h2>${list}${battle ? throws(battle) : ''}`, foot: large('data-pad="next"', plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne', plan.stopping) };
     if (more) return { body: `<h2>La campagne</h2><p>Armées à laisser dans chaque province</p>${count1('leave', plan.leave)}<p>Arrêter s’il en reste moins de</p>${count1('floor', plan.floor < 3 ? 'Jamais' : plan.floor)}`, foot: '<button class="link" data-pad="more">Retour</button>' };
     return { body: `<h2>Votre campagne</h2>${list}${say || `<p>${plan.path.length ? 'Touchez la province suivante, ou lancez.' : 'Touchez la première cible sur la carte.'}</p>`}`,
@@ -586,14 +588,19 @@ function drawPhone() {
   $('trade').hidden = !mine || s.phase !== 'reinforce' || G.mustTrade(s) || (G.cardGame(s) === 'sets' ? !G.findSet(hand) : G.soldiers(hand) < 2);
   if (!n) cover();
 }
-let thrown = '';
+let thrown = '', field = {};   // field: the armies left during a fight, before the move is settled
 // The dice roll off the top of the phone toward the iPad, then the phone keeps the plain numbers.
-// Around a table only the iPad is heard, except for these dice: they sound where they are thrown.
+// Around a table only the iPad is heard, except for these dice while they are on the phone.
+async function fly(values, side) {
+  if (loud) { setSound(true); setTimeout(() => setSound(loud && !isPhone()), 1200); }
+  const sky = document.createElement('div'); sky.className = 'sky'; document.body.append(sky);   // they leave by the real top edge of the phone
+  const gone = performance.now() + HANDOVER - 40;
+  try { return await sendDice(sky, values, side, { hit: (...a) => { if (performance.now() < gone) clatter(...a); } }); } catch { return null; } finally { sky.remove(); }
+}
 async function sendOff(box, values, side, first) {
   const numbers = () => { if (box.isConnected) box.innerHTML = values.map(n => `<b style="background:${TINT[side]};color:${EDGE[side]}">${n}</b>`).join(''); };
   if (!first || !motion) return numbers();
-  if (loud) { setSound(true); setTimeout(() => setSound(loud && !isPhone()), 1800); }
-  let gone = null; try { gone = await sendDice(box, values, side, { hit: clatter }); } catch {}
+  const gone = await fly(values, side);
   if (!gone && box.isConnected) { sound('dice'); await throwDice(box, values, side, { ms: 1000 }); await pause(500); }
   numbers();
 }
@@ -631,11 +638,11 @@ const byHand = (fight, auto) => !!net?.table && fight.rolls === 1 && !auto && s.
 async function throwBoth(fight) {
   const D = fight.defender, now = s, person = s.sides[D] === 'human' && !net.robots[D] && !net.isAway(D), both = isPhone() && here(D) && here(s.turn);
   const stage = (a, d) => { if (s !== now || !busy) return false; duel = { fight, a, d }; draw(false); return true; };
-  let mark, over = null; const threw = new Promise(done => { mark = done; }), judged = new Promise(done => { over = done; }); heard = mark; ruled = over;
+  let mark; const threw = new Promise(done => { mark = done; }); heard = mark;
   stage(both ? 'mine' : 'roll', 'wait');
   if (isBoard()) {
     const roll = person ? Promise.race([threw, pause(7500)]) : pause(400);
-    await rollOnBoard(fight, roll, person); net.send({ t: 'juge', at: shownSeq });
+    await rollOnBoard(fight, roll, s.armies[fight.from], { person, flown: true }); net.send({ t: 'juge', at: shownSeq, k: 0 });
   } else {
     const first = pause(1000);
     if (person && here(D)) {
@@ -644,26 +651,43 @@ async function throwBoth(fight) {
       const go = defendNow; setTimeout(() => { if (defendNow === go) go(); }, 5000);
     }
     // The phones wait until the iPad has shown who wins. Without it, they go on by themselves.
-    await Promise.race([judged, net.board ? pause(16000) : Promise.all([first, person ? Promise.race([threw, pause(7500)]).then(() => pause(1300)) : null])]);
+    await Promise.race([judgedUpTo(0), net.board ? pause(16000) : Promise.all([first, person ? Promise.race([threw, pause(7500)]).then(() => pause(1300)) : null])]);
   }
-  heard = ruled = defendNow = null; if (duel?.fight === fight) duel = null;
+  heard = defendNow = null; if (duel?.fight === fight) duel = null;
 }
-let ruled = null, felt = null;   // ruled: called when the iPad has compared the dice; felt: the dice lying on the iPad
+// verdict: the last throw compared on the iPad, k counting from 0 in one attack; felt: the dice lying on the iPad.
+let ruled = null, felt = null, verdict = { at: -1, k: -1 };
+const judgedUpTo = k => new Promise(done => { const at = shownSeq, look = () => { if (verdict.at > at || verdict.at === at && verdict.k >= k) done(); else ruled = look; }; look(); });
+// 'Jusqu'au bout' and campaigns: the first throw leaves the attacker's phone, the next ones come straight onto the iPad, faster.
+async function throwLong(fight, roll, i, n, left, skipped) {
+  if (skipped) { if (isBoard()) { felt?.fade(); net.send({ t: 'juge', at: shownSeq, k: i }); } return; }
+  const opening = i === 0 && s.sides[s.turn] === 'human' && !net.robots[s.turn] && !plan?.taken;
+  if (isBoard()) {
+    const fast = opening ? 1.2 : n < 3 ? 1.8 : n < 7 ? 2.3 : 2.9;
+    await rollOnBoard({ ...fight, ...roll }, pause(opening ? 640 : 0), left, { fast, still: 100, flown: opening });
+    return net.send({ t: 'juge', at: shownSeq, k: i });
+  }
+  if (opening && here(s.turn)) fly(roll.attack, s.turn);
+  return net.board ? Promise.race([judgedUpTo(i), pause(5000)]) : pause(500);
+}
 const clatter = (force, knock) => sound(knock ? 'knock' : 'bounce', force);
 // The dice leave the phones and come in on the iPad from each player's seat. They stay where they stop.
-async function rollOnBoard(fight, defended, person) {
+// The sound follows the dice: on the phone until they leave it, then here. HANDOVER keeps the two apart, so nobody hears an echo.
+const HANDOVER = 760;
+async function rollOnBoard(fight, defended, left, { person = false, fast = 1, still, flown = false } = {}) {
   const host = $('game'), box = host.getBoundingClientRect(), now = s, size = Math.round(Math.max(34, box.width / 1366 * 46));
-  let ours = true;   // the players' dice sound on their phones, only those of the Neutres and of robots sound here
-  felt ??= diceTable(host, { before: $('say'), size, hit: (force, knock) => { if (!ours) clatter(force, knock); } });
-  if (!felt || !motion) { await defended; return pause(motion ? 1300 : 0); }
+    felt ??= diceTable(host, { before: $('say'), size, hit: clatter });
+  if (!felt || !motion) { await defended; return pause(motion ? 1300 / fast : 0); }
   const tokens = PROVINCES.map((_, p) => $('t' + p).getBoundingClientRect()), D = fight.defender, w = box.width, h = box.height;
   const flat = r => ({ x: r.left - box.left, y: r.top - box.top, width: r.width, height: r.height }), rim = p => { const r = flat(tokens[p]); return edgeNear({ x: r.x + r.width / 2, y: r.y + r.height / 2 }, w, h); };
-  const ends = [seatPoint(places[s.turn], w, h), person ? seatPoint(places[D], w, h) : rim(fight.to)], keep = [flat(tokens[fight.from]), flat(tokens[fight.to])];
-  const home = { left: box.left + 16, right: box.right - 16, top: box.top + 16, bottom: box.bottom - 16 };
-  const stops = spots({ home, tokens, from: fight.from, to: fight.to, panels: [$('tools').getBoundingClientRect()], size, count: [fight.attack.length, fight.defend.length], seats: ends.map(p => ({ x: p.x + box.left, y: p.y + box.top })) });
-  const one = async (k, wait) => { await wait; if (s !== now) return; if (k && !person) ours = false; await felt.roll({ attacker: !k, values: k ? fight.defend : fight.attack, side: k ? D : s.turn, from: ends[k], to: stops[k], keep }); };
-  await Promise.all([one(0, pause(640)), one(1, defended.then(() => pause(person ? 640 : 300)))]);
-  if (s === now) await felt.compare();
+  const ends = [s.turn, D].map((side, k) => s.sides[side] === 'human' ? seatPoint(places[side], w, h) : rim(k ? fight.to : fight.from)), at = scene.standing(fight.from, fight.to, left), m = $('world').getScreenCTM();
+  const corners = [[at.x, at.y], [at.x + at.width, at.y + at.height]].map(q => new DOMPoint(...q).matrixTransform(m)), piece = new DOMRect(Math.min(corners[0].x, corners[1].x), Math.min(corners[0].y, corners[1].y), Math.abs(corners[1].x - corners[0].x), Math.abs(corners[1].y - corners[0].y));
+  const keep = [tokens[fight.from], tokens[fight.to], piece].map(flat);   // no die may lie on the two numbers or on the piece that fights
+  const margin = 12 + size * .7, home = { left: box.left + margin, right: box.right - margin, top: box.top + margin, bottom: box.bottom - margin };
+  const stops = spots({ home, tokens, from: fight.from, to: fight.to, panels: [$('tools').getBoundingClientRect(), piece], size, count: [fight.attack.length, fight.defend.length], seats: ends.map(p => ({ x: p.x + box.left, y: p.y + box.top })) }).map(p => ({ x: p.x + margin, y: p.y + margin }));
+  const one = async (k, wait) => { await wait; if (s !== now) return; await felt.roll({ fast, attacker: !k, values: k ? fight.defend : fight.attack, side: k ? D : s.turn, from: ends[k], to: stops[k], keep }); };
+  await Promise.all([one(0, flown ? pause(HANDOVER) : null), one(1, defended.then(() => pause(person ? HANDOVER : flown ? 300 : 90)))]);
+  if (s === now) await new Promise(gold => felt.compare(gold, still).then(gold));
 }
 let defendNow = null;
 const defend = () => defendNow?.();
@@ -705,7 +729,7 @@ function message() {
   if (hidden.size) return 'Distribution au hasard…';
   if (net && !net.online) return 'Connexion perdue. Nouvel essai…';
   if (waitingFor()) return `${who(s.turn)} n’est pas en ligne.`;
-  if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return `${who(s.turn)}${net?.robots[s.turn] ? ' (robot)' : ''} ${{ setup: 'place ses armées', reinforce: `place ${armies(s.reinforcements)}`, attack: 'cherche une attaque', occupy: `prend ${s.occupy && name(s.occupy.to)}`, fortify: 'déplace ses armées' }[s.phase]}.`;
+  if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') return `${who(s.turn)}${net?.robots[s.turn] ? ' (robot)' : ''} ${{ setup: 'place ses armées', reinforce: s.reinforcements ? `place ${armies(s.reinforcements)}` : 'a tout placé', attack: 'cherche une attaque', occupy: `prend ${s.occupy && name(s.occupy.to)}`, fortify: 'déplace ses armées' }[s.phase]}.`;
   switch (s.phase) {
     case 'deal': return 'Distribuez les provinces.';
     case 'setup': {
@@ -815,7 +839,7 @@ function draw(wake = true) {
   }
   drawPlan(way ?? (isBoard() && !busy && s.phase === 'attack' && to !== null ? { start: from, path: [to], plain: true } : null));
   drawRegions();
-  const html = isBoard() && felt && battle && battle.rolls === 1 ? '' : actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
+  const html = isBoard() && felt && battle ? '' : actPanel(); $('act').hidden = !html; if (html) $('act').innerHTML = html;
   dress(); sendAim();
   if (html && !dressed) stepAside(plan && !plan.running ? [planEnd(), ...hits] : [from, to, ...(to === null ? hits : [])].filter(p => p !== null));
   if (wake) wakeBot();
@@ -1080,8 +1104,10 @@ function showMenu() {
   const full = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen, on = document.fullscreenElement || document.webkitFullscreenElement;
   open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button><button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? '<button data-do="share">Partager ce téléphone</button>' : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
     ${isPhone() ? '' : `<h3>Son</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>
+    ${isBoard() ? `<h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
     <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
+    if (d.turning) { turning = d.turning === '1'; keepOptions(); turnLabels(); draw(false); return showMenu(); }
     if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) net.send({ t: 'allure', v: motion }); return showMenu(); }
     if (d.do === 'full') {
       try { const r = on ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : full.call(document.documentElement); r?.catch?.(() => {}); } catch {}

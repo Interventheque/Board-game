@@ -21,6 +21,16 @@ Ensuite, chaque changement ajouté à la branche `main` sur GitHub est mis en li
 - Si un joueur est absent depuis 3 minutes et que c'est son tour, les autres peuvent toucher **Laisser un robot jouer**. Il reprend sa place dès qu'il revient.
 - Une partie à laquelle personne ne touche pendant 30 jours est effacée.
 
+### Mode table
+
+Un iPad à plat sur la table montre la carte. Chaque joueur a son téléphone ou son iPad devant lui.
+
+1. Sur l'iPad de la table : **Mode table**, puis **Créer une partie**. Un code QR apparaît.
+2. Chaque joueur ouvre l'appareil photo, vise le code et entre son nom. Deux joueurs peuvent partager un téléphone : **Ajouter un joueur sur ce téléphone**.
+3. Sur l'iPad, chacun touche sa place autour de la table. La partie commence.
+
+Dans le menu de l'iPad : changer les places, et choisir si les noms et les chiffres se tournent vers le joueur dont c'est le tour. **Tourner** met la carte à l'envers. Si une batterie meurt, **Partager ce téléphone** se trouve dans le menu d'un autre téléphone.
+
 ## Limites du plan gratuit
 
 Par jour : 100 000 requêtes et 100 000 écritures. Un coup compte pour environ une écriture, et une partie complète pour quelques centaines. Au-delà, le jeu en ligne s'arrête jusqu'au lendemain, sans frais. Source : [tarifs de Cloudflare](https://developers.cloudflare.com/durable-objects/platform/pricing).

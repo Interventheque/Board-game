@@ -86,3 +86,22 @@ test('the robot plays at the chosen level, never the hard one', () => {
     assert.deepEqual(room.state.levels, [null, null, got]);
   }
 });
+
+test('around a table the board has a key, holds no seat, cannot play and sees no cards', () => {
+  const room = R.createRoom('ABCDEFGH', { third: 'neutral', table: true });
+  assert.equal(R.sideOf(room, room.board), R.BOARD);
+  assert.deepEqual([R.join(room, 'A').side, R.join(room, 'B').side], [0, 1]);
+  R.start(room, seeded(1)); R.deal(room, seeded(2));
+  room.state.hands = [[1, 2], [3], []];
+  const seen = R.snapshot(room, R.BOARD);
+  assert.deepEqual(seen.state.hands, [[null, null], [null], []]);
+  assert.ok(!JSON.stringify(seen).includes(room.board) && !JSON.stringify(seen).includes(room.seats[0].token));
+  assert.throws(() => R.act(room, R.BOARD, { type: 'place', p: 0 }), code('notYourTurn'));
+  assert.equal(R.sideOf(R.createRoom('ABCDEFGH', {}), null), -1, 'an ordinary game has no board');
+});
+
+test('what a phone shows on the board keeps only known fields and real provinces', () => {
+  assert.deepEqual(R.aim({ at: 4, from: 2, to: 99, amount: 3, text: '<b>', plan: { start: 2, path: [5, 'x', -1], running: 1 } }),
+    { t: 'vise', at: 4, from: 2, to: null, amount: 3, plan: { start: 2, path: [5, 0, 0], taken: 0, running: false } });
+  assert.equal(R.aim({}).plan, null);
+});

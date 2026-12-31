@@ -2,6 +2,7 @@
 // No network or storage code here, so the tests can run it directly.
 // A room is plain JSON. worker.js stores it and passes messages along.
 import * as G from '../js/rules.js';
+import { PROVINCES } from '../js/map-data.js';
 import { botMove } from '../js/bot.js';
 import { blank, record } from '../js/stats.js';
 import { add, forget } from '../js/news.js';
@@ -98,9 +99,9 @@ function clean(a) {
 }
 // What a phone shows on the board: the provinces chosen, the armies about to move, the path of a campaign.
 export function aim(m) {
-  const whole = x => Number.isInteger(x) ? x : null, plan = m.plan;
-  return { t: 'vise', at: whole(m.at), from: whole(m.from), to: whole(m.to), amount: whole(m.amount) ?? 1,
-    plan: plan && Array.isArray(plan.path) ? { start: whole(plan.start) ?? 0, path: plan.path.slice(0, 33).map(p => whole(p) ?? 0), taken: whole(plan.taken) ?? 0, running: plan.running === true } : null };
+  const whole = x => Number.isInteger(x) ? x : null, land = x => PROVINCES[x] && Number.isInteger(x) ? x : null, plan = m.plan;
+  return { t: 'vise', at: whole(m.at), from: land(m.from), to: land(m.to), amount: whole(m.amount) ?? 1,
+    plan: plan && Array.isArray(plan.path) ? { start: land(plan.start) ?? 0, path: plan.path.slice(0, 33).map(p => land(p) ?? 0), taken: whole(plan.taken) ?? 0, running: plan.running === true } : null };
 }
 // A robot plays for an absent player, from where they stopped, until they come back.
 export function replace(room, rng = random) {

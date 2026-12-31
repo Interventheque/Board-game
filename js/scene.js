@@ -264,6 +264,13 @@ function siege(kind, from, to, side, run, show) {
 
 // battle: the event from rules.js. show: { pace(), shake(p), sound(name), colour(side), dice(roll, final), count(p, n), loss(p, n), gone(p), march }
 // Resolves to false when the scene was cancelled.
+// The room a piece takes where it stops to fight, in the units of the map, so that nothing is laid on it.
+export function standing(from, to, armies) {
+  const kind = machineFor(from, to, armies);
+  if (kind) { const [x, y, scale] = PLACES[`${from}-${to}`]; return { x: x - 19 * scale, y: y - 24 * scale, width: 38 * scale, height: 34 * scale }; }
+  const way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'), { x, y } = way.at(1), k = way.scale; way.path.remove();
+  return way.sea ? { x: x - 17 * k, y: y - 20 * k, width: 34 * k, height: 28 * k } : { x: x - 11 * k, y: y - 31 * k, width: 22 * k, height: 35 * k };
+}
 export async function playBattle(battle, attacker, armies, show) {
   const me = ++current; hurry = false;
   const { from, to } = battle, colour = show.colour(attacker);
@@ -340,6 +347,8 @@ export async function playBattle(battle, attacker, armies, show) {
     way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'); troop = piece(bySea(from, to) ? 'bateau' : 'soldat', attacker); place(1); ready();
     return run(130, k => troop.setAttribute('opacity', k));
   };
+  // Longer attacks around a table: every throw lands on the board first, then the blow falls. The first is thrown during the march.
+  const opening = show.roll?.(battle.history[0], 0, battle.history.length, armies[from], false);
   let a = armies[from], d = armies[to], kind = machineFor(from, to, a), machine = null, start;
   // In a campaign the piece of the last attack goes on from where it is, unless the way now leads over water.
   const last = kept;
@@ -353,10 +362,13 @@ export async function playBattle(battle, attacker, armies, show) {
   }
   if (kind) machine = siege(kind, from, to, attacker, run, show);
   if (machine ? !await machine.enter(show.march, start) : !await (show.march || start ? march(bySea(from, to) ? 1100 : 900, start) : appear())) return false;
+  // Around a table the piece waits there until the players' dice have been thrown and compared.
+  if (show.gate) { await show.gate; if (me !== current) return false; hurry = false; }
   // 2. The dice
   const rolls = battle.history;
   for (const [i, roll] of rolls.entries()) {
     const last = i === rolls.length - 1;
+    if (show.roll) { await (i ? show.roll(roll, i, rolls.length, a, hurry) : opening); if (me !== current) return false; }
     show.sound('dice');
     let face = -1; const spin = ms => k => { const f = Math.floor(k * ms / 65); if (f !== face && k < 1) { face = f; show.dice(roll, true); } };
     const result = () => {
@@ -366,7 +378,7 @@ export async function playBattle(battle, attacker, armies, show) {
     };
     if (machine) {
       // The stone lands as the dice stop.
-      const ms = rolls.length > 1 ? Math.max(300, Math.min(950, 5200 / rolls.length)) : 1150;
+      const ms = rolls.length > 1 ? Math.max(300, Math.min(950, 5200 / rolls.length)) : show.gate || show.roll ? 850 : 1150;
       if (!await machine.shoot(ms, spin(ms))) return false;
       result(); machine.burst(roll.lostD > 0); if (!d) show.gone(to);
       if (!await run(last ? 620 : ms * .3)) return false;
@@ -378,7 +390,7 @@ export async function playBattle(battle, attacker, armies, show) {
       }
       continue;
     }
-    const each = rolls.length > 1 ? Math.max(170, Math.min(520, 2200 / rolls.length)) : 750, tumble = rolls.length > 1 ? Math.min(180, each * .45) : 480;
+    const each = rolls.length > 1 ? Math.max(170, Math.min(520, 2200 / rolls.length)) : 750, tumble = rolls.length > 1 ? Math.min(180, each * .45) : show.gate || show.roll ? 240 : 480;
     // One blow lands as the dice stop. A single roll is a longer exchange. When the rolls go fast, a ship rams every second time.
     const single = rolls.length === 1, blow = !way.sea || each > 300 || i % 2 === 0 || last;
     if (!await fight(tumble, blow ? [tumble] : [], spin(tumble))) return false;
