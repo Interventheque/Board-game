@@ -15,7 +15,7 @@ const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const name = p => PROVINCES[p].name;
 
 // Where each region's shield sits: free space next to the region.
-const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [361, 275], [192, 234]];
+const SHIELD = [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]];
 
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
 let s = null, hidden = new Set(), wish = { cards: 'soldiers', sides: G.CLASSIC }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
