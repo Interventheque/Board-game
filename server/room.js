@@ -4,6 +4,7 @@
 import * as G from '../js/rules.js';
 import { botMove } from '../js/bot.js';
 import { blank, record } from '../js/stats.js';
+import { add, forget } from '../js/news.js';
 
 const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassus'];
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no I, L, O, 0, 1
@@ -19,7 +20,7 @@ export function createRoom(code, { third, cards } = {}) {
   return {
     version: 1, code, cards: cards === 'sets' ? 'sets' : 'soldiers',
     seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
-    seq: 0, state: null, stats: null, lost: [],
+    seq: 0, state: null, stats: null, news: [],
     gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
   };
 }
@@ -43,14 +44,14 @@ export function view(s, side) {
 }
 export const snapshot = (room, side) => ({
   t: 'etat', code: room.code, side, seats: seats(room), seq: room.seq,
-  state: room.state && view(room.state, side), stats: room.stats, lost: room.lost,
+  state: room.state && view(room.state, side), stats: room.stats, news: room.news,
 });
 export const stepFor = (step, side) => ({ ...step, state: view(step.state, side) });
 
 // Empties the map for a new game. deal() is separate so that players see the empty map first.
 export function start(room, rng = random) {
   room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards });
-  room.stats = blank(); room.lost = []; room.seq++;
+  room.stats = blank(); room.news = []; room.seq++;
   for (const x of room.seats) x.quick = x.robot = false;
 }
 export const deal = (room, rng = random) => [apply(room, { type: 'deal' }, rng), ...advance(room, rng)];
@@ -59,10 +60,10 @@ function apply(room, action, rng) {
   const before = room.state, { state, events } = G.play(before, action, rng), by = before.turn;
   for (const e of events) {
     record(room.stats, e, by, before.round);
-    if (e.type === 'battle' && e.conquered && state.sides[e.defender] === 'human') room.lost.push({ p: e.to, side: e.defender, by });
+    add(room.news, e, by, state.sides);
   }
-  // A player reads what was taken from them during their turn, so forget it afterwards.
-  if (state.turn !== by) room.lost = room.lost.filter(l => l.side !== by);
+  // A player reads what happened during their turn, so forget it afterwards.
+  if (state.turn !== by) room.news = forget(room.news, by);
   room.state = state; room.seq++;
   return { seq: room.seq, by, type: action.type, state, events };
 }
@@ -85,7 +86,7 @@ function advance(room, rng, side = -1) {
 // Copies only the known fields, so nothing else reaches the rules or the other players.
 function clean(a) {
   const out = { type: a?.type };
-  for (const k of ['p', 'n', 'from', 'to', 'dice', 'bonus', 'floor']) if (Number.isInteger(a?.[k])) out[k] = a[k];
+  for (const k of ['p', 'n', 'from', 'to', 'dice', 'bonus', 'floor', 'keep']) if (Number.isInteger(a?.[k])) out[k] = a[k];
   if (a?.all === true) out.all = true;
   if (Array.isArray(a?.cards)) out.cards = a.cards.slice(0, 40);
   return out;

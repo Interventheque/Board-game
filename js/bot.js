@@ -3,6 +3,7 @@
 // It only looks at what a person could see: the board and its own cards.
 import { REGIONS, PROVINCES } from './map-data.js';
 import * as G from './rules.js';
+import { hardMove } from './bot-hard.js';
 
 const IN = REGIONS.map((_, r) => PROVINCES.map((_, p) => p).filter(p => PROVINCES[p].region === r));
 const regionOf = p => PROVINCES[p].region;
@@ -21,16 +22,16 @@ for (const a of [1, 2, 3]) for (const d of [1, 2]) {
   ROLLS[a + '' + d] = Object.entries(count).map(([lost, p]) => [+lost, Math.min(a, d) - lost, p]);
 }
 const known = new Map();
-// { win: probability, left: average attackers left (including the one staying behind) when it wins }
+// { win: probability, left: average attackers left (including the one staying behind) when it wins, rest: average defenders left when it fails }
 export function odds(a, d) {
-  if (d <= 0) return { win: 1, left: a };
-  if (a <= 1) return { win: 0, left: 0 };
-  if (a > 60 || d > 60) { const k = 60 / Math.max(a, d), o = odds(Math.max(2, Math.round(a * k)), Math.max(1, Math.round(d * k))); return { win: o.win, left: o.left / k }; }
+  if (d <= 0) return { win: 1, left: a, rest: 0 };
+  if (a <= 1) return { win: 0, left: 0, rest: d };
+  if (a > 60 || d > 60) { const k = 60 / Math.max(a, d), o = odds(Math.max(2, Math.round(a * k)), Math.max(1, Math.round(d * k))); return { win: o.win, left: o.left / k, rest: o.rest / k }; }
   const key = a * 100 + d;
   if (!known.has(key)) {
-    let win = 0, left = 0;
-    for (const [la, ld, p] of ROLLS[Math.min(3, a - 1) + '' + Math.min(2, d)]) { const o = odds(a - la, d - ld); win += p * o.win; left += p * o.win * o.left; }
-    known.set(key, { win, left: win ? left / win : 0 });
+    let win = 0, left = 0, rest = 0;
+    for (const [la, ld, p] of ROLLS[Math.min(3, a - 1) + '' + Math.min(2, d)]) { const o = odds(a - la, d - ld); win += p * o.win; left += p * o.win * o.left; rest += p * (1 - o.win) * o.rest; }
+    known.set(key, { win, left: win ? left / win : 0, rest: win < 1 ? rest / (1 - win) : 0 });
   }
   return known.get(key);
 }
@@ -40,7 +41,7 @@ const total = (s, side) => G.owned(s, side).reduce((t, p) => t + s.armies[p], 0)
 const threat = (s, p, me) => G.NEIGHBOURS[p].reduce((t, q) => t + (s.owner[q] !== me && G.isPlaying(s, s.owner[q]) ? s.armies[q] - 1 : 0), 0);
 
 // How much this side wants each region: its bonus, and how close it is to holding it.
-function regionWish(s, me) {
+export function regionWish(s, me) {
   return REGIONS.map((r, k) => {
     let mine = 0, theirs = 0;
     for (const p of IN[k]) s.owner[p] === me ? mine += 2 + s.armies[p] : theirs += 1 + s.armies[p];
@@ -87,7 +88,7 @@ function defend(s, p, me) {
 const top = (list, score) => list.reduce((b, p) => { const v = score(p); return !b || v > b.v ? { p, v } : b; }, null)?.p;
 
 // ---------- cards
-function chooseCards(s) {
+export function chooseCards(s) {
   const hand = s.hands[s.turn];
   if (G.cardGame(s) === 'sets') return G.mustTrade(s) || hand.length >= 4 || s.trades >= 4 ? G.findSet(hand) : null;
   const sum = G.soldiers(hand);
@@ -99,7 +100,36 @@ function chooseCards(s) {
 }
 
 // ---------- one move
+// s.levels says how well each robot plays. No level cheats on dice or looks at hidden cards.
 export function botMove(s) {
+  const level = s.levels?.[s.turn];
+  return level === 'hard' ? hardMove(s) : level === 'easy' ? easyMove(s) : normalMove(s);
+}
+// Chance for the easy robot, drawn from the position, so that the same position always gives the same move.
+function chance(s, salt) {
+  let h = 2166136261 ^ salt; for (const n of [...s.armies, ...s.owner, s.round, s.reinforcements, s.turn]) h = Math.imul(h ^ n, 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 2246822507); return ((h ^ h >>> 13) >>> 0) / 4294967296;
+}
+// Easy: it often picks a so-so move, spreads its armies, takes bad odds and forgets to defend.
+function easyMove(s) {
+  const me = s.turn, front = G.owned(s, me).filter(p => G.targets(s, p).length), any = (list, salt) => list[Math.floor(chance(s, salt) * list.length)];
+  const plain = chance(s, 1) > EASY.slip[s.sides.filter(k => k !== 'neutral').length];
+  if (s.phase === 'setup') {
+    // Almost the same number everywhere, inland as well.
+    const list = G.owned(s, s.step.own ? me : s.sides.indexOf('neutral')), least = Math.min(...list.map(p => s.armies[p]));
+    return { type: 'place', p: any(list.filter(p => s.armies[p] <= least + 1), 2) };
+  }
+  if (s.phase === 'reinforce' && s.reinforcements && !G.mustTrade(s)) return plain ? normalMove(s) : { type: 'place', p: any(front, 2), n: Math.ceil(s.reinforcements / 2) };
+  if (s.phase === 'attack' && !plain) {
+    const list = front.flatMap(from => G.targets(s, from).map(to => ({ from, to }))).filter(m => s.armies[m.from] > 2 && s.armies[m.from] >= s.armies[m.to]);
+    return list.length && chance(s, 3) > .4 ? { type: 'attack', ...any(list, 4), all: true } : { type: 'endAttack' };
+  }
+  if (s.phase === 'fortify' && !plain) return { type: 'endTurn' };
+  return normalMove(s);
+}
+// How often the easy robot makes a so-so move: with one opponent, a few are enough to lose.
+const EASY = { slip: { 2: .14, 3: .4 } };
+function normalMove(s) {
   const me = s.turn, mine = G.owned(s, me), front = mine.filter(p => G.targets(s, p).length);
   if (s.phase === 'setup') {
     const wish = regionWish(s, me);

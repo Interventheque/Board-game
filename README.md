@@ -9,7 +9,10 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 ## Fichiers
 
 - `js/rules.js` : les règles, sans affichage. Elles pourront tourner sur un serveur pour la version en ligne.
-- `js/bot.js` : le robot. Il suit des règles fixes, sans service extérieur.
+- `js/bot.js` : le robot, avec les niveaux facile et normal. Il suit des règles fixes, sans service extérieur.
+- `js/bot-hard.js` : le niveau difficile, qui prépare plusieurs conquêtes d’avance.
+- `js/news.js` : ce qui s’est passé depuis le dernier tour de chaque joueur.
+- `js/tutorial.js` : les cinq écrans « Apprendre à jouer ».
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/relief.jpg` : le dessin de la carte.
 - `js/scene.js` : les animations de combat. Les pièces (`img/*.webp`), en 8 directions, sont dessinées par `tools/figurines.py`.

@@ -85,11 +85,15 @@ export function reachable(s, from) {
   seen.delete(from);
   return [...seen];
 }
+export const canGoBack = s => s.phase === 'fortify' || s.phase === 'attack' && s.placed.length > 0;
+// The largest number of armies sure to be left in `from` after one more roll against `to`.
+export const mostKept = (s, from, to) => s.armies[from] - Math.min(2, s.armies[to], s.armies[from] - 1);
 export const targets = (s, from) => NEIGHBOURS[from].filter(q => s.owner[q] !== s.owner[from]);
 
 // Options:
 //   sides  who plays each side, see CLASSIC
 //   cards  'soldiers' or 'sets'
+//   levels how well each robot plays: 'easy', 'normal' or 'hard'. Only bot.js reads it.
 // The map starts empty. The first action is 'deal'.
 // Who begins: everyone rolls one die and the highest wins; those who tie for it roll again.
 export function rollOff(players, rng) {
@@ -101,13 +105,13 @@ export function rollOff(players, rng) {
   }
   return { first: players[0], rolls };
 }
-export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers' } = {}) {
+export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers', levels = [] } = {}) {
   const players = [0, 1, 2].filter(side => sides[side] !== 'neutral');
   need(players.length >= 2, 'badSides');
   const spare = STARTING_ARMIES[players.length] - N / 3;
   const { first, rolls } = rollOff(players, rng);
   return {
-    version: 1, sides: [...sides], cards, phase: 'deal', turn: first, round: 0, opening: rolls,
+    version: 1, sides: [...sides], cards, levels: sides.map((kind, i) => kind === 'bot' ? levels[i] ?? 'normal' : null), phase: 'deal', turn: first, round: 0, opening: rolls,
     owner: PROVINCES.map(() => NOBODY), armies: PROVINCES.map(() => 0),
     pool: [spare, spare, spare],            // armies still to place during setup
     step: setupStep({ sides }),             // left to place in this setup turn
@@ -224,27 +228,33 @@ const ACTIONS = {
     need(s.phase === 'reinforce', 'wrongPhase');
     need(!mustTrade(s), 'mustTrade');
     need(s.reinforcements === 0, 'armiesLeft');
-    s.phase = 'attack'; s.placed = [];
+    s.phase = 'attack';   // s.placed stays until the first attack, for `back`
   },
-  // `all`: keep rolling with the most dice until the province falls or one army is left.
+  // Return to the step before: from the last move to the attacks, or from the attacks to the
+  // armies just placed as long as nobody has been attacked.
+  back(s) {
+    need(canGoBack(s), 'wrongPhase');
+    s.phase = s.phase === 'fortify' ? 'attack' : 'reinforce';
+  },
   // all: roll on until one side is done. floor: with all, stop as soon as fewer armies than this are left in the attacking province.
-  attack(s, { from, to, dice, all = false, floor = 2 }, rng, events) {
+  // keep: with all, stop before a roll that could leave fewer armies than this in the attacking province.
+  attack(s, { from, to, dice, all = false, floor = 2, keep = 1 }, rng, events) {
     need(s.phase === 'attack', 'wrongPhase');
     need(s.owner[from] === s.turn, 'notYours');
     need(NEIGHBOURS[from].includes(to) && s.owner[to] !== s.turn, 'badTarget');
     need(s.armies[from] >= 2, 'needTwo');
     const most = () => Math.min(3, s.armies[from] - 1);
-    need(Number.isInteger(floor), 'badNumber');
-    if (all) dice = most();
+    need(Number.isInteger(floor) && Number.isInteger(keep), 'badNumber');
+    if (all) { dice = most(); need(keep <= mostKept(s, from, to), 'badKeep'); }
     need(Number.isInteger(dice) && dice >= 1 && dice <= most(), 'badDice');
-    const defender = s.owner[to];
+    const defender = s.owner[to]; s.placed = [];
     const battle = { type: 'battle', from, to, defender, rolls: 0, lostA: 0, lostD: 0, conquered: false, history: [] };
     do {
       if (all) dice = most();
       const r = rollOnce(s, from, to, dice, rng);
       battle.history.push(r);
       Object.assign(battle, { attack: r.attack, defend: r.defend, rolls: battle.rolls + 1, lostA: battle.lostA + r.lostA, lostD: battle.lostD + r.lostD });
-    } while (all && s.armies[to] > 0 && s.armies[from] >= Math.max(2, floor));
+    } while (all && s.armies[to] > 0 && s.armies[from] >= Math.max(2, floor) && keep <= mostKept(s, from, to));
     events.push(battle);
     if (s.armies[to] > 0) return;
     battle.conquered = true; s.owner[to] = s.turn;

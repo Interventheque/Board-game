@@ -47,3 +47,20 @@ for (const cards of ['soldiers', 'sets']) {
     console.log(cards, 'bots only: wins', wins.join('/'), 'turns', rounds / N / 2, 'longest', longest);
   });
 }
+// Levels: each one clearly beats the one below, and leaves the state alone.
+const at = level => s => { const before = JSON.stringify(s), a = botMove({ ...s, levels: [level, level, level] }); assert.equal(JSON.stringify(s), before); return a; };
+for (const [strong, weak] of [['normal', 'easy'], ['hard', 'normal']]) test(`${strong} beats ${weak}`, () => {
+  let won = 0; const n = 2 * N;
+  for (let i = 0; i < n; i++) { const me = i % 2, b = [at(weak), at(weak), at(weak)]; b[me] = at(strong); won += game(500 + i, { sides: ['bot', 'bot', 'neutral'] }, b).winner === me; }
+  console.log(strong, 'against', weak, 'wins', won, 'of', n); assert.ok(won > n * .55);
+});
+test('three robots of different levels finish, in both card games', () => {
+  for (const cards of ['soldiers', 'sets']) for (let i = 0; i < 10; i++) game(i, { cards, sides: ['bot', 'bot', 'bot'], levels: ['easy', 'normal', 'hard'] }, [bot, bot, bot]);
+});
+test('hard and easy do not look at hidden cards', () => {
+  const rng = seeded(4); let s = G.play(G.newGame(rng, { sides: ['bot', 'bot', 'bot'], levels: ['hard', 'easy', 'hard'] }), { type: 'deal' }, rng).state;
+  for (let i = 0; i < 600 && s.phase !== 'over'; i++) {
+    const seen = { ...s, deck: s.deck.map(() => null), hands: s.hands.map((h, k) => k === s.turn ? h : h.map(() => null)) }, a = botMove(s);
+    assert.deepEqual(botMove(seen), a); s = G.play(s, a, rng).state;
+  }
+});

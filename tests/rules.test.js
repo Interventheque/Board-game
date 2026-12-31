@@ -175,3 +175,25 @@ test('an attack to the end stops when fewer armies than the floor are left', () 
   }
   fails(s, { type: 'attack', from: R, to: C, all: true, floor: 'x' }, 'badNumber');
 });
+test('keep: an all-out attack never leaves fewer armies than asked', () => {
+  let stopped = 0;
+  for (let i = 0; i < 300; i++) {
+    const s = G.play(G.newGame(), { type: 'deal' }).state, to = G.targets(s, 0).find(p => s.owner[p] !== s.owner[0]);
+    if (to === undefined) continue;
+    Object.assign(s, { phase: 'attack', turn: s.owner[0] }); s.armies[0] = 12; s.armies[to] = 9;
+    const { state, events } = G.play(s, { type: 'attack', from: 0, to, all: true, keep: 5 });
+    const left = 12 - events[0].lostA; assert.ok(left >= 5); if (!events[0].conquered) { stopped++; assert.ok(left <= 6); }
+  }
+  assert.ok(stopped > 20);
+  const s = G.play(G.newGame(), { type: 'deal' }).state, from = s.owner.findIndex((o, p) => G.targets(s, p).length); Object.assign(s, { phase: 'attack', turn: s.owner[from] }); s.armies[from] = 5;
+  assert.throws(() => G.play(s, { type: 'attack', from, to: G.targets(s, from)[0], all: true, keep: 5 }), e => e.code === 'badKeep');
+});
+test('back: from the last move to the attacks, and to the armies placed while nobody was attacked', () => {
+  let s = G.play(G.play(G.newGame(), { type: 'deal' }).state, { type: 'autoSetup' }).state; const p = s.owner.findIndex((o, i) => o === s.turn && G.targets(s, i).length), n = s.reinforcements;
+  fails(s, { type: 'back' }, 'wrongPhase');
+  const go = a => { s = G.play(s, a).state; };
+  go({ type: 'place', p, n }); go({ type: 'endReinforce' }); go({ type: 'endAttack' }); go({ type: 'back' }); assert.equal(s.phase, 'attack');
+  go({ type: 'back' }); assert.equal(s.phase, 'reinforce'); go({ type: 'undo' }); assert.equal(s.reinforcements, n);
+  go({ type: 'place', p, n }); go({ type: 'endReinforce' }); s.armies[p] = 5; s.armies[G.targets(s, p)[0]] = 9; go({ type: 'attack', from: p, to: G.targets(s, p)[0], dice: 1 });
+  fails(s, { type: 'back' }, 'wrongPhase');
+});
