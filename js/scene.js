@@ -172,7 +172,7 @@ function siege(kind, from, to, side, run, show) {
       for (const n of [shot, shade, ...trail]) n?.remove();
       return ok;
     },
-    // hurt: the defender lost armies. Then the token cracks or burns as well.
+    // hurt: the defender lost armies. Then rubble falls around the token, or it burns.
     burst(hurt) {
       show.sound(naval ? 'ignite' : 'smash'); put(); show.shake(to);
       const shards = (image, n, small, large) => scatter(run, B.x, B.y, Array.from({ length: n }, () => { const a = random(-Math.PI, 0), v = random(14, 34); return { image, w: random(small, large), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, turn: random(-500, 500), floor: random(5, 12) }; }));
@@ -180,14 +180,18 @@ function siege(kind, from, to, side, run, show) {
         dust(run, B.x, B.y, hurt ? 13 : 9, '#ffb03a'); shards('flamme', hurt ? 7 : 4, 2.5, 5);
         return flames(run, (hurt ? [[-5, 4, 11], [5, 5, 11], [0, 1, 14], [-1, 7, 9]] : [[-4, 6, 8], [5, 7, 7]]).map(([dx, dy, size]) => ({ x: B.x + dx, y: B.y + dy, size })), hurt ? 1150 : 700);
       }
-      dust(run, B.x, B.y, hurt ? 15 : 10); shards('pierre', hurt ? 11 : 7, 1.8, 4.6);
+      dust(run, B.x, B.y, hurt ? 15 : 10); shards('pierre', hurt ? 5 : 7, 1.8, hurt ? 3 : 4.6);
       if (!hurt) return;
-      // Jagged lines from the point of impact, some of them forked, inside the token.
-      const cracks = add('fx', 'path', { d: Array.from({ length: 6 }, (_, i) => {
-        const a = i * 1.047 + random(-.25, .25), at = (r, b) => `${(B.x + Math.cos(a + b) * r).toFixed(1)} ${(B.y + Math.sin(a + b) * r).toFixed(1)}`, bend = at(4.2, random(-.3, .3));
-        return `M${at(0, 0)}L${at(2.2, random(-.6, .6))}L${bend}L${at(random(6, 7.4), random(-.15, .15))}${i % 2 ? `M${bend}L${at(6.6, .55)}` : ''}`;
-      }).join(''), fill: 'none', stroke: '#160c07', 'stroke-width': .55, 'stroke-linejoin': 'round' });
-      run(700, k => cracks.setAttribute('opacity', 1 - Math.max(0, (k - .4) / .6)), true).then(() => cracks.remove());
+      // The stone breaks up: its pieces fly out of the dust, land in a ring around the token and lie there a moment.
+      const rubble = Array.from({ length: 16 }, (_, i) => {
+        const a = (i + random(-.3, .3)) / 16 * Math.PI * 2, w = random(2, 5) * (Math.sin(a) > .6 ? .7 : 1), turn = random(0, 360);
+        return { x: Math.cos(a) * random(12, 15.5), y: .5 + Math.sin(a) * random(9.8, 11.3), high: random(5, 12), turn, late: random(0, .08), n: add('fx', 'g', { opacity: 0 }, `<ellipse cx="${w * .18}" cy="${w * .36}" rx="${w * .55}" ry="${w * .2}" opacity=".35"/><image href="${file('pierre')}" x="${-w / 2}" y="${-w / 2}" width="${w}" height="${w}" transform="rotate(${turn})"/>`) };
+      }).sort((a, b) => a.y - b.y);
+      for (const s of rubble) s.n.parentNode.append(s.n);
+      run(1700, k => rubble.forEach(s => {
+        const f = Math.max(0, Math.min(1, (k - s.late) / .2));
+        s.n.setAttribute('transform', `translate(${B.x + s.x * f} ${B.y + s.y * f - 4 * s.high * f * (1 - f)})`); s.n.setAttribute('opacity', f ? 1 - Math.max(0, (k - .7) / .3) : 0);
+      }), true).then(() => rubble.forEach(s => s.n.remove()));
     },
     async collapse() {
       show.sound(naval ? 'burn' : 'crack');
