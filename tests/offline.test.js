@@ -20,7 +20,7 @@ test('each game of the list has its page and its picture, and everything they as
   }
 });
 test('the home page shows the games, and the way to each is kept', () => {
-  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', '4 en ligne', 'Pivot', 'Crokinole', 'Mémoire', 'Bataille navale', 'Conquête', 'Trains du Canada']);
+  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', '4 en ligne', 'Pivot', 'Crokinole', 'Mémoire', 'Dessine et devine', 'Bataille navale', 'Conquête', 'Trains du Canada']);
   for (const g of ALL) { assert.ok(g.picture in files, g.picture); assert.ok(g.id === 'trains' || g.page in files, g.page); }
 });
 test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
