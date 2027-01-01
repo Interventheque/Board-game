@@ -103,16 +103,18 @@ function montrer(nouveau = true) {
   if (nouveau) { ({ mot, vus } = piocher(reglages.niveau, vus)); garder(); }
   ouvrir(`<div class="stack centre"><p>Votre mot secret</p><div class="mot">${esc(mot)}</div><button class="go" data-do="dessiner">Cacher le mot et dessiner</button><button data-do="autre" ${changes ? 'disabled' : ''}>Un autre mot (une fois)</button></div>`, d => { if (d.do === 'autre') { changes++; montrer(); } else { enCours = true; derniere = reglages.temps; choisir({ couleur: ENCRES[0][0], taille: 7, gomme: false }); afficher(); reprendre(); } });
 }
+// Le dessin en petit dans la fenêtre : une copie directe, car une image en « data: » restait vide dans le moteur de Safari.
+const DESSIN = '<canvas class="dessin" role="img" aria-label="Le dessin"></canvas>', copier = () => { const t = $('toile'), c = fen.querySelector('.dessin'); c.width = t.width; c.height = t.height; c.getContext('2d').drawImage(t, 0, 0); };
 // fini : le temps est écoulé
 function quiATrouve(fini) {
-  const image = `<img class="dessin" src="${f.image()}" alt="Le dessin">`, chacun = s.mode === 'chacun' && !ensemble(s), autres = s.points.map((_, j) => j).filter(j => j !== s.tour);
+  const chacun = s.mode === 'chacun' && !ensemble(s), autres = s.points.map((_, j) => j).filter(j => j !== s.tour);
   const boutons = chacun ? `<p>${fini ? 'Quelqu’un a trouvé juste à temps ?' : 'Qui a trouvé ?'}</p><div class="noms">${autres.map(j => `<button class="nom" style="${teinte(j)}" data-do="qui" data-v="${j}">${esc(nom(j))}</button>`).join('')}</div>` : `<button class="${fini ? '' : 'go'}" data-do="qui" data-v="${s.tour}">${fini ? 'Trouvé juste à temps' : 'Oui, le mot est trouvé'}</button>`;
-  ouvrir(`<div class="stack centre"><h2>${fini ? 'Temps écoulé !' : 'Trouvé !'}</h2>${image}${fini ? `<p>C’était : <b>${esc(mot)}</b></p>` : ''}${boutons}${fini ? '<button class="go" data-do="personne">Personne n’a trouvé</button>' : `<div class="row"><button data-do="continuer">Continuer à dessiner</button><button data-do="personne">On abandonne ce mot</button></div>`}</div>`, d => d.do === 'continuer' ? reprendre() : resultat(d.do === 'qui' ? +d.v : null, image), { retour: fini ? null : reprendre });
+  ouvrir(`<div class="stack centre"><h2>${fini ? 'Temps écoulé !' : 'Trouvé !'}</h2>${DESSIN}${fini ? `<p>C’était : <b>${esc(mot)}</b></p>` : ''}${boutons}${fini ? '<button class="go" data-do="personne">Personne n’a trouvé</button>' : `<div class="row"><button data-do="continuer">Continuer à dessiner</button><button data-do="personne">On abandonne ce mot</button></div>`}</div>`, d => d.do === 'continuer' ? reprendre() : resultat(d.do === 'qui' ? +d.v : null), { retour: fini ? null : reprendre }); copier();
 }
-function resultat(qui, image) {
+function resultat(qui) {
   const dessine = s.tour, bravo = qui === null ? 'Ce sera pour la prochaine fois.' : s.mode === 'equipes' ? `Un point pour ${noms[dessine] ? esc(nom(dessine)) : `l’équipe ${EQUIPES[dessine]}`}.` : ensemble(s) ? 'Un mot de plus !' : `Un point pour ${esc(nom(qui))} et un pour ${esc(nom(dessine))}.`;
   enCours = false; s = suite(s, qui); document.body.classList.remove('vite'); if (qui !== null) trouve(); const termine = finie(s); garder();
-  ouvrir(`<div class="stack centre"><h2>${esc(mot)}</h2>${image}<p>${bravo}</p>${scores()}<button class="go" data-do="suite">${termine ? 'Voir le résultat' : 'Au suivant'}</button></div>`, () => termine ? fin() : passer());
+  ouvrir(`<div class="stack centre"><h2>${esc(mot)}</h2>${DESSIN}<p>${bravo}</p>${scores()}<button class="go" data-do="suite">${termine ? 'Voir le résultat' : 'Au suivant'}</button></div>`, () => termine ? fin() : passer()); copier();
 }
 function fin() {
   const g = gagnants(s), n = trouves(s), ordre = s.points.map((p, j) => [p, j]).sort((a, b) => b[0] - a[0]), der = s;

@@ -1,5 +1,5 @@
 // Dessine une scène dans le vrai jeu, puis en tire la carte de l'accueil et l'icône : node tools/dessine/images.cjs ADRESSE DOSSIER
-// (un serveur de fichiers à la racine du dépôt, playwright). Ensuite : Pillow pour carte.webp (1200 × 900) et icone.png (512 × 512).
+// (un serveur de fichiers à la racine du dépôt, playwright). carte.webp est ensuite une photo de carte.html, et icone.png un carré du dessin dans un cadre.
 const { chromium } = require('playwright');
 const [, , adresse, dossier] = process.argv, rond = (x, y, a, b = a, de = 0, n = 40, tour = 1) => Array.from({ length: n + 1 }, (_, i) => { const t = de + i / n * 2 * Math.PI * tour; return [x + a * Math.cos(t), y + b * Math.sin(t)]; });
 const N = '#1b232c', S = [
