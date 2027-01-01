@@ -8,10 +8,11 @@ const hash = data => createHash('sha256').update(data).digest('hex').slice(0, 16
 const inside = folder => readdirSync(new URL(folder, root), { withFileTypes: true }).filter(f => !f.name.startsWith('.'))
   .flatMap(f => f.isDirectory() ? inside(`${folder}${f.name}/`) : [folder + f.name]);
 
-// The games of js/games.js are kept too, each under the address of its folder. trains/ keeps its own files.
+// The home page and Conquête are at the root. The other games of js/games.js are kept too, each under the address of its folder. trains/ keeps its own files.
 export function build() {
   const files = {}, folders = GAMES.map(g => `${g.id}/`);
   for (const page of ['', ...folders]) files[page] = hash(readFileSync(new URL(`${page}index.html`, root)));
+  files['conquete.html'] = hash(readFileSync(new URL('conquete.html', root)));
   for (const path of ['manifest.json', ...['css/', 'fonts/', 'img/', 'js/', ...folders].flatMap(inside)].sort()) if (!/\.txt$|(^|\/)index\.html$/.test(path)) files[path] = hash(readFileSync(new URL(path, root)));
   const source = readFileSync(new URL('sw.js', import.meta.url), 'utf8'), version = hash(source + JSON.stringify(files));
   return { version, files, worker: source.replace('__VERSION__', version).replace('__FILES__', () => JSON.stringify(files, null, 1)) };

@@ -1,4 +1,4 @@
-// Keeps both Conquête games and those of js/games.js on the device, to play without Internet.
+// Keeps the home page, both Conquête games and the folders of js/games.js on the device, to play without Internet.
 // tools/offline/build.mjs fills in the two lines below and writes the result as sw.js, before each deployment.
 // Online, the newest version is always the one played. Offline, the last version that was kept whole.
 const VERSION = '__VERSION__';
@@ -56,7 +56,7 @@ async function file(request, path) {
 self.addEventListener('fetch', e => {
   const { request } = e, url = request.url.split(/[?#]/)[0];
   if (request.method !== 'GET' || !url.startsWith(ROOT)) return;
-  const path = url.slice(ROOT.length).replace(/(^|\/)index\.html$/, '$1');
+  const path = url.slice(ROOT.length).replace(/(^|\/)index\.html$/, '$1').replace(/^conquete$/, 'conquete.html');   // Cloudflare shows conquete.html as /conquete
   if (!(path in FILES)) return;   // api/, trains/ and the rest go straight to the site
-  e.respondWith(request.mode === 'navigate' && /^$|\/$/.test(path) ? openPage(e, path) : file(request, path));
+  e.respondWith(request.mode === 'navigate' && /^$|\/$|\.html$/.test(path) ? openPage(e, path) : file(request, path));
 });

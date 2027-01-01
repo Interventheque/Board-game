@@ -263,7 +263,7 @@ dlg.addEventListener('close', () => { if (s && !busy) robots(); });
 dlg.addEventListener('click', e => { if (e.target === dlg && !locked) return dlg.close(); const b = e.target.closest('button'); if (b) b.dataset.do === 'close' ? dlg.close() : onPick?.(b.dataset); });
 // A small tablet with the place of a player on one side of it.
 const place = side => `<svg viewBox="0 0 34 34" aria-hidden="true"><rect x="8.500" y="8.500" width="17" height="17" rx="2.500" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="30.300" r="3.400" fill="var(--c)" transform="rotate(${ANGLE[side]} 17 17)"/></svg>`;
-const HOME = '<a class="button" href="../">Tous les jeux</a>';
+const HOME = '<a class="button" href="../">← Jeux de société</a>';
 function setup() {
   const sitting = canSit(document.querySelector('.game')), sit = sitting && wish.around, old = read(SAVED), count = wish.seats.filter(k => k !== 'none').length, ok = count > 1 && wish.seats.includes('human');
   const seat = (kind, i) => `<div class="seat ${kind}" style="${style(i)}"><i></i>${kind === 'human' ? `<input autocomplete="off" data-name="${i}" maxlength="12" placeholder="Joueur ${i + 1}" aria-label="Nom, ${COLOURS[i].name}" value="${esc(wish.names[i])}">` : `<span>${kind === 'bot' ? `Robot ${COLOURS[i].name.toLowerCase()}` : 'Personne'}</span>`}${sit ? kind === 'human' ? `<button class="side" data-side="${i}" aria-label="Assis : ${sideOf(i)}. Changer de place">${place(sideOf(i))}</button>` : '<span></span>' : ''}<div class="seg" role="group" aria-label="Qui joue ${COLOURS[i].name} ?">${[['human', 'Joueur'], ['bot', 'Robot'], ['none', 'Aucun']].map(([k, t]) => `<button data-seat="${i}" data-kind="${k}" aria-pressed="${kind === k}">${t}</button>`).join('')}</div></div>`;

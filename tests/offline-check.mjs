@@ -10,7 +10,7 @@ import { extname, join } from 'node:path';
 import { GAMES } from '../js/games.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2], repo = new URL('../', import.meta.url).pathname, site = mkdtempSync(join(tmpdir(), 'conquete-'));
-for (const f of ['index.html', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
+for (const f of ['index.html', 'conquete.html', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
 const publish = () => execFileSync('node', [join(site, 'tools/offline/build.mjs')]);
 publish();
 
@@ -22,11 +22,12 @@ const server = createServer((q, r) => {
   if (mode === 'hang') return stuck.push(q.socket);
   asked.push(path);
   if (path === '/api/etat') return r.writeHead(200, { 'content-type': 'application/json' }).end('{"online":true}');
+  if (path === '/conquete.html') return r.writeHead(307, { location: '/conquete' + new URL(q.url, 'http://x').search }).end();   // as Cloudflare does
   if (path.startsWith('/trains/')) return r.writeHead(200, { 'content-type': 'text/html' }).end('<title>Trains</title>');
-  try { const f = path.endsWith('/') ? path + 'index.html' : path, d = readFileSync(join(site, f)); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'text/plain', 'cache-control': 'public, max-age=0, must-revalidate' }).end(d); } catch { r.writeHead(404).end(); }
+  try { const f = path === '/conquete' ? 'conquete.html' : path.endsWith('/') ? path + 'index.html' : path, d = readFileSync(join(site, f)); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'text/plain', 'cache-control': 'public, max-age=0, must-revalidate' }).end(d); } catch { r.writeHead(404).end(); }
 }).listen(0);
 await new Promise(ok => server.once('listening', ok));
-const base = `http://localhost:${server.address().port}/?hors-ligne`;
+const home = `http://localhost:${server.address().port}/?hors-ligne`, base = home.replace('?', 'conquete.html?');
 const browser = await chromium.launch(), context = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1 });
 await context.addInitScript(() => location.protocol === 'http:' && localStorage.setItem('spqr-tutoriel', '1'));
 const errors = []; context.on('weberror', e => errors.push(String(e.error())));
@@ -36,9 +37,10 @@ const reopen = async () => { await page.close(); page = await context.newPage();
 const shot = name => pictures && page.screenshot({ path: join(pictures, name) });
 const step = text => console.log('ok  ' + text);
 
+await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('nav a').count(), 4); await page.waitForFunction(() => document.querySelector('#kept').textContent.includes('Prêt')); await shot('accueil.png'); step('the home page keeps every game');
 await page.goto(base); if (!await page.$('.players')) await page.click('#dlg button:last-of-type'); await page.waitForSelector('.players');
 await kept('Prêt'); await page.waitForSelector('[data-do=table]'); await shot('en-ligne.png'); step('first opening: the whole game is kept');
-await page.goto(base.replace('?', 'trains/?')); assert.equal(await page.title(), 'Trains'); step('trains/ goes straight to the site');
+await page.goto(home.replace('?', 'trains/?')); assert.equal(await page.title(), 'Trains'); step('trains/ goes straight to the site');
 asked = []; await reopen(); await page.waitForSelector('[data-do=table]'); assert.ok(!asked.some(p => /^\/(js|img|css|fonts)\//.test(p)), asked.join()); step('same version: opened from the copy');
 
 for (const how of ['cut', 'hang']) {
@@ -55,9 +57,10 @@ for (const id of ['rome', 'china']) {
   assert.ok(await page.evaluate(async () => (await Promise.all(['700 20px Cinzel', '500 20px "Alegreya Sans"', '400 20px "Kaushan Script"'].map(f => document.fonts.load(f)))).every(l => l.length && l[0].status === 'loaded')));
   await shot(`partie-${id}.png`); step(`${id}: a game against two robots starts without network`);
 }
+await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('[data-game=trains][href]').count(), 0); await shot('accueil-coupe.png'); await page.click('[data-game=conquete]'); await page.waitForSelector('.players'); await page.click('.home'); await page.waitForSelector('nav a'); step('without network: home, Conquête and back');
 for (const g of GAMES) {
-  await page.goto(base.replace('?', `${g.id}/?`)); assert.equal(await page.title(), g.name); await page.waitForSelector('dialog[open] [data-do=new]');
-  await page.click('[data-do=new]'); await page.waitForTimeout(600); await shot(`${g.id}.png`); step(`${g.name}: a game starts without network`);
+  await page.goto(home.replace('?', `${g.id}/?`)); assert.equal(await page.title(), g.name); await page.waitForSelector('dialog[open] :is([data-do=new], [data-do=jouer])');
+  await page.click(':is([data-do=new], [data-do=jouer])'); await page.waitForTimeout(600); await shot(`${g.id}.png`); step(`${g.name}: a game starts without network`);
 }
 await reopen();
 // A new version while a game is under way.
@@ -74,6 +77,6 @@ mode = 'cut'; await reopen(); assert.equal(await page.evaluate(() => document.bo
 mode = 'up'; await page.evaluate(() => caches.delete('conquete')); await reopen(); await page.waitForTimeout(500); await kept('Prêt'); mode = 'cut'; await reopen(); step('a cleared copy is made again');
 // The connection comes back while the menu is open, and an invitation waits for it.
 await page.waitForSelector('text=Demande Internet'); mode = 'up'; await page.evaluate(() => dispatchEvent(new Event('online'))); await page.waitForSelector('[data-do=table]'); step('the menu opens up when the connection is back');
-mode = 'cut'; await page.goto(base.replace('?', '?partie=ABCDEFGH&')); await page.waitForSelector('text=Le serveur ne répond pas'); step('an invitation opened without network says why');
+mode = 'cut'; await page.goto(home.replace('?', '?partie=ABCDEFGH&')); await page.waitForSelector('text=Le serveur ne répond pas'); step('an invitation opened without network says why');
 assert.deepEqual(errors, []);
 await browser.close(); server.closeAllConnections(); server.close();

@@ -13,7 +13,6 @@ import { tableGuide } from './table-guide.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
 import * as offline from './offline.js';
-import { GAMES } from './games.js';
 import { throwDice } from './flat-dice.js';
 import { sendDice } from './dice.js';
 import { diceTable, spots, seatPoint, edgeNear } from './dice-table.js';
@@ -1194,8 +1193,6 @@ const ui = { open, token, die };
 const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
 const keepNames = () => dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
 let options = false;   // the card rules, folded away
-// The train game: with the server, or without Internet once it is kept on this device.
-const trains = () => { try { return online.available() || online.unreachable() && localStorage.getItem('trains-pret') === 'oui'; } catch { return online.available(); } };
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
@@ -1218,7 +1215,7 @@ function showStart() {
   const noOne = !wish.sides.includes('human');
   const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <div class="top"><a class="home" href="./">← Jeux de société</a></div><h2 class="name">Conquête <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players${four ? ' four' : ''}">${wish.sides.map((_, side) => player(side)).join('')}${four ? '' : '<button class="fourth" data-fourth="1"><b>+</b><span>4e joueur</span></button>'}</div>
+    <a class="home" href="./">← Jeux de société</a><h2 class="name">Conquête <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players${four ? ' four' : ''}">${wish.sides.map((_, side) => player(side)).join('')}${four ? '' : '<button class="fourth" data-fourth="1"><b>+</b><span>4e joueur</span></button>'}</div>
     <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() && !online.unreachable() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
       online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : online.unreachable() && !noOne ? '<button class="gold start" disabled>Commencer en mode table<small>Demande Internet</small></button>' : ''}</div>${
       online.unreachable() ? '<p class="fine">Pas de connexion. La partie sur cet appareil se joue quand même, avec ou sans robots.</p>' : ''}
@@ -1382,7 +1379,7 @@ function showMenu() {
       + (net?.table && !isBoard() ? go('guide', 'Guide du mode table', 'Où toucher, sur l’iPad et sur le téléphone') : '')
       + (phone || isBoard() ? '' : prudent)
       + (phone ? go('share', 'Partager ce téléphone', 'Jouer aussi pour un autre joueur') + (canQuit().length ? go('surrender', 'Se rendre', 'Vos armées deviennent des Neutres') : '') : '')
-      + (net ? go('device', 'Changer d’appareil', 'Continuer cette partie ailleurs') + go('quit', 'Quitter la partie', 'Revenir à l’écran de départ') : go('new', 'Nouvelle partie', 'Choisir le jeu, les joueurs et les options'))],
+      + (net ? go('device', 'Changer d’appareil', 'Continuer cette partie ailleurs') + go('quit', 'Quitter la partie', 'Revenir à l’écran de départ') : go('new', 'Nouvelle partie', 'Choisir la carte, les joueurs et les options') + go('home', 'Autres jeux', 'Retour à l’accueil, la partie reste enregistrée'))],
     ...(isBoard() ? { table: ['Table', go('players', 'Joueurs', 'Qui est là, et les robots') + go('places', 'Changer les places', 'Qui est assis de quel côté') + go('guide', 'Guide du mode table', 'Où toucher, sur l’iPad et sur le téléphone')
       + choose('defence', [[5, '5 s'], [3, '3 s'], [0, 'Seuls']], defence, 'Dés du défenseur', 'Le temps pour les lancer avant qu’ils partent seuls')
       + prudent + flip(`data-turning="${turning ? 0 : 1}"`, turning, 'Tourner les noms', 'Vers le joueur dont c’est le tour')] } : {}),
@@ -1410,6 +1407,7 @@ function showMenu() {
       fill();
       dlg.close();
     }
+    if (d.do === 'home') { location.href = './'; return; }
     if (d.do === 'share') return showShare();
     if (d.hints) { hints = d.hints === '1'; taught = []; keepOptions(); draw(false); return showMenu(); }
     if (d.do === 'surrender') return showSurrender();

@@ -27,7 +27,7 @@ export const lastCode = () => server && keys()[0]?.code || null;
 export const available = () => server;
 export const unreachable = () => cut;   // no answer at all: no Internet, or the server is down
 
-const address = (extra = '') => location.origin + location.pathname + extra;
+const address = (extra = '') => new URL('./', location.href).href.split(/[?#]/)[0] + extra;   // the home page, which passes invitations on
 const inviteLink = code => address(`?partie=${code}`);
 const showCode = code => `${code.slice(0, 4)} ${code.slice(4)}`;
 // Accepts a code, an invitation link or a personal link.

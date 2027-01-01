@@ -115,7 +115,7 @@ function debut() {
     ${(voeu.robot ? [0] : [0, 1]).map(i => `<div class="siege" style="--c:${COULEURS[i]}"><input data-qui="${i}" maxlength="12" placeholder="${['Rouge', 'Bleu'][i]}" aria-label="Nom du joueur ${i + 1}" value="${esc(voeu.noms[i])}"></div>`).join('')}
     ${voeu.robot ? choix('niveau', Object.entries(NIVEAUX)) : choix('place', [['face', 'Face à face'], ['cote', 'Du même côté']])}
     <button class="gros" data-do="jouer">${reprise ? 'Nouvelle partie' : 'Commencer'}</button>
-    <div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">Autres jeux</a></div><p class="fin" id="kept">${offline.line()}</p>`, d => {
+    <div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">← Jeux de société</a></div><p class="fin" id="kept">${offline.line()}</p>`, d => {
     noter();
     if (d.do === 'reprendre') return fermer();
     if (d.do === 'regles') return regles(debut);
@@ -132,7 +132,7 @@ const regles = retour => ouvrir(`<h2>Règles</h2><p>Sois le premier à atteindre
   <li>Un pion te bloque ? Saute par-dessus. S’il y a un mur ou un autre pion derrière lui, passe à côté.</li>
   <li>Chacun a ${MURS[2]} murs.</li></ul>
   <p>Touche un point pour avancer. Glisse un mur pour le placer, touche-le pour le tourner. Rien n’est joué avant le crochet.</p><button class="gros" data-do="ok">Compris</button>`, retour);
-const menu = () => ouvrir(`<h2>Menu</h2><button class="gros" data-do="fermer">Continuer</button><button data-do="debut" style="width:100%">Nouvelle partie</button><div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">Autres jeux</a></div>`, d => d.do === 'debut' ? debut() : d.do === 'regles' ? regles(menu) : fermer());
+const menu = () => ouvrir(`<h2>Menu</h2><button class="gros" data-do="fermer">Continuer</button><button data-do="debut" style="width:100%">Nouvelle partie</button><div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">← Jeux de société</a></div>`, d => d.do === 'debut' ? debut() : d.do === 'regles' ? regles(menu) : fermer());
 const finir = () => ouvrir(`<h2>${esc(nom(s.gagnant))} gagne !</h2><p>${s.murs.length} murs posés en ${s.coups} coups.</p><button class="gros" data-do="encore">Rejouer</button><div class="rang"><button data-do="debut">Changer la partie</button><button data-do="voir">Voir le plateau</button></div>`, d => d.do === 'encore' ? commencer() : d.do === 'debut' ? debut() : fermer());
 $('menu').onclick = () => s && s.gagnant !== null ? finir() : menu();
 addEventListener('resize', ranger); ranger(); debut();

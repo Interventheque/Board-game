@@ -27,7 +27,8 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/online.js` : le jeu en ligne côté iPad (créer, rejoindre, revenir). Caché quand il n'y a pas de serveur, comme sur GitHub Pages.
 - `server/room.js` : une partie en ligne, avec les places, les coups permis et ce que chacun peut voir.
 - `server/worker.js`, `wrangler.jsonc`, `.assetsignore` : le serveur pour Cloudflare. Voir [docs/cloudflare.md](docs/cloudflare.md).
-- `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
+- `index.html`, `js/home.js`, `css/home.css`, `js/games.js` : l'accueil, avec une carte par jeu. Les anciens liens et les invitations passent par là et vont droit au jeu. Les images des cartes : `tools/home/`.
+- `js/app.js`, `css/style.css`, `conquete.html` : l'écran de jeu de Conquête.
 - `js/offline.js`, `tools/offline/` : le jeu hors ligne. Wrangler lance `build.mjs` avant chaque mise en ligne : il écrit `sw.js`, qui garde tous les fichiers sur l'appareil, et `version.json`. Rien à tenir à jour à la main. Sur un ordinateur, ajouter `?hors-ligne` à l'adresse pour l'essayer.
 - `js/games.js` : la liste des autres jeux du menu. Une ligne y suffit pour qu'un jeu ait sa carte et sa copie hors ligne.
 - `block-s/` : Block-S, le jeu de pièces qui se touchent par les coins (règles, robots, écran).

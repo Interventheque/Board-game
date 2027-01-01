@@ -46,7 +46,7 @@ function accueil() {
       noter('trains-reglages', JSON.stringify(reglages)); return redessiner();
     }
     // Sans réseau, le menu des jeux s'ouvre seulement si son propre mode hors ligne l'a gardé.
-    if (d.a === 'menu') { if (navigator.onLine !== false) return; e.preventDefault(); if (await globalThis.caches?.match(new URL('../', location.href).href).catch(() => null)) location.href = '../'; else ouvrir(`<h2>Pas de connexion</h2><p>Le menu des autres jeux a besoin d’Internet. Le solo de Trains du Canada se joue d’ici.</p>${FERMER}`); return; }
+    if (d.a === 'menu') { if (navigator.onLine !== false) return; e.preventDefault(); if (await globalThis.caches?.match(new URL('../', location.href).href, { ignoreSearch: true }).catch(() => null)) location.href = '../'; else ouvrir(`<h2>Pas de connexion</h2><p>Le menu des autres jeux a besoin d’Internet. Le solo de Trains du Canada se joue d’ici.</p>${FERMER}`); return; }
     if (d.a === 'regles') return montrerRegles(solo);
     if (d.a === 'guide') return montrerGuide(solo ? 'solo' : 'table');
     if (d.a === 'reessayer') { b.disabled = true; await sonder(); return redessiner(); }
