@@ -121,7 +121,7 @@ function clean(a) {
 // What a phone shows on the board: the provinces chosen, the armies about to move, the path of a campaign.
 export function aim(m) {
   const whole = x => Number.isInteger(x) ? x : null, land = x => Number.isInteger(x) && MAPS.rome.PROVINCES[x] ? x : null, plan = m.plan;
-  return { t: 'vise', at: whole(m.at), from: land(m.from), to: land(m.to), amount: whole(m.amount) ?? 1,
+  return { t: 'vise', at: whole(m.at), from: land(m.from), to: land(m.to), amount: whole(m.amount) ?? 1, given: m.given === true,
     plan: plan && Array.isArray(plan.path) ? { start: land(plan.start) ?? 0, path: plan.path.slice(0, 33).map(p => land(p) ?? 0), taken: whole(plan.taken) ?? 0, running: plan.running === true } : null };
 }
 // Around a table the board gives a player's seat to a robot, at any time, and the robot goes on from there.

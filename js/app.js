@@ -135,13 +135,13 @@ async function joinPack(player) {
   if (s.turn === player && !isBoard()) (away(player) ? $('scores').children[player] : pack).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 280);
 }
 function settle(result, fight) {
-  const before = s; s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') news = [];
+  const before = s, moving = isMove(); s = result.state; note = ''; if (before.phase === 'setup' && s.phase === 'reinforce') news = [];
   if (s.turn !== before.turn && before.phase !== 'setup' && isPhone() && before.turn === net.side && hints && !taught.includes(net.side)) {
     taught = [...taught, net.side]; if ([net.side, ...net.held].every(side => taught.includes(side))) { hints = false; taught = []; }
     keepOptions();
   }
   if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
-  if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy') from = to = battle = null;
+  if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy' && !(moving && s.phase === 'fortify')) from = to = battle = null;   // the tokens keep showing a last move while it is played
   if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) settled = performance.now();
   if (s.phase !== before.phase || s.turn !== before.turn) { stepSince = shownSeq; ghost = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) calm = performance.now() + 700;
@@ -166,6 +166,7 @@ function settle(result, fight) {
   if (s.phase === 'occupy') amount = isBot(s.turn) ? botMove(s).n : away(s.turn) ? s.occupy.min : s.occupy.max;
   draw();
   save();
+  if (isBoard() && (before.phase === 'fortify' || before.phase === 'occupy') && s.armies.some((n, p) => n !== before.armies[p])) sound('place');
   if (!known) s.armies.forEach((n, p) => n !== before.armies[p] && bump(p));
   if (drew !== null && won === null) joinPack(drew);
   if (won !== null) { showWin(); sound(beaten() ? 'defeat' : 'victory', W.kingdoms && s.winner); } else if (out || net && result.events.some(e => e.type === 'eliminated' && e.player === net.side)) showOut(); else if (turn && !away(turn.player) && !isPhone()) showTurn(turn);
@@ -180,9 +181,8 @@ function planCampaign() {
   to = battle = null; note = ''; draw();
 }
 // With a target chosen, touching a province beyond it goes on from there: the way becomes a campaign by itself.
-// A province beside both goes on too; touching the target again takes it back, to choose another one.
+// A province beside both goes on too; touching the last one again starts it all.
 const beyond = () => s.phase === 'attack' && !plan && from !== null && to !== null && s.armies[from] > 2 && s.owner[to] !== s.turn ? planNext({ start: from, path: [to] }) : [];
-let aimedAt = 0;   // when the target was touched: a nervous second touch does not take it back
 // Such a way with a single province left is an ordinary attack again.
 function shorten() {
   if (!plan.bySteps || plan.path.length > 1) return;
@@ -191,12 +191,14 @@ function shorten() {
 function planTap(p) {
   if (p === null) return;
   const i = plan.path.indexOf(p);
-  if (i >= 0) plan.path.length = i;               // touching a chosen province again takes it back, with what follows
+  if (i >= 0 && i === plan.path.length - 1) return launch();   // the last province touched once more, a double tap too: go
+  if (i >= 0) plan.path.length = i + 1;           // an earlier one: the way ends there again
   else if (p === plan.start) plan.path = [];
   else if (planNext().includes(p)) plan.path.push(p);
   else note = s.owner[p] === s.turn ? 'Cette province est déjà à vous.' : `${name(p)} ne touche pas à ${name(planEnd())}.`;
   shorten(); draw();
 }
+function launch() { if (!busy && plan.path.length) { plan.running = true; plan.taken = 0; note = ''; goOn(); } }
 function goOn() {
   if (!plan?.running || busy) return;
   const stop = text => { plan = null; scene.release(); note = text; draw(); };
@@ -206,7 +208,7 @@ function goOn() {
     move({ type: 'occupy', n }); return;
   }
   const taken = `${many(plan.taken, 'province')} ${plan.taken > 1 ? 'conquises' : 'conquise'}.`, here = s.armies[plan.start];
-  if (!plan.path.length) { from = s.phase === 'attack' && here > 1 && G.targets(s, plan.start).length ? plan.start : null; to = null; return stop(`Campagne réussie : ${taken}`); }
+  if (!plan.path.length) { from = s.phase === 'attack' && here > 1 && G.targets(s, plan.start).length ? plan.start : null; to = null; given = true; return stop(`Campagne réussie : ${taken}`); }
   from = plan.start; to = null;
   if (s.phase !== 'attack') { from = null; return stop(`Campagne arrêtée : il faut échanger des cartes. ${taken}`); }
   if (plan.stopping) return stop(`Campagne arrêtée. ${taken}`);
@@ -261,6 +263,7 @@ function nextStep() {
     const won = s.phase === 'occupy' && mine ? s.occupy : null, asked = stepSince, wants = next; next = [];
     show(step, step.type);
     if (won && s.phase === 'attack' && !plan) attackFrom(won);
+    if (ending) return goToEnd();
     // Touches that answered a question count for what follows it. The board may still show the question when the next ones are made.
     if (!plan && !away(s.turn) && (won && s.phase === 'attack' || wants.length)) {
       stepSince = asked;
@@ -278,7 +281,7 @@ function nextStep() {
 const NET = {
   open, esc, guide: done => tableGuide(ui, done, { rules: () => learn(ui, done) }), close: () => dlg.close(), badge: side => badge(side), choice: () => ({ cards: wish.cards, map: wish.map }), colours: COLOURS,
   world: useWorld,
-  enter(game) { stopScene(); if (isPhone()) motion = ownMotion; net = game; ghost = aimed = null; later = []; clearTimeout(botTimer); },
+  enter(game) { stopScene(); if (isPhone()) motion = ownMotion; net = game; ghost = aimed = null; later = []; step = 1; clearTimeout(botTimer); },
   found: () => { if (dlg.open && dlg.querySelector('.players')) { keepNames(); showStart(); } },
   leave() { if (isPhone()) motion = ownMotion; net = null; ghost = aimed = null; $('seats').hidden = true; later = []; stopScene(); const old = load(); s = old?.s ?? G.newGame(random, { map: wish.map }); if (old) names = old.names; fresh(); draw(); showStart(); },
   steps: () => { if (isPhone() && dlg.open && !locked && net.inbox.some(x => x.events.some(e => e.type === 'battle' && here(e.defender)))) dlg.close(); nextStep(); },
@@ -294,9 +297,9 @@ const NET = {
   status: () => { if (net?.started && !busy) draw(); },
   // A campaign whose move got lost on the way would wait for ever, so it ends here.
   steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
-  refused(code) { later = []; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
+  refused(code) { later = []; ending = null; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
-    stopScene(); fresh(); later = []; next = []; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
+    stopScene(); fresh(); later = []; next = []; ending = null; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
     s = m.state; choosing = false; useWorld(); names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
@@ -389,22 +392,58 @@ function lossMark(p, n) {
   g.setAttribute('transform', beside(p, 9, -6)); g.innerHTML = `<text class="loss">−${n}</text>`;
   $('fx').append(g); setTimeout(() => g.remove(), 1300);
 }
+// Around a table, attacks and the last move share one step: a province of one's own, then an enemy to attack or
+// another province of one's own to move to. given: the game chose `from` after a conquest, nobody touched it yet.
+let given = false;
+const isMove = () => !!net?.table && s.phase === 'attack' && from !== null && to !== null && s.owner[to] === s.turn;
+// What touching p chooses in that step, [from, to], or null when it means nothing.
+function chosen(p) {
+  const reach = (a, list) => a !== null && s.armies[a] > 1 && list(s, a).includes(p);
+  if (s.owner[p] !== s.turn) return isMove() && reach(to, G.targets) ? [to, p] : reach(from, G.targets) ? [from, p] : null;
+  if (p === from) return given ? [p, null] : [null, null];
+  return !given && p !== to && (to === null || isMove()) && reach(from, G.reachable) ? [from, p] : [p, null];
+}
 const choices = () => from === null ? [] : s.phase === 'attack' ? (s.armies[from] > 1 ? G.targets(s, from) : [])
   : s.phase === 'fortify' ? (s.armies[from] > 1 ? G.reachable(s, from) : []) : [];
 
 // Around a table hands rest on the screen: there, only a short touch of a fingertip counts.
-let pressed = 0;
-map.addEventListener('pointerdown', e => { pressed = zoom.isPalm(e) ? -1e6 : performance.now(); });
+let pressed = 0, holding = null;
+map.addEventListener('pointerdown', e => { pressed = zoom.isPalm(e) ? -1e6 : performance.now(); hold(e); });
+// Holding a fingertip on a province goes on placing armies there. A hand that rests touches in several places: that stops it.
+const down = new Set();
+function release() { clearTimeout(holding?.timer); holding = null; }
+function hold(e) {
+  if (e.isPrimary) down.clear();
+  down.add(e.pointerId); release();
+  if (!isBoard() || down.size > 1 || zoom.isPalm(e) || busy || !s || s.phase !== 'reinforce' || isBot(s.turn) || hidden.size) return;
+  const p = provinceAt(e), me = holding = { x: e.clientX, y: e.clientY, n: 0 }; if (p === null || s.owner[p] !== s.turn) return release();
+  const again = () => {
+    if (holding !== me || !isBoard() || s.phase !== 'reinforce') return;
+    const before = ahead.get(p) ?? 0; foresee(p); if ((ahead.get(p) ?? 0) === before) return;   // nothing left, or the phone is not ready
+    me.n++; net.send({ t: 'touche', p, at: shownSeq }); me.timer = setTimeout(again, Math.max(70, 190 - me.n * 12));
+  };
+  me.timer = setTimeout(again, 420);
+}
+map.addEventListener('pointermove', e => { if (holding && (zoom.isPalm(e) || Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 14)) release(); });
+let heldOn = false;   // the click that ends a long touch places nothing more
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => { down.delete(e.pointerId); if (holding) { heldOn = holding.n > 0; release(); setTimeout(() => { heldOn = false; }, 60); } }, true);
+map.addEventListener('contextmenu', e => { if (isBoard()) e.preventDefault(); });
+function provinceAt(e) {
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
+  const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
+  return near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p;
+}
+let clicked = -1e6;
 map.addEventListener('click', e => {
-  if (zoom.wasMoved() || isBoard() && performance.now() - pressed > 700) return;
+  const since = performance.now() - clicked; clicked = performance.now(); if (since < 70) return;   // a finger that trembles, not a double tap
+  if (heldOn || zoom.wasMoved() || isBoard() && performance.now() - pressed > 700) return;
   if (busy) { if (isBoard()) net.send({ t: 'passe' }); return scene.skip(); }
   if (!s || s.phase === 'over' || s.phase === 'deal' || hidden.size) return;
   const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($('world').getScreenCTM().inverse());
   const shield = (isBoard() ? TABLE_SIGNS : SIGNS).findIndex(([x, y]) => Math.abs(q.x - x) < (W.signBox?.[0] ?? 13) && Math.abs(q.y - y) < (W.signBox?.[1] ?? 11.5));
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
-  const near = PROVINCES.map((p, i) => [Math.hypot(p.x - q.x, p.y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
-  const p = near[0] < 10 ? near[1] : e.target.dataset?.p === undefined ? null : +e.target.dataset.p;
+  const p = provinceAt(e);
   if (isBoard()) { if (!isBot(s.turn)) { net.send({ t: 'touche', p, at: shownSeq }); foresee(p); } } else tap(p);
 });
 // The board shows a touch at once, before the phone and the server have answered, and puts itself right if they disagree.
@@ -421,6 +460,11 @@ function foresee(p) {
     showToken(p, s.owner[p], shown(p)); bump(p); sound('place');
     clearTimeout(aheadTimer); aheadTimer = setTimeout(() => { if (ahead.size) { ahead = new Map(); if (net) draw(false); } }, 4000);
   } else if ((s.phase === 'attack' || s.phase === 'fortify') && !ghost) {
+    if (s.phase === 'attack' && p !== null) {
+      const c = p === to && s.owner[p] !== s.turn || beyond().includes(p) ? null : chosen(p); if (!c) return;
+      touched = performance.now(); battle = null; given = false; [from, to] = c; if (to !== null) amount = s.armies[from] - 1;
+      return draw(false);
+    }
     touched = performance.now(); battle = null;
     if (p !== null && from !== null && choices().includes(p)) { to = p; amount = s.armies[from] - 1; }
     else if (p !== null && p !== from && s.owner[p] === s.turn) { from = p; to = null; }
@@ -446,9 +490,10 @@ function tap(p) {
   if (p === null) { from = to = battle = null; return draw(); }
   if (s.phase === 'setup') return move({ type: 'place', p });
   if (s.phase === 'reinforce') return move({ type: 'place', p, n: Math.max(1, Math.min(step, s.reinforcements)) });
-  if (p === to && s.phase === 'attack' && performance.now() - aimedAt > 600) { to = battle = null; return draw(); }
+  if (isPhone() && s.phase === 'attack') return tapStep(p);
+  if (p === to && s.phase === 'attack') return move({ type: 'attack', from, to, dice: diceNow() });   // the target once more, a double tap too: attack
   if (beyond().includes(p)) { planCampaign(); plan.bySteps = true; return planTap(p); }
-  if (from !== null && choices().includes(p)) { if (p !== to) aimedAt = performance.now(); to = p; battle = null; amount = s.armies[from] - 1; return draw(); }
+  if (from !== null && choices().includes(p)) { to = p; battle = null; amount = s.armies[from] - 1; return draw(); }
   if (p === from) { from = to = battle = null; return draw(); }
   if (s.owner[p] === s.turn) {
     battle = null; from = p; to = null;
@@ -458,6 +503,29 @@ function tap(p) {
   }
   note = from === null ? 'Choisissez une de vos provinces.' : s.phase === 'attack' ? PROBLEMS.badTarget : PROBLEMS.notConnected;
   draw();
+}
+
+// The same, around a table. Touching the chosen enemy once more throws the dice, as « Attaquer » does.
+function tapStep(p) {
+  if (p === to && s.owner[p] !== s.turn) return move({ type: 'attack', from, to, dice: diceNow() });
+  if (beyond().includes(p)) { planCampaign(); plan.bySteps = true; return planTap(p); }
+  const c = chosen(p);
+  if (!c) { note = from === null ? 'Choisissez une de vos provinces.' : PROBLEMS.badTarget; return draw(); }
+  [from, to] = c; given = false; battle = null;
+  if (to !== null) amount = s.armies[from] - 1;
+  else if (from !== null && s.armies[from] < 2) note = PROBLEMS.needTwo;
+  draw();
+}
+// Ending the turn goes through the steps left by itself, with the last move if one is chosen.
+let ending = null;
+function finish() { ending = isMove() ? { from, to, n: amount } : {}; goToEnd(); }
+function goToEnd() {
+  if (!ending || away(s.turn)) { ending = null; return; }
+  const { from, to, n } = ending;
+  if (s.phase === 'reinforce' && !s.reinforcements) return move({ type: 'endReinforce' });
+  if (s.phase === 'attack') return move({ type: 'endAttack' });
+  ending = null;
+  if (s.phase === 'fortify') move(to === undefined ? { type: 'endTurn' } : { type: 'fortify', from, to, n });
 }
 
 // ---------- around a table
@@ -537,7 +605,7 @@ function showShare() {
 let stepSince = 0;   // the position where this step of the turn began: a touch made on an older map says nothing about it
 let next = [], settled = 0;   // next: provinces touched while the phone asks something that the touch answers; settled: when the last army was placed
 function touch(p, seen) {
-  if (seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
+  if (ending || seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
   if (dlg.open) { if (locked) return; dlg.close(); }
   if (p !== null && !PROVINCES[p]) return;
   // Going on with the next attack answers the question: the armies shown advance, all of them unless the player chose fewer.
@@ -551,8 +619,8 @@ function touch(p, seen) {
     if (next.length || net.waiting) { next.push(p); return; }
     // One touch too many while placing is not an attack.
     if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); return; }
-    if (s.owner[p] === s.turn && s.armies[p] > 1 && G.targets(s, p).length) { next.push(p); move({ type: 'endReinforce' }); return; }
-    note = s.owner[p] !== s.turn ? 'Choisissez une de vos provinces.' : s.armies[p] < 2 ? PROBLEMS.needTwo : 'Aucun ennemi à côté.'; return draw();
+    if (s.owner[p] === s.turn && s.armies[p] > 1 && (G.targets(s, p).length || G.reachable(s, p).length)) { next.push(p); move({ type: 'endReinforce' }); return; }
+    note = s.owner[p] !== s.turn ? 'Choisissez une de vos provinces.' : s.armies[p] < 2 ? PROBLEMS.needTwo : 'Cette province est isolée.'; return draw();
   }
   // "Un dernier déplacement ?": choosing a province and then an enemy beside it can only mean one more attack.
   if (s.phase === 'fortify' && p !== null) {
@@ -561,7 +629,7 @@ function touch(p, seen) {
   }
   tap(p);
 }
-const sendAim = () => { if (isPhone() && !busy && !away(s.turn)) net.aim({ at: shownSeq, from, to, amount: s.phase === 'reinforce' ? step : s.phase === 'setup' ? 1 : amount, plan: plan && { start: plan.start, path: plan.path, taken: plan.taken ?? 0, running: plan.running } }); };
+const sendAim = () => { if (isPhone() && !busy && !away(s.turn)) net.aim({ at: shownSeq, from, to, given, amount: s.phase === 'reinforce' ? step : s.phase === 'setup' ? 1 : amount, plan: plan && { start: plan.start, path: plan.path, taken: plan.taken ?? 0, running: plan.running } }); };
 // The one switch between the three looks: the ordinary screen, the board, a phone.
 function dress() {
   const role = net?.started ? isBoard() ? 'board' : isPhone() ? 'phone' : '' : '';
@@ -590,6 +658,35 @@ const mostDice = () => Math.min(3, s.armies[from] - 1), diceNow = () => wanted ?
 const small = (...list) => `<div class="small">${list.filter(Boolean).map(([data, title, on]) => `<button ${data}${on === undefined ? '' : ` aria-pressed="${on}"`}>${title}</button>`).join('')}</div>`;
 const large = (data, title, off) => `<button class="large gold" ${data} ${off ? 'disabled' : ''}>${title}</button>`;
 const count1 = (data, value) => `<div class="count1"><button data-${data}="-1" aria-label="Moins">−</button><b>${value}</b><button data-${data}="1" aria-label="Plus">+</button></div>`;
+// Choosing how many armies go: slide a finger, or touch − and +. The iPad shows both numbers change.
+const limits = () => s.occupy ? [s.occupy.min, s.occupy.max] : [1, from === null ? 1 : s.armies[from] - 1];
+const along = (v, [lo, hi] = limits()) => `calc(32px + (100% - 64px) * ${hi > lo ? (v - lo) / (hi - lo) : 1})`;
+function slider() {
+  const [lo, hi] = limits();
+  return `<div class="pick"><button data-more="-1" aria-label="Moins" ${amount > lo ? '' : 'disabled'}>−</button><div class="slide" role="slider" tabindex="0" aria-label="Nombre d’armées" aria-valuemin="${lo}" aria-valuemax="${hi}" aria-valuenow="${amount}"><i class="rail"></i><i class="fill" style="width:${along(amount)}"></i>${hi - lo < 16 ? Array.from({ length: hi - lo + 1 }, (_, k) => `<i class="tick" style="left:${along(lo + k)}"></i>`).join('') : ''}<b style="left:${along(amount)}">${amount}</b></div><button data-more="1" aria-label="Plus" ${amount < hi ? '' : 'disabled'}>+</button></div>`;
+}
+const goText = () => s.phase === 'occupy' ? `Avancer avec ${amount}` : `Déplacer ${amount} et finir`;
+let sliding = null;   // the slider under the finger: it is not drawn again before the finger leaves it
+function slideTo(x) {
+  const { box, width, left } = sliding, [lo, hi] = limits(), v = lo + Math.round(Math.max(0, Math.min(1, (x - left - 32) / (width - 64))) * (hi - lo));
+  if (v === amount) return;
+  amount = v; const knob = box.querySelector('b'), go = $('pad').querySelector('.large');
+  knob.textContent = v; knob.style.left = box.querySelector('.fill').style.width = along(v); box.setAttribute('aria-valuenow', v);
+  if (go) go.textContent = goText();
+  sendAim();
+}
+$('pad').addEventListener('pointerdown', e => {
+  const box = e.target.closest('.slide'); if (!box || busy || e.button || net?.waiting) return;
+  const r = box.getBoundingClientRect(); sliding = { box, left: r.left, width: r.width, id: e.pointerId, seq: shownSeq };
+  try { box.setPointerCapture(e.pointerId); } catch {}
+  slideTo(e.clientX);
+});
+$('pad').addEventListener('pointermove', e => { if (sliding?.id === e.pointerId && sliding.seq === shownSeq) slideTo(e.clientX); });
+for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) $('pad').addEventListener(end, e => { if (sliding?.id === e.pointerId) { sliding = null; draw(false); } });
+$('pad').addEventListener('keydown', e => {
+  const by = e.target.closest('.slide') && { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (!by || busy) return;
+  e.preventDefault(); const [lo, hi] = limits(); amount = Math.max(lo, Math.min(hi, amount + by)); draw(false); $('pad').querySelector('.slide')?.focus();
+});
 const big = p => `<div><svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true" class="tok">${token(s.owner[p], shown(p))}</svg><b>${name(p)}</b></div>`;
 const versus = (a, b, cancel) => `<div class="versus">${big(a)}<span><svg viewBox="0 0 60 24" aria-hidden="true"><path d="M2 12H44" stroke="#ffd24a" stroke-width="5" stroke-linecap="round"/><path d="M58 12 42 2v20z" fill="#ffd24a"/></svg>${cancel ? '<button data-pad="cancel" aria-label="Annuler">×</button>' : ''}</span>${b === null ? '<div class="none"><i>?</i><b>&nbsp;</b></div>' : big(b)}</div>`;
 // Both throws under each other, highest against highest.
@@ -628,6 +725,7 @@ function padView() {
     const doing = busy && from !== null && to !== null ? `${name(from)} attaque ${name(to)}.` : esc(message());
     return { body: `<h2>Au tour de ${esc(who(s.turn))}</h2><p>${doing}</p>`, foot: s.phase !== 'setup' && s.owner.includes(me) ? small(['data-pad="news"', 'Depuis votre dernier tour']) : '' };
   }
+  if (ending) return { body: '<h2>Fin de votre tour</h2>' };
   const say = note && !busy ? `<p class="note">${esc(note)}</p>` : '';
   if (s.phase === 'setup') {
     const { own, neutral } = s.step, n = own || neutral;
@@ -637,33 +735,32 @@ function padView() {
   if (s.phase === 'reinforce') {
     if (G.mustTrade(s)) return { body: `<h2>Échangez d’abord vos cartes</h2>${say || '<p>Vous en avez 5 ou plus.</p>'}`, foot: large('data-pad="next"', 'Échanger des cartes') };
     const n = s.reinforcements, undo = [`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'];
-    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p class="do">${step > 1 ? 'Touchez une province : elles iront toutes là.' : 'Touchez vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p class="do">Touchez la province qui attaque.</p>'}`,
-      foot: small(undo, n > 1 && ['data-pad="all"', 'Tout placer', step > 1]) + large('data-pad="next"', 'Passer à l’attaque', n > 0) };
+    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p class="do">${n > 1 ? 'Touchez vos provinces sur la carte. Gardez le doigt pour en placer plusieurs.' : 'Touchez une de vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p class="do">Touchez une de vos provinces sur la carte.</p>'}`,
+      foot: n ? small(undo) : small(undo, ['data-pad="next"', 'Finir mon tour']) };
   }
   if (plan) {
     const stops = [plan.start, ...plan.path], list = `<ol class="stops">${stops.map((p, i) => `<li>${i ? `<i>${i + (plan.taken ?? 0)}</i>` : badge(s.turn)}<b>${name(p)}</b><span>${armies(field[p] ?? shown(p))}</span></li>`).join('')}</ol>`;
     if (plan.running) return { body: `<h2>Campagne en cours</h2>${list}${battle ? throws(battle) : ''}`, foot: large('data-pad="next"', plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne', plan.stopping) };
     if (more) return { body: `<h2>La campagne</h2><p>Armées à laisser dans chaque province</p>${count1('leave', plan.leave)}${halt ? `<p>Arrêter s’il en reste moins de</p>${count1('floor', plan.floor < 3 ? 'Jamais' : plan.floor)}` : ''}`, foot: '<button class="link" data-pad="more">Retour</button>' };
-    return { body: `<h2>Votre campagne</h2>${list}${say || `<p class="do">${plan.path.length ? 'Touchez la province suivante, ou lancez.' : 'Touchez la première cible sur la carte.'}</p>`}`,
+    return { body: `<h2>Votre campagne</h2>${list}${say || `<p class="do">${plan.path.length ? `Touchez encore ${name(planEnd())} pour tout lancer, ou la province suivante.` : 'Touchez la première cible sur la carte.'}</p>`}`,
       foot: small([`data-back="1" ${plan.path.length ? '' : 'disabled'}`, 'Effacer la dernière'], ['data-drop="1"', 'Annuler']) + large('data-pad="next"', 'Lancer la campagne', !plan.path.length) + '<button class="link" data-pad="more">Autres choix</button>' };
   }
   if (busy && from !== null && to !== null) return { body: `${versus(from, to)}${battle ? throws(battle) : ''}` };
   if (s.phase === 'occupy') {
-    const o = s.occupy;
-    return { body: `<h2 class="call">${name(o.to)} est à vous !</h2><p>Combien d’armées avancent ?</p>${count1('more', amount)}<p>Il en restera ${s.armies[o.from] - amount} en ${name(o.from)}.</p>`,
-      foot: small(['data-pad="least"', 'Le minimum'], ['data-pad="most"', 'Toutes']) + large('data-pad="go"', 'Avancer') };
+    return { low: true, body: `<h2 class="call">${name(s.occupy.to)} est à vous !</h2>${slider()}`, foot: large('data-pad="go"', goText()) };
   }
   if (s.phase === 'attack') {
-    const last = battle ? `<p class="last">${lossText(battle)}.</p>${throws(battle)}` : '', done = 'Passer au déplacement';
-    if (from === null) return { body: `<h2>À l’attaque !</h2>${last}${say || '<p class="do">Touchez la province qui attaque, puis sa cible.</p>'}`, foot: (G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts']) : '') + large('data-pad="next"', done) };
-    if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p class="do">Touchez la cible sur la carte.</p>'}`, foot: (campaign() ? small(['data-plan="1"', 'Campagne']) : '') + large('data-pad="next"', done) };
+    const last = battle ? `<p class="last">${lossText(battle)}.</p>${throws(battle)}` : '', end = G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts'], ['data-pad="next"', 'Finir mon tour']) : large('data-pad="next"', 'Finir mon tour');   // not the big button before the first attack
+    if (from === null) return { body: `<h2>À vous de jouer</h2>${last}${say || '<p class="do">Touchez une de vos provinces sur la carte.</p>'}`, foot: end };
+    if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p class="do">Touchez un ennemi pour l’attaquer, ou une de vos provinces pour y déplacer des armées.</p>'}`, foot: end };
+    if (isMove()) return { low: true, body: `<h2>Dernier déplacement</h2>${slider()}`, foot: large('data-pad="next"', goText()) + '<button class="link" data-pad="cancel">Annuler</button>' };
     if (more) return { body: `<p>Nombre de dés pour « Attaquer »</p><div class="small">${[1, 2, 3].map(n => `<button data-want="${n}" aria-pressed="${n === diceNow()}" ${n > mostDice() ? 'disabled' : ''}>${n}</button>`).join('')}</div><p>« Jusqu’au bout », en gardant au moins</p>${count1('keep', keeping())}`, foot: '<button class="link" data-pad="more">Retour</button>' };
-    return { body: `${versus(from, to, true)}${last}${say || (beyond().length && !battle ? '<p class="do">Pour aller plus loin, touchez la province suivante.</p>' : '')}`, foot: small([`data-dice="all"`, 'Jusqu’au bout'], campaign() && ['data-plan="1"', 'Campagne']) + large(`data-dice="${diceNow()}"`, diceNow() < mostDice() ? `Attaquer avec ${many(diceNow(), 'dé')}` : 'Attaquer') + '<button class="link" data-pad="more">Autres choix</button>' };
+    return { body: `${versus(from, to, true)}${last}${say || (battle ? '' : `<p class="do">Touchez encore ${name(to)} pour attaquer${beyond().length ? ', ou la province suivante pour enchaîner' : ''}.</p>`)}`, foot: small([`data-dice="all"`, 'Jusqu’au bout']) + large(`data-dice="${diceNow()}"`, diceNow() < mostDice() ? `Attaquer avec ${many(diceNow(), 'dé')}` : 'Attaquer') + '<button class="link" data-pad="more">Autres choix</button>' };
   }
   const finish = large('data-pad="next"', 'Finir mon tour'), again = G.canGoBack(s) ? small(['data-pad="back"', 'Revenir aux attaques']) : '';
   if (from === null) return { body: `<h2>Un dernier déplacement ?</h2>${say || '<p class="do">Touchez la province de départ, puis celle d’arrivée.</p>'}`, foot: again + finish };
   if (to === null) return { body: `${versus(from, null, true)}${say || '<p class="do">Touchez la province d’arrivée.</p>'}`, foot: again + finish };
-  return { body: `${versus(from, to, true)}<p>Combien d’armées ?</p>${count1('more', amount)}`, foot: small(['data-pad="least"', 'Une seule'], ['data-pad="most"', 'Toutes']) + large('data-pad="next"', 'Déplacer et finir') };
+  return { low: true, body: `<h2>Dernier déplacement</h2>${slider()}`, foot: large('data-pad="next"', goText()) + '<button class="link" data-pad="cancel">Annuler</button>' };
 }
 // During a player's first turn the phone says where the next touch goes: on the iPad, or on one of its own buttons.
 let hints = true, taught = [];   // taught: the sides of this phone that have played a whole turn
@@ -672,12 +769,14 @@ function hintNow() {
   if (!hints || taught.includes(net.side) || away(s.turn) || busy || duel || more || hidden.size || s.phase === 'over' || s.phase === 'deal') return null;
   if (s.phase === 'setup') return ['ipad', s.step.own ? 'Touchez une de vos provinces sur l’iPad : elle reçoit une armée.' : 'Touchez une province des Neutres sur l’iPad : elle reçoit une armée.'];
   if (s.phase === 'reinforce') return G.mustTrade(s) ? ['phone', 'Touchez « Échanger des cartes », ici.']
-    : s.reinforcements ? ['ipad', step > 1 ? 'Touchez une de vos provinces sur l’iPad : elle reçoit toutes ces armées.' : 'Touchez une de vos provinces sur l’iPad : elle reçoit une armée.']
-    : ['ipad', 'Touchez sur l’iPad la province qui attaque.'];
-  if (plan) return plan.running ? null : plan.path.length ? ['phone', 'Touchez « Lancer la campagne », ici, ou ajoutez une province sur l’iPad.'] : ['ipad', 'Touchez sur l’iPad les provinces à prendre, dans l’ordre.'];
-  if (s.phase === 'occupy') return ['phone', 'Touchez « Avancer », ici, ou la prochaine province sur l’iPad.'];
-  if (s.phase === 'attack') return from === null ? ['ipad', 'Touchez sur l’iPad une de vos provinces d’au moins 2 armées. Fini d’attaquer ? « Passer au déplacement », ici.']
-    : to === null ? ['ipad', 'Touchez sur l’iPad une province ennemie voisine.'] : ['phone', 'Touchez « Attaquer », ici, ou la province suivante sur l’iPad pour enchaîner.'];
+    : s.reinforcements ? ['ipad', `Touchez une de vos provinces sur l’iPad : elle reçoit une armée.${s.reinforcements > 1 ? ' Gardez le doigt dessus pour en placer plusieurs.' : ''}`]
+    : ['ipad', 'Touchez une de vos provinces sur l’iPad, pour attaquer ou déplacer des armées.'];
+  if (plan) return plan.running ? null : plan.path.length ? ['ipad', `Touchez encore ${name(planEnd())} sur l’iPad pour tout lancer, ou ajoutez la province suivante.`] : ['ipad', 'Touchez sur l’iPad les provinces à prendre, dans l’ordre.'];
+  if (s.phase === 'occupy') return ['phone', 'Glissez le rond doré, puis touchez « Avancer ». Ou touchez la prochaine province sur l’iPad.'];
+  if (s.phase === 'attack') return from === null ? ['ipad', 'Touchez sur l’iPad une de vos provinces d’au moins 2 armées. Pour arrêter : « Finir mon tour », ici.']
+    : to === null ? ['ipad', 'Touchez sur l’iPad un ennemi voisin pour l’attaquer, ou une autre de vos provinces pour y déplacer des armées.']
+    : isMove() ? ['phone', 'Glissez le rond doré pour choisir le nombre, puis touchez « Déplacer et finir ».']
+    : ['ipad', `Touchez encore ${name(to)} sur l’iPad pour attaquer${beyond().length ? ', ou la province suivante pour enchaîner' : ''}.`];
   return from === null ? ['phone', 'Rien à déplacer ? Touchez « Finir mon tour », ici. Sinon, touchez sur l’iPad la province de départ.']
     : to === null ? ['ipad', 'Touchez sur l’iPad la province d’arrivée.'] : ['phone', 'Choisissez le nombre, puis touchez « Déplacer et finir », ici.'];
 }
@@ -689,9 +788,10 @@ function drawPhone() {
   const v = padView(), hint = hintNow(), mine = !away(s.turn), early = s.phase === 'deal' || s.phase === 'setup' || s.phase === 'over' || hidden.size > 0;
   document.body.classList.toggle('lit', s.phase !== 'over' && (mine || !!v.hit)); document.body.dataset.side = net.side;
   const lost = !net.online ? 'Connexion perdue. Nouvel essai…' : !net.board ? 'L’iPad de la carte n’est pas connecté.' : '';
-  const html = `<header><button data-pad="scores" aria-label="Voir les scores">${badge(net.side)}<b>${esc(names[net.side])}</b></button><button data-pad="menu" aria-label="Menu">${$('menu').innerHTML}</button></header>${lost ? `<p class="lost">${lost}</p>` : ''}<div class="mid${hint ? ' told' : ''}">${v.body}${hintBox(hint)}</div>${v.foot ? `<div class="foot${hint?.[0] === 'phone' ? ' here' : ''}">${v.foot}</div>` : ''}`;
+  const html = `<header><button data-pad="scores" aria-label="Voir les scores">${badge(net.side)}<b>${esc(names[net.side])}</b></button><button data-pad="menu" aria-label="Menu">${$('menu').innerHTML}</button></header>${lost ? `<p class="lost">${lost}</p>` : ''}<div class="mid${hint ? ' told' : ''}${v.low ? ' low' : ''}">${v.body}${hintBox(hint)}</div>${v.foot ? `<div class="foot${hint?.[0] === 'phone' ? ' here' : ''}">${v.foot}</div>` : ''}`;
   // Written again only when something changed, so that a button never vanishes under a finger.
-  if (html !== drawnPad) {
+  if (sliding && (sliding.seq !== shownSeq || !v.low)) sliding = null;
+  if (html !== drawnPad && !sliding) {
     drawnPad = html; $('pad').innerHTML = html;
     const box = $('pad').querySelector('[data-throw]');
     if (box) { const values = box.dataset.throw.split(',').map(Number), side = +box.dataset.side, key = `${shownSeq}/${side}`, first = thrown !== key; thrown = key; sendOff(box, values, side, first); }
@@ -731,12 +831,9 @@ $('pad').addEventListener('click', e => {
   if (act === 'back') return $('back').onclick();
   if (act === 'hints') { hints = false; keepOptions(); return draw(); }
   if (act === 'more') { more = !more; return draw(); }
-  if (act === 'all') { step = step > 1 ? 1 : 999; return draw(); }
   if (act === 'cancel') { from = to = battle = null; note = ''; return draw(); }
   if (act === 'go') return confirmAmount();
-  const [least, most] = s.occupy ? [s.occupy.min, s.occupy.max] : [1, from === null ? 1 : s.armies[from] - 1];
-  if (act === 'least' || act === 'most') { amount = act === 'least' ? least : most; return draw(); }
-  if (d.more) { amount = Math.max(least, Math.min(most, amount + +d.more)); return draw(); }
+  if (d.more) { const [lo, hi] = limits(); amount = Math.max(lo, Math.min(hi, amount + +d.more)); return draw(); }
   if (d.want) { wanted = +d.want; return draw(); }
   onAct(d);
 });
@@ -842,7 +939,7 @@ const waitingFor = () => !!net && !busy && away(s.turn) && !isBot(s.turn) && s.p
 function message() {
   if (note) return note;
   const f = from !== null && name(from);
-  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? 'Touchez la province suivante.' : 'Touchez la première cible.';
+  if (plan) return plan.running ? (plan.path.length ? `Campagne vers ${name(plan.path.at(-1))}.` : 'Campagne.') : plan.path.length ? 'Touchez encore pour tout lancer.' : 'Touchez la première cible.';
   if (hidden.size) return 'Distribution au hasard…';
   if (net && !net.online) return 'Connexion perdue. Nouvel essai…';
   if (waitingFor()) return `${who(s.turn)} n’est pas en ligne.`;
@@ -854,7 +951,7 @@ function message() {
       return `Placez ${parts.join(' et ')}. Reste ${s.pool[s.turn]}.`;
     }
     case 'reinforce': return G.mustTrade(s) ? PROBLEMS.mustTrade : s.reinforcements ? `Encore ${armies(s.reinforcements)} à placer.` : 'Tout est placé.';
-    case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : `${f} attaque ${name(to)}.`;
+    case 'attack': return from === null ? 'Touchez la province qui attaque.' : to === null ? `${f} : touchez la cible.` : battle ? `${f} attaque ${name(to)}.` : 'Touchez encore pour attaquer.';
     case 'occupy': return `${name(s.occupy.to)} est conquise !`;
     case 'fortify': return from === null ? 'Un déplacement ? Touchez le départ.' : to === null ? `${f} : touchez l’arrivée.` : `De ${f} vers ${name(to)}.`;
     default: return `${who(s.winner)} domine ${W.realm}.`;
@@ -906,25 +1003,32 @@ const LAND_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500
 const ARMY_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 14V8.500a5 5 0 0 1 10 0V14h-3V9.800H8.700V13H7.300V9.800H6V14z" fill="currentColor"/><path d="M2.600 5.200C4 .7 12 .7 13.400 5.200 10.500 3.300 5.500 3.300 2.600 5.200z" fill="currentColor"/></svg>';
 const CARD_ICON = '<svg class="pack" viewBox="0 0 14 19" aria-hidden="true"><rect x=".8" y=".8" width="12.4" height="17.4" rx="2" fill="#a3181d" stroke="#f0c65a" stroke-width="1.6"/><path d="M7 5.500 10 9.500 7 13.500 4 9.500z" fill="#f0c65a"/></svg>';
 // While choosing how many armies advance or move, both tokens show the result.
-const transfer = () => s.occupy ?? (s.phase === 'fortify' && to !== null && (!away(s.turn) || isBoard()) ? { from, to } : null);
+const transfer = () => s.occupy ?? ((s.phase === 'fortify' || isMove()) && to !== null && (!away(s.turn) || isBoard()) ? { from, to } : null);
 function shown(p) { const o = transfer(); return s.armies[p] + (ahead.get(p) ?? 0) + (p === o?.to ? amount : p === o?.from ? -amount : 0); }
+let slid = null;   // the transfer already shown on the board
 function draw(wake = true) {
   if (!s) return;
   useWorld();
   if (aimed && isBoard() && !busy && aimed.at <= shownSeq && (aimed.plan || performance.now() - touched >= 450)) {
-    if (aimed.at === shownSeq) { ({ from, to, plan: ghost } = aimed); if (transfer()) amount = aimed.amount; }
+    if (aimed.at === shownSeq) {
+      const key = o => o && `${shownSeq}/${o.from}/${o.to}`, was = key(transfer());
+      ({ from, to, given, plan: ghost } = aimed); const o = transfer();
+      // The armies go from one number to the other while the finger slides on the phone, with a small sound here.
+      if (o) { if (was === key(o) && slid === was && aimed.amount !== amount) { sound(aimed.amount > amount ? 'place' : 'unplace'); bump(o.from); bump(o.to); } slid = key(o); amount = aimed.amount; }
+    }
     aimed = null;
   }
   const way = plan ?? (busy && !ghost?.running ? null : ghost);
   if (way && !way.running) { from = way.start; to = null; }
   const hits = way ? planNext(way) : choices(), focus = way && lookAt === null ? [way.start, ...way.path, ...hits] : lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to, ...(!busy && (!away(s.turn) || isBoard() && !isBot(s.turn)) ? beyond() : [])];
+  const near = isBoard() && !way && lookAt === null && s.phase === 'attack' && !isBot(s.turn) && from !== null && !given && (to === null || isMove()) && s.armies[from] > 1 ? G.reachable(s, from) : [];   // where its armies can go
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
-    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : way?.path.includes(i) ? ' hit chosen' : ' hit'));
+    $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? near.includes(i) ? ' near' : '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : way?.path.includes(i) ? ' hit chosen' : ' hit'));
     const t = $('t' + i), side = hidden.has(i) ? G.NOBODY : s.owner[i];
     showToken(i, side, shown(i)); t.classList.remove('gone');
     t.classList.toggle('can', !hidden.size && (!away(s.turn) || isBoard() && !isBot(s.turn)) && (s.phase === 'setup' ? (side === s.turn ? s.step.own > 0 : s.sides[side] === 'neutral' && s.step.neutral > 0) : s.phase === 'reinforce' && side === s.turn && s.reinforcements > 0));
-    t.classList.toggle('on', focus.includes(i)); $('n' + i).classList.toggle('on', focus.includes(i));
+    for (const n of [t, $('n' + i)]) n.classList.toggle('on', focus.includes(i) || near.includes(i));
   });
   SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', lookAt === null && focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
   $('scores').innerHTML = [0, 1, 2].map(side => {
@@ -994,7 +1098,7 @@ function confirmAmount() {
 }
 // After a conquest, get ready to attack from there, or else from the same place again.
 function attackFrom(o) {
-  battle = null; from = s.armies[o.to] > 1 && G.targets(s, o.to).length ? o.to : s.armies[o.from] > 1 && G.targets(s, o.from).length ? o.from : null; draw();
+  given = true; battle = null; from = s.armies[o.to] > 1 && G.targets(s, o.to).length ? o.to : s.armies[o.from] > 1 && G.targets(s, o.from).length ? o.from : null; draw();
 }
 // Who holds each region: the shield and the outline take that player's colour.
 function drawRegions() {
@@ -1020,13 +1124,14 @@ $('scores').onclick = e => {
 $('main').onclick = () => {
   if (plan?.running && net && !net.online) { plan = null; scene.release(); return draw(); }
   if (plan?.running) { plan.stopping = true; $('main').textContent = 'Arrêt après ce combat…'; $('main').disabled = true; return; }
-  if (plan) { if (!busy && plan.path.length) { plan.running = true; plan.taken = 0; note = ''; goOn(); } return; }
+  if (plan) return launch();
   if (waitingFor()) return net.canReplace(s.turn) && net.replace();
   if (away(s.turn) && s.phase !== 'over' && s.phase !== 'deal') { fast = !fast; if (busy) { $('main').textContent = fast ? 'Ralentir' : 'Accélérer'; return; } return draw(); }
   if (busy || performance.now() < calm) return;
   if (s.phase === 'deal') deal();
   else if (s.phase === 'setup') move({ type: 'autoSetup' });
-  else if (s.phase === 'reinforce') G.mustTrade(s) ? showCards() : move({ type: 'endReinforce' });
+  else if (s.phase === 'reinforce') G.mustTrade(s) ? showCards() : isPhone() ? finish() : move({ type: 'endReinforce' });
+  else if (s.phase === 'attack' && isPhone()) finish();
   else if (s.phase === 'attack') move({ type: 'endAttack' });
   else if (s.phase === 'occupy') confirmAmount();
   // A move that shows on the tokens counts: ending the turn makes it.
