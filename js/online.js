@@ -211,6 +211,7 @@ async function follow({ code, token, key }) {
   if (token) return enter(code, token);
   const r = await call(`parties/${code}`);
   if (r.error) return trouble(r.error);
+  if (r.jeu === 'trains') { location.href = `trains/?partie=${code}`; return; }   // the code of a table of the other game
   if (r.seats.every(x => x.taken)) return trouble('full');
   ui.world(r.map); const hosts = r.seats.filter(x => x.kind === 'human' && x.taken).map(x => ui.esc(x.name));
   ui.open(`<h2>Invitation</h2><p>${r.table ? 'Prenez place à la table. La carte est sur l’iPad, et ce téléphone servira à vos boutons et à vos cartes.' : `${hosts.join(' et ')} vous ${hosts.length > 1 ? 'invitent' : 'invite'} à une partie de ${W.name}.`}</p>${nameField()}

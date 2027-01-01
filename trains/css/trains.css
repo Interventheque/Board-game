@@ -1,0 +1,94 @@
+/* Trains du Canada. L'iPad de la table (.table), le téléphone (.telephone) et l'accueil (.accueil). */
+* { box-sizing: border-box; min-width: 0; }
+:root { --or: #f0c65a; --encre: #2b1d16; --creme: #fbf1d9; --papier: #f6eedc; --carte: #fffaf0; --vert: #17514f; --vin: #7a2030; --h: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px);
+  --police: "Alegreya Sans", Optima, sans-serif; --titre: "Josefin Sans", "Avenir Next", Futura, sans-serif; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--vert); color: var(--encre); font: 500 18px/1.3 var(--police); font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+h1, h2 { font-family: var(--titre); font-weight: 700; line-height: 1.1; }
+button { font: 800 18px/1.1 var(--police); color: var(--vin); background: var(--carte); border: 1.5px solid #c99a3c; border-radius: 10px; min-height: 46px; padding: 8px 16px; cursor: pointer; touch-action: manipulation; }
+button.or { background: var(--vin); color: #fff3d6; border-color: var(--vin); }
+button:disabled { opacity: .42; cursor: default; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #2f78e0; outline-offset: 2px; }
+input { font: 700 20px var(--police); color: var(--encre); background: #fffdf6; border: 1.5px solid #c99a3c; border-radius: 10px; min-height: 48px; padding: 6px 14px; width: 100%; -webkit-user-select: text; user-select: text; }
+[hidden] { display: none !important; }
+.badge { flex: none; }
+.connexion { display: grid; place-items: center; height: 100vh; margin: 0; color: var(--creme); font-size: 22px; }
+
+/* ---------- accueil */
+.accueil { position: fixed; inset: 0; overflow: auto; background: #93b4ba url(../img/fond.webp) 42% 40% / cover; padding: calc(24px + var(--h)) 16px calc(24px + var(--b)); -webkit-overflow-scrolling: touch; }
+.feuille { position: relative; max-width: 720px; margin: 0 auto; background: var(--papier); border: 3px solid #b8892f; border-radius: 18px; padding: 26px 30px; box-shadow: 0 18px 50px #0007; }
+.feuille h1 { font-size: 38px; color: var(--vin); margin: 6px 0; } .feuille h3 { font: 700 21px/1.1 var(--titre); color: var(--vin); margin: 20px 0 4px; }
+.retour { color: var(--vin); font-weight: 800; text-decoration: none; display: inline-block; padding: 6px 0; }
+.loco { position: absolute; right: 18px; top: 8px; width: 150px; }
+.plein { width: 100%; min-height: 56px; font-size: 21px; margin-top: 14px; }
+.qui { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.qui li { display: flex; align-items: flex-start; gap: 12px; background: var(--carte); border: 1.5px solid #d9c79f; border-radius: 14px; padding: 12px; min-height: 124px; } .qui li.vide { background: none; border-style: dashed; } .qui li.vide .badge { opacity: .35; }
+.qui li > div { flex: 1; display: grid; gap: 8px; }
+.seg { display: flex; border: 1.5px solid #c99a3c; border-radius: 10px; overflow: hidden; } .seg button { flex: 1 1 auto; border: 0; border-radius: 0; font-size: 16px; padding: 6px 4px; min-height: 44px; background: none; } .seg button + button { border-left: 1px solid #c99a3c66; } .seg [aria-pressed=true] { background: var(--vin); color: #fff3d6; }
+.resume { margin-top: 12px; font-weight: 700; } .bas { margin-top: 18px; }
+.code-champ { display: flex; gap: 8px; margin-top: 8px; } .code-champ input { text-transform: uppercase; }
+.nom { display: grid; gap: 8px; margin-top: 18px; } .nom label { font-weight: 800; } .place { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+
+/* ---------- boîtes */
+dialog { color: var(--encre); background: var(--papier); border: 3px solid #b8892f; border-radius: 16px; padding: 24px 26px; width: min(660px, 94vw); max-height: 92vh; overflow: auto; box-shadow: 0 20px 60px #000a; }
+dialog.grand { width: min(980px, 95vw); }
+dialog::backdrop { background: #0a2422b0; }
+dialog h2 { font-size: 28px; color: var(--vin); margin-bottom: 10px; } dialog h3 { font: 700 19px/1.15 var(--titre); color: var(--vin); margin: 16px 0 4px; display: flex; align-items: center; gap: 8px; } dialog p + p { margin-top: 8px; }
+.rang { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; } .rang .or { flex-grow: 1; }
+.liste { margin: 6px 0 0; padding-left: 22px; } .liste li + li { margin-top: 6px; }
+.couleurs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.points { border-collapse: collapse; margin-top: 6px; } .points th, .points td { border: 1px solid #c9b78d; padding: 4px 12px; text-align: center; } .points th { text-align: left; }
+.salon { display: flex; gap: 26px; align-items: center; } .salon .qr { width: 270px; flex: none; border-radius: 10px; } .code { font: 700 30px/1 var(--titre); letter-spacing: .06em; margin: 14px 0 !important; }
+.gens { display: grid; gap: 8px; margin-top: 10px; } .gens li { display: flex; align-items: center; gap: 10px; } .gens.large li { background: var(--carte); border-radius: 12px; padding: 8px 12px; } .gens.large li > span:not(.boutons) { flex: 1; } .boutons { display: flex; gap: 6px; } .boutons button { font-size: 16px; padding-inline: 11px; }
+.fin { text-align: center; } .fin h2 { font-size: 36px; margin: 6px 0 14px; }
+.score { width: 100%; border-collapse: collapse; } .score th, .score td { padding: 7px 10px; text-align: center; border-bottom: 1px solid #d9c79f; } .score tr > th:first-child { text-align: left; } .score th .badge { vertical-align: middle; margin-right: 6px; } .score .total { font-size: 28px; font-weight: 900; } .score .un { background: #f0c65a55; }
+dialog .trajets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; } dialog .trajets li { font-size: 16px; line-height: 1.45; } .trajets .oui b { color: #1c6b3a; } .trajets .non { opacity: .75; } .trajets .non b { color: #a3181d; }
+
+/* ---------- l'iPad de la table */
+.table { position: fixed; inset: 0; overflow: hidden; background: #93b4ba; }
+.plan { position: absolute; left: 0; top: 0; transform-origin: 0 0; touch-action: none; font-family: var(--police); }
+.plan > svg, .plan > canvas { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+.vol { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .vol img { position: absolute; border-radius: 9px; box-shadow: 0 10px 22px #0008; }
+.vol b { position: absolute; font: 900 46px/1 var(--police); color: #fff; -webkit-text-stroke: 8px var(--encre); paint-order: stroke; transform: translate(-50%, -50%) rotate(var(--tour)); animation: monte 1.5s ease-out forwards; }
+@keyframes monte { 0% { opacity: 0; scale: .4; } 18% { opacity: 1; scale: 1.2; } 30% { scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+.sieges { position: absolute; inset: 0; background: #0a2422a8; } .demande { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--papier); border: 3px solid #b8892f; border-radius: 20px; padding: 26px 40px; text-align: center; font-size: 22px; } .demande b { display: block; font: 700 34px/1.2 var(--titre); color: var(--vin); }
+.cote { position: absolute; background: var(--j); border: 5px solid var(--or); border-radius: 22px; box-shadow: 0 0 0 4px #fffa, 0 8px 26px #0008; animation: appel 1.1s ease-in-out infinite alternate; display: grid; place-items: center; opacity: 1 !important; } .cote:disabled { background: var(--carte); animation: none; }
+.c0, .c2 { left: 50%; margin-left: -190px; width: 380px; height: 92px; } .c0 { bottom: 22px; } .c2 { top: 22px; } .c1, .c3 { top: 50%; margin-top: -170px; width: 92px; height: 340px; } .c1 { left: 22px; } .c3 { right: 22px; }
+@keyframes appel { to { box-shadow: 0 0 0 9px #fff8, 0 8px 26px #0008; } }
+
+/* ---------- le téléphone */
+body[data-joueur="0"] { --f1: #8a1d22; --f2: #4b0d11; --j: #e8001f; } body[data-joueur="1"] { --f1: #41434d; --f2: #1a1b20; --j: #0b0c0f; } body[data-joueur="2"] { --f1: #7d828c; --f2: #43474f; --j: #fff; } body[data-joueur="3"] { --f1: #86208a; --f2: #480d4b; --j: #dd1fd0; }
+.telephone { position: fixed; inset: 0; display: flex; flex-direction: column; color: var(--creme); background: linear-gradient(#26241f, #171613); border-top: 5px solid var(--j); -webkit-touch-callout: none; }
+.tour .telephone { background: linear-gradient(var(--f1), var(--f2)); }
+.telephone header { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--h)) 18px 8px; } .telephone header b { flex: 1; font-size: 22px; font-weight: 800; }
+.telephone button { color: var(--creme); background: #0004; } .telephone button.or { background: var(--or); color: #3b0b0d; border-color: #fff0c2; }
+.telephone header button { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 9px; }
+.milieu { flex: 1; overflow: auto; padding: 0 18px 14px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.pied { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 18px calc(12px + var(--b)); } .pied button { flex: 1 1 130px; min-height: 58px; font-size: 20px; padding-inline: 8px; } .pied button small { display: block; font-size: 14px; font-weight: 600; margin-top: 3px; } .pied button:nth-child(3) { flex-basis: 100%; min-height: 46px; font-size: 17px; }
+.telephone h1 { font-size: 25px; color: var(--or); text-align: center; margin: 14px 0 5px; } .telephone h3 { display: flex; justify-content: space-between; align-items: baseline; font: 800 16px/1.2 var(--police); opacity: .9; margin: 15px 0 7px; } .telephone h3 small { font-weight: 600; font-size: 15px; }
+.sous { text-align: center; font-weight: 600; font-size: 16.5px; line-height: 1.2; margin-bottom: 10px; } .note { text-align: center; font-weight: 700; margin: 8px 0; }
+.compteurs { display: flex; gap: 7px; } .compteurs span { flex: 1; border: 1px solid #fff2; background: #0003; border-radius: 9px; padding: 5px 4px; text-align: center; font-weight: 700; font-size: 15.5px; white-space: nowrap; } .compteurs b { color: var(--or); font-size: 23px; font-weight: 900; margin-right: 2px; }
+.main { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 6px; margin-top: 10px; }
+.tas { position: relative; width: calc((100% - 24px) / 5); aspect-ratio: 65 / 78; border-radius: 9px; overflow: hidden; background: linear-gradient(#fff6, #fff0 60%), var(--c); border: 2.4px solid var(--carte); } .tas.vide { opacity: .34; } .tas.choisi { border: 4px solid #ffe28a; }
+.tas img { position: absolute; left: -14%; top: 4%; width: 128%; } .tas > span { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; padding: 1px 8px 1px 5px; background: color-mix(in srgb, var(--c) 80%, #000); color: var(--e); } .tas b { font-size: 20px; font-weight: 900; line-height: 1.25; }
+.telephone .trajets { display: grid; gap: 6px; } .telephone .trajet { display: flex; align-items: center; gap: 11px; min-height: 42px; padding: 0 9px 0 0; background: #fffaf0f5; color: var(--encre); border: 0; border-radius: 9px; text-align: left; overflow: hidden; font-size: 17.5px; }
+.trajet i { align-self: stretch; display: grid; place-items: center; width: 46px; flex: none; background: var(--vin); color: #fff; font: 900 21px var(--police); } .trajet.ok i { background: #2f7d4a; } .trajet b { flex: 1; } .trajet u, .billet u { width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2.5px solid #b9a98a; display: grid; place-items: center; text-decoration: none; } .trajet.ok u, .billet[aria-pressed=true] u { background: #2f7d4a; border-color: #2f7d4a; color: #fff; }
+.offre { display: grid; gap: 9px; margin-top: 12px; } .telephone .billet { display: flex; align-items: center; gap: 13px; padding: 0 13px 0 0; background: var(--carte); color: var(--encre); border: 4px solid transparent; border-radius: 13px; text-align: left; overflow: hidden; opacity: .82; } .telephone .billet[aria-pressed=true] { border-color: var(--or); opacity: 1; }
+.billet .mini { width: 44%; flex: none; display: block; } .billet span { flex: 1; display: grid; gap: 2px; font-size: 18.5px; } .billet em { font: 900 25px var(--police); color: var(--vin); } .billet small { font-size: 15px; font-weight: 700; color: #6a4b32; }
+dialog .mini { width: 100%; border-radius: 10px; margin: 4px 0 10px; display: block; }
+.centre { text-align: center; padding: 6vh 0 2vh; } .centre .gens { justify-content: center; margin-top: 22px; font-size: 20px; }
+.grande { display: block; width: min(62%, 260px); margin: 12px auto; border-radius: 14px; box-shadow: 0 8px 22px #0007; }
+.voie { background: var(--carte); color: var(--encre); border-radius: 14px; text-align: center; padding: 13px 10px; margin-top: 10px; } .voie > b { font-size: 22px; font-weight: 900; } .voie > span { color: #6a4b32; font-weight: 700; } .cases { display: flex; justify-content: center; gap: 4px; margin: 10px 0 8px; } .cases i { flex: 0 1 48px; height: 21px; border-radius: 5px; border: 1.5px solid #0004; display: grid; place-items: center; }
+.paie { display: grid; gap: 7px; } .telephone .paie button { display: flex; align-items: center; gap: 2px; text-align: left; font-size: 16px; padding: 6px 10px; } .paie button span { margin-left: auto; padding-left: 8px; text-align: right; } .telephone .paie [aria-pressed=true] { background: #fffaf0; color: var(--encre); border: 3px solid var(--or); }
+.bilan { display: flex; gap: 9px; margin-top: 11px; } .bilan span { flex: 1; text-align: center; font-weight: 700; font-size: 15px; border: 1px solid #fff2; background: #0003; border-radius: 11px; padding: 6px; } .bilan b { display: block; font-size: 23px; } .bilan em { color: var(--or); font-style: normal; font-weight: 900; }
+.reussit { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--or); border-radius: 11px; background: #0003; padding: 9px 13px; margin-top: 10px; color: var(--creme); font-weight: 700; font-size: 16px; } .reussit svg { color: var(--or); flex: none; width: 27px; height: 27px; } .reussit b { display: block; color: var(--or); font-size: 17.5px; }
+.autre { text-align: center; margin-top: 18px; } .telephone .autre h1 { color: var(--creme); font-size: 28px; margin: 8px 0 4px; }
+.dos { position: relative; height: 92px; margin-top: 18px; } .dos img { position: absolute; left: 50%; width: 104px; margin-left: -52px; border-radius: 7px; box-shadow: 0 2px 6px #0007; transform: translateX(calc(var(--n) * 25px)) rotate(calc(var(--n) * 2deg)) translateY(calc(var(--n) * var(--n) * .5px)); } .dos.petits { margin-top: 6px; height: 84px; } .dos.petits img { transform: translateX(calc(var(--n) * 44px)); }
+.dernier { text-align: center; opacity: .85; margin-top: 10px; font-weight: 600; min-height: 24px; } .telephone .tenir { background: #0006; touch-action: none; } .tenir:active { background: #fff3; }
+.rangs { display: grid; gap: 7px; } .rangs li { display: flex; align-items: center; gap: 11px; background: #0003; border-radius: 11px; padding: 6px 14px 6px 8px; } .rangs b { flex: 1; font-size: 19px; } .rangs em { font: 900 26px var(--police); color: var(--or); } .rangs .moi { outline: 2px solid var(--or); }
+.bandeau { position: absolute; left: 18px; right: 18px; top: calc(66px + var(--h)); margin: 0; background: var(--carte); color: var(--encre); border: 2px solid var(--or); border-radius: 12px; padding: 10px 14px; text-align: center; font-weight: 800; box-shadow: 0 8px 24px #0008; }
+.table-cartes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; } .table-cartes button { padding: 0; border: 0; background: none; min-height: 0; } .table-cartes img { width: 100%; display: block; border-radius: 8px; box-shadow: 0 3px 8px #0006; }
+@media (max-width: 599px) { dialog { padding: 20px 18px; } .feuille { padding: 20px 18px; } .feuille h1 { font-size: 30px; max-width: 70%; } .loco { width: 118px; top: 20px; right: 8px; } .salon { flex-direction: column; } dialog .trajets { grid-auto-flow: row; } }
+@media (max-height: 720px) { .telephone header { padding-top: calc(5px + var(--h)); padding-bottom: 5px; } .telephone h1 { margin-top: 9px; } .telephone .trajet { min-height: 38px; } .tas { aspect-ratio: 65 / 70; } .telephone h3 { margin: 10px 0 5px; } }
+@media (prefers-reduced-motion: reduce) { .cote { animation: none; } }
