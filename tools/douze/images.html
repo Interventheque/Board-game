@@ -1,0 +1,13 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Douze : images</title>
+<!-- The picture of the home page (window of 1200 × 900) and the icon (?icone, the first 512 pixels). tools/ is not online: copy this page to banc/douze/ on a branch, photograph the screen, then save carte.webp (quality 84) and icone.png. An iPhone shows only the band from 315 to 585. -->
+<link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/cards.css"><style>body { margin: 0; overflow: hidden; } #a { position: relative; overflow: hidden; } #a > div { position: absolute; }</style><div id="a" class="felt"></div>
+<script type="module">
+import { card, reverse } from '../../douze/js/look.js';
+const icon = location.search === '?icone', a = document.getElementById('a'), put = (x, y, html) => { const d = document.createElement('div'); d.style.cssText = `left:${x}px;top:${y}px`; d.innerHTML = html; a.append(d); return d.firstChild; };
+a.style.width = (icon ? 512 : 1200) + 'px'; a.style.height = (icon ? 512 : 900) + 'px';
+if (icon) put(-94, -234, reverse(700));
+else {   // the draw pile, then the four shared piles on their way from 1 to 12, each thicker than the one before
+  const w = 176, high = (c, l) => { c.style.boxShadow = [...Array.from({ length: l }, (_, i) => `0 ${(i + 1) * 1.5}px 0 ${i % 2 ? '#a99d82' : '#e9dfc9'}`), `0 ${l * 1.5 + 7}px 9px #000a`, `5px ${l * 1.5 + 16}px 28px #0009`].join(','); c.style.transform = `translateY(${-l * 1.5}px)`; };
+  high(put(48, 334, reverse(w)), 10); [[1, 1], [4, 3], [8, 6], [12, 10]].forEach(([n, l], i) => high(put(296 + i * 224, 334, card(n, w)), l));
+}
+</script>

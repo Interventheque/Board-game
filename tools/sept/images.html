@@ -1,7 +1,14 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Sept : images</title>
-<!-- La carte de l'accueil (images.html, fenêtre de 1200 × 900) et l'icône (images.html?icone, les 512 premiers pixels). Photographier l'écran, puis enregistrer carte.webp (qualité 84) et icone.png. -->
-<link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/cards.css"><body style="margin:0"><script type="module">
-import { ICONS, back, number, special } from '../../js/cards.js';
-const icone = location.search === '?icone', [W, H, w] = icone ? [512, 512, 316] : [1200, 900, 262], cartes = icone ? [number(7, { w })] : [back('sept', { w }), number(12, { w }), special(ICONS.heart, '#c22a44', { w }), number(7, { w })], e = 26, L = cartes.length * (w + e) - e;
-document.body.innerHTML = `<div class="felt" style="position:relative;width:${W}px;height:${H}px;overflow:hidden">${cartes.map((c, i) => `<div style="position:absolute;left:${(W - L) / 2 + i * (w + e)}px;top:${(H - 1.43 * w) / 2}px">${c}</div>`).join('')}</div>`;
+<!-- La carte de l'accueil (fenêtre de 1200 × 900) et l'icône (?icone, les 512 premiers pixels). Le dossier tools/ n'est pas en ligne : copier cette page dans banc/sept/ sur une branche, photographier l'écran, puis enregistrer carte.webp (qualité 84) et icone.png. Un iPhone ne montre que la bande du milieu, de 315 à 585. -->
+<link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/cards.css"><style>body { margin: 0; overflow: hidden; } #a { position: relative; overflow: hidden; } #a > div { position: absolute; } .coin .i { font-size: .33em; left: .17em; top: .2em; } .coin .i + .i { left: auto; top: auto; right: .17em; bottom: .2em; } .dessous .n { opacity: 0; }</style><div id="a" class="felt"></div>
+<script type="module">
+import { back, number } from '../../js/cards.js';
+const icone = location.search === '?icone', a = document.getElementById('a'), met = (x, y, html) => { const d = document.createElement('div'); d.style.cssText = `left:${x}px;top:${y}px`; d.innerHTML = html; a.append(d); return d.firstChild; };
+a.style.width = (icone ? 512 : 1200) + 'px'; a.style.height = (icone ? 512 : 900) + 'px';
+if (icone) met(98, 35, number(7, { w: 316 }));
+else {   // le paquet et son épaisseur, puis une rangée de sept nombres différents, comme dans une partie réussie
+  const w = 180, y = 318, suite = [2, 9, 4, 11, 5, 12, 7], pas = 114, paquet = met(46, y + 2, back('sept', { w })), l = 8;
+  paquet.style.boxShadow = [...Array.from({ length: l }, (_, i) => `0 ${(i + 1) * 1.5}px 0 ${i % 2 ? '#a99d82' : '#e9dfc9'}`), '0 19px 9px #000a', '5px 28px 29px #0009'].join(',');
+  suite.forEach((n, i) => met(290 + i * pas, y + 6, number(n, { w, k: `coin ${i < 6 ? 'dessous' : ''}` })));
+}
 </script>
