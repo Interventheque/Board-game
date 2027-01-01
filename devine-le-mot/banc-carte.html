@@ -1,0 +1,32 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Devine le mot : images</title>
+<!-- The home page picture of Devine le mot: glass speech bubbles without any word, so that the name of the game is the first thing read. -->
+<body style="margin:0;overflow:hidden;background:#1b232c"><script type="module">
+const src = await (await fetch('/js/glass.js')).text(), { body, shaded } = await import(URL.createObjectURL(new Blob([src + '\nexport { body, shaded };'], { type: 'text/javascript' })));
+const W = 1200, H = 900, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'); g.fillStyle = '#1b232c'; g.fillRect(0, 0, W, H); document.body.append(c);
+// A speech bubble: a rounded box and its tail, one piece of glass. side: where the tail points, -1 left, 1 right. up: the tail is above.
+function bubble(w, h, colour, { side = -1, up = false, r = h * .32, tail = h * .26 } = {}) {
+  const u = Math.max(90, h * .36) / 76, T = h + tail, A = [w * (side < 0 ? .2 : .8), T - 2], B = [w * (side < 0 ? .24 : .58), h - r * .55], C = [w * (side < 0 ? .42 : .76), h - r * .55];
+  const box = (x, y) => { const p = Math.min(x, w - x), q = Math.min(y, h - y); return p < r && q < r ? r - Math.hypot(r - p, r - q) : Math.min(p, q); };
+  const edge = (a, b, x, y) => ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const s = Math.sign(edge(A, B, ...C)), tri = (x, y) => Math.min(s * edge(A, B, x, y), s * edge(C, A, x, y), s * edge(B, C, x, y)) ;
+  const k = h * .05, smooth = (a, b) => { const t = Math.max(0, k - Math.abs(a - b)) / k; return Math.max(a, b) + t * t * k / 4; };
+  const dist = (x, y) => { const Y = up ? T - y : y; return smooth(box(x, Y), tri(x, Y)); };
+  return shaded(body(Math.ceil(w), Math.ceil(T), colour, u, Math.max(w, h), dist, () => 0, 0), colour, u, 0);
+}
+const icon = (x, y, k, draw, ink = '#fff') => { g.save(); g.translate(x, y); g.scale(k, k); g.strokeStyle = g.fillStyle = ink; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; draw(); g.restore(); };
+const line = (...p) => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+const sound = () => { g.beginPath(); g.moveTo(-44, -16); g.lineTo(-24, -16); g.lineTo(2, -40); g.lineTo(2, 40); g.lineTo(-24, 16); g.lineTo(-44, 16); g.closePath(); g.fill(); g.stroke(); for (const r of [26, 50]) { g.beginPath(); g.arc(4, 0, r, -.75, .75); g.stroke(); } };
+const mime = () => { g.beginPath(); g.arc(0, -40, 15, 0, 7); g.fill(); g.lineWidth = 12; line([-46, -46], [-22, -10], [22, -10], [46, -46]); line([0, -8], [0, 18]); line([-22, 54], [0, 18], [22, 54]); };
+const dots = () => { for (const x of [-38, 0, 38]) { g.beginPath(); g.arc(x, 0, 12.500, 0, 7); g.fill(); } };
+const put = (x, y, w, h, colour, o, draw, k, ink) => { const b = bubble(w, h, colour, o), t = o.up ? h * .26 : 0; g.drawImage(b.canvas, x - b.pad, y - b.pad - t); draw && icon(x + w / 2, y + h / 2, k, draw, ink); };
+put(-70, 20, 430, 190, '#1fa574', { side: 1 }, dots, 1.500);
+put(440, -60, 330, 200, '#e0529c', { side: -1 }, null);
+put(850, 20, 430, 190, '#8a4fd0', { side: -1 }, dots, 1.500);
+put(-70, 690, 430, 190, '#8a4fd0', { side: 1, up: true }, dots, 1.500);
+put(440, 760, 330, 200, '#1fa574', { side: 1, up: true }, null);
+put(850, 690, 430, 190, '#e0529c', { side: -1, up: true }, dots, 1.500);
+put(40, 312, 300, 240, '#ffb01f', { side: 1 }, sound, 1.650, '#1b232c');
+put(860, 312, 300, 240, '#e8352c', { side: -1 }, mime, 1.500);
+put(385, 250, 430, 350, '#2266cf', { side: -1 }, null);
+await document.fonts.load('800 90px "Alegreya Sans"'); g.font = '800 330px "Alegreya Sans"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('?', 600, 535);
+</script><link rel="stylesheet" href="../css/fonts.css">
