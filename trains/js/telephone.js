@@ -42,7 +42,7 @@ export class Telephone {
   montrerSecret(b) {
     this.cacherSecret(); const J = this.j; if (!J?.t) return; const e = this.tenu = document.createElement('div'), reste = J.t.filter(t => !G.reussi(J, t));
     e.className = 'secret'; e.innerHTML = (this.recues ? this.prises(true) : '') + this.main() + this.mesTrajets(this.voie && this.paiements().length ? this.voie.i : -1) + (reste.length ? petite(reste, J.voies) : '');
-    e.style.bottom = (this.racine.querySelector('.pied')?.offsetHeight ?? 0) + 'px'; this.racine.append(e);
+    const p = this.racine.querySelector('.pied'), cote = p?.offsetLeft > 99; e.style.bottom = (cote ? 0 : p?.offsetHeight ?? 0) + 'px'; if (cote) e.style.right = this.racine.clientWidth - p.offsetLeft + 'px'; this.racine.append(e);
   }
   cacherSecret() { this.tenu?.remove(); this.tenu = null; }
   // La main et les trajets sont-ils à l'écran ? En solo, oui : personne d'autre ne regarde.
@@ -156,6 +156,14 @@ export class Telephone {
     // Seules les parties qui changent sont récrites : un bouton qu'on est en train de toucher reste en place.
     [this.entete(), milieu, bas, this.message || !this.enLigne ? `<p class="bandeau">${this.enLigne ? echappe(this.message) : 'Connexion perdue, on réessaie…'}</p>` : ''].forEach((h, k) => { if (P[k].ecrit !== h) { P[k].ecrit = h; P[k].innerHTML = h; } P[k].hidden = !h; });
     const cle = [this.v?.tour, !!this.voie, this.v?.phase, passe, this.voit].join(); if (cle !== this.cle) P[1].scrollTop = 0; this.cle = cle;
+    // Téléphone couché : la vue dit où va chaque partie (feuille de style, tout à la fin).
+    const vue = this.vue(); for (const c of ['v-main', 'v-piger', 'v-voie']) e.classList.toggle(c, c === vue); e.classList.toggle('sans-pied', !bas); e.classList.toggle('deux-boutons', offered());
+  }
+  // Quel écran est montré : la main au complet, les cartes à prendre, la voie à construire, ou un écran simple.
+  vue() {
+    const v = this.v, J = this.j; if (!v || v.phase !== 'jeu' || this.recues && !this.aMoi && this.pigees.length || this.passage() !== null || this.places[this.moi]?.relais || J.offre.length) return '';
+    if (!this.aMoi) return 'v-main'; if (this.voie) return 'v-voie'; if (this.trajets || this.carte !== null) return '';
+    return v.pige || this.pioche ? 'v-piger' : 'v-main';
   }
   entete() {
     return `<header>${badge(this.moi, 40)}<b>${echappe(this.places[this.moi]?.nom ?? '')}</b>${boutonPlein()}<button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button></header>`;
@@ -163,7 +171,7 @@ export class Telephone {
   compteurs() { const J = this.j; return `<div class="compteurs"><span><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</span><span><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</span><span><b>${G.total(J.m)}</b> cartes</span></div>`; }
   main(choisie = -1, pleines = false) {
     const m = this.j.m, neuves = c => this.pigees.filter(x => x.c === c).length;
-    return `<div class="main">${m.map((n, c) => pleines && !n ? '' : `<div class="tas ${n ? '' : 'vide'} ${c === choisie ? 'choisi' : ''}" data-c="${nomCarte(c)}" style="--c:${COUL[nomCarte(c)]};--e:${ENCRE[nomCarte(c)]}" aria-label="${n ? quelles(c, n) : quelles(c, 1).replace('1', 'aucune')}"><img src="img/wagon-${nomCarte(c)}.webp" alt=""><span>${petitSymbole(nomCarte(c), 19)}<b>${n}</b></span>${neuves(c) ? `<i class="plus">+${neuves(c)}</i>` : ''}</div>`).join('')}</div>`;
+    return `<div class="main">${m.map((n, c) => pleines && !n ? '' : `<div class="tas ${n ? '' : 'vide'} ${c === choisie ? 'choisi' : ''}" data-c="${nomCarte(c)}" data-n="${Math.min(n, 4)}" style="--c:${COUL[nomCarte(c)]};--e:${ENCRE[nomCarte(c)]}" aria-label="${n ? quelles(c, n) : quelles(c, 1).replace('1', 'aucune')}"><img src="img/wagon-${nomCarte(c)}.webp" alt=""><span>${petitSymbole(nomCarte(c), 19)}<b>${n}</b></span>${neuves(c) ? `<i class="plus">+${neuves(c)}</i>` : ''}</div>`).join('')}</div>`;
   }
   // plus : la voie qu'on regarde. Les trajets qu'elle réussirait sont marqués.
   mesTrajets(plus = -1) {
@@ -190,7 +198,7 @@ export class Telephone {
     if (this.carte !== null) { const c = this.carte < 0 ? -1 : v.table[this.carte]; if (c !== null && c !== undefined) return [`${this.compteurs()}<h1>${c < 0 ? 'Prendre la carte du dessus ?' : `Prendre ${c === G.LOCO ? 'la locomotive' : 'la carte ' + SEUL[c]} ?`}</h1><img class="grande" src="img/carte-${c < 0 ? 'dos' : nomCarte(c)}.webp" alt="">${c === G.LOCO ? '<p class="note">Une locomotive visible compte pour 2 cartes.</p>' : ''}${this.cachees(c, false)}`, `<button class="or" data-a="prendre" data-k="${this.carte}">Prendre</button><button data-a="retour">Retour</button>`]; }
     if ((v.pige || this.pioche) && !this.solo) return this.piger();
     const fini = v.fin > 0 ? '<p class="note">C’est votre dernier tour.</p>' : '', passer = this.peutPasser();
-    return [`${this.compteurs()}<h1>À vous de jouer</h1><p class="sous">Touchez une carte ou une voie sur l’iPad.</p>${fini}${this.cachees()}${nouvelles(this.recents, this.places)}`,
+    return [`${this.compteurs()}<h1>À vous de jouer${v.fin > 0 ? '<small> : dernier tour</small>' : ''}</h1><p class="sous">Touchez une carte ou une voie sur l’iPad.</p>${fini}${this.cachees()}${nouvelles(this.recents, this.places)}`,
       (passer ? '<button class="or" data-a="passer">Passer mon tour</button>' : `<button class="or" data-a="piger">Piger deux cartes<small>visibles ou au hasard</small></button><button data-a="offre" ${v.trajets ? '' : 'disabled'}>Nouveaux trajets<small>${v.trajets ? '3 au choix' : 'il n’y en a plus'}</small></button>`) + this.tenir()];
   }
   // La main et les trajets, ou le dos des cartes quand ils sont cachés. Le nombre de cartes de chacun est déjà sur l'iPad.
