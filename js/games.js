@@ -12,6 +12,7 @@ export const ALL = [
   { id: 'memoire', name: 'Mémoire', text: 'Paires à trouver · 1 à 4 joueurs', page: 'memoire/', picture: 'memoire/img/carte.webp', folder: true },
   { id: 'dessine', name: 'Dessine et devine', text: 'Mots à dessiner · 2 joueurs et plus', page: 'dessine/', picture: 'dessine/img/carte.webp', folder: true },
   { id: 'devine-le-mot', name: 'Devine le mot', text: 'Mots à faire deviner · 3 joueurs et plus', page: 'devine-le-mot/', picture: 'devine-le-mot/img/carte.webp', folder: true },
+  { id: 'longueur-d-onde', name: 'Longueur d’onde', text: 'Indices et cible cachée · 2 joueurs et plus', page: 'longueur-d-onde/', picture: 'longueur-d-onde/img/carte.webp', folder: true },
   { id: 'bataille-navale', name: 'Bataille navale', text: 'Flottes secrètes · 1 ou 2 joueurs', page: 'bataille-navale/', picture: 'bataille-navale/img/carte.webp', folder: true },
   { id: 'conquete', name: 'Conquête', text: 'SPQR ou Dynastie · 1 à 4 joueurs', page: 'conquete.html', picture: 'img/carte-conquete.webp' },
   { id: 'trains', name: 'Trains du Canada', text: 'D’un océan à l’autre · 1 à 4 joueurs', page: 'trains/', picture: 'img/carte-trains.webp' },
