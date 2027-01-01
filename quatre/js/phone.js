@@ -15,7 +15,7 @@ function draw() {
   const v = view, trouble = gone ? 'Ce code ne marche plus. Visez celui que montre l’iPad.' : !link.on ? 'Connexion…' : here && !here.includes(TABLE) ? 'L’iPad n’est pas connecté.' : !v ? 'Attendez le début de la partie.' : '';
   const on = !!v?.on && !trouble && sent === null; document.documentElement.classList.toggle('shapes', !!v?.shapes); tel.classList.toggle('on', on); tel.classList.toggle('still', !on && !((v?.t.rules.jump || v?.t.give) && !trouble)); name.hidden = !v; say.textContent = trouble || hint || v.say; if (!v) return;
   name.innerHTML = esc(v.name); if (asked && !on && asked.k === 'colour') asked = null;
-  acts.innerHTML = trouble || v.over ? '' : `${v.draw && on ? v.t.drawn !== null ? '<button type="button" data-do="keep">Garder</button>' : `<button type="button" data-do="draw">Piger${v.t.due ? ` ${v.t.due.n}` : ''}</button>` : ''}${v.call ? `<button type="button" class="call" data-do="say">${CALL}</button>` : ''}${v.forgot ? `<button type="button" class="call" data-do="catch">${esc(v.forgot)} a oublié !</button>` : ''}`;
+  acts.innerHTML = trouble || v.over ? '' : asked ? '<button type="button" data-do="back">Retour</button>' : `${v.draw && on ? v.t.drawn !== null ? '<button type="button" data-do="keep">Garder</button>' : `<button type="button" data-do="draw">Piger${v.t.due ? ` ${v.t.due.n}` : ''}</button>` : ''}${v.call ? `<button type="button" class="call" data-do="say">${CALL}</button>` : ''}${v.forgot ? `<button type="button" class="call" data-do="catch">${esc(v.forgot)} a oublié !</button>` : ''}`;
   const list = v.hand.filter(id => id !== sent), W = hand.clientWidth, H = hand.clientHeight, f = fan(list.length, W, H - 16, 200), now = JSON.stringify([list, W, H, asked, v.t.drawn, v.picked, on]); if (now === shown) return; shown = now;
   const added = old.length ? list.filter(id => !old.includes(id)) : []; old = list;
   hand.innerHTML = list.map((id, i) => `<button type="button" data-id="${id}" aria-label="${label(id)}" class="${asked?.id === id || v.picked === id || on && v.t.drawn === id ? 'up' : ''}" style="left:${W / 2 + f.at[i].x - f.w / 2}px;top:${H / 2 + 6 + f.at[i].y - f.w * .7}px;z-index:${i + 1}">${card(id, f.w)}</button>`).join('')
@@ -41,7 +41,7 @@ function go(m) { sent = m.play; asked = null; hint = ''; tell(m); draw(); setTim
 tel.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!view || !link.on) return;
   if (!b) { if (asked) { asked = null; hint = ''; draw(); } return; } const d = b.dataset;
-  if (d.do) { asked = null; b.disabled = true; return tell({ [d.do]: 1 }); }
+  if (d.do === 'back') { asked = null; hint = ''; return draw(); } if (d.do) { asked = null; b.disabled = true; return tell({ [d.do]: 1 }); }
   if (asked && d.colour) return go({ play: asked.id, colour: +d.colour }); if (asked && d.other) return go({ play: asked.id, other: +d.other });
   if (d.id) touch(+d.id, b);
 });

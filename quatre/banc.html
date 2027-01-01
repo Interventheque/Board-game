@@ -3,7 +3,7 @@
 <div id="out">…</div>
 <script>window.issues = []; window.trouble = t => { issues.push(t); out(); }; window.out = () => {};</script>
 <script type="module">
-// Plays whole games with simulated touches, the phones being frames beside the iPad. n, bots, mode=pass, ipad=834x1194, v=maison, target=, moves=, fast=, carte=12 (stops when the player to move holds so many), stop=colour|other|drawn|due|last|give|stuck|see, codes, menu, rules, perte, propre, muet (nothing shown but the result)
+// Plays whole games with simulated touches, the phones being frames beside the iPad. n, bots, mode=pass, ipad=834x1194, v=maison, target=, moves=, fast=, carte=12 (stops when the player to move holds so many), stop=colour|other|drawn|due|last|give|stuck|see, codes, menu, rules, perte, propre, muet (nothing shown but the result), muet=fin (shown once it is over)
 import * as Relay from './banc-relay.js'; import * as R from './js/rules.js'; import { botMove, botGive } from './js/bot.js'; import { SIDES } from '../js/seats.js';
 for (const w of await navigator.serviceWorker?.getRegistrations() ?? []) await w.unregister();   // an old copy would hide the changes
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -81,5 +81,6 @@ let went = false; for (let t = 0; t < 1200 && !went; t += 20) { await nap(20); c
   await nap(900); note += ` ; ${rounds} manche(s), ${secrets} messages secrets vérifiés`; out(); if (q.has('propre')) $('out').remove();
 }
 let since = [0, 0]; function stuck(s) { if (since[0] !== s.n) since = [s.n, Date.now()]; else if (Date.now() - since[1] > 9000) { trouble(`bloqué ${JSON.stringify({ n: s.n, turn: s.turn, due: s.due, drawn: s.drawn, last: s.last })}`); throw 0; } }
+if (q.get('muet') === 'fin') setInterval(() => { if (note || issues.length) setTimeout(() => document.querySelectorAll('iframe').forEach(f => { f.style.visibility = ''; }), 1500); }, 300);
 go().catch(e => { trouble(String(e.stack ?? e)); });
 </script></html>

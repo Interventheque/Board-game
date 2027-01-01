@@ -85,6 +85,7 @@ function draw() {
 // The buttons beside the name, without phones: keep the card just taken, say the word, or notice that somebody forgot it.
 function acts(who, faces) {
   const list = [], find = f => people() === 1 ? f(s, who) && !bot(who) ? who : -1 : s.players.findIndex((p, i) => !p.bot && f(s, i));
+  if (asked && faces) return button('back', 'Retour');
   if (!bot(who) && faces && !show && who === s.turn && s.drawn !== null) list.push(button('keep', 'Garder'));
   const own = find(R.maySay), by = late ? find(R.mayCatch) : -1;
   if (own >= 0 && (faces || s.last)) list.push(button('say', CALL, { cls: 'call', i: own })); if (by >= 0) list.push(button('catch', `${esc(name(s.last.who))} a oublié !`, { cls: 'call', i: by }));
@@ -205,7 +206,7 @@ function robots() {
 function act(t, i) {
   if (t === 'menu') return s.over ? finish() : menu(); if (!s || s.over || joining) return;
   if (t === 'see') { viewer = front(); draw(); return robots(); }
-  if (t === 'say') return doing(i, { say: 1 }); if (t === 'catch') return doing(i, { catch: 1 });
+  if (t === 'back') { asked = null; return draw(); } if (t === 'say') return doing(i, { say: 1 }); if (t === 'catch') return doing(i, { catch: 1 });
   const who = s.phones ? s.turn : plan.who; if (!s.phones && !open_()) return;
   if (t === 'deck') { if (asked) { asked = null; return draw(); } if (!s.phones && !acting(who)) return word(who, `C’est à ${s.players[s.turn].name}.`); if (s.give) return; return doing(s.turn, { draw: 1 }); }
   if (t === 'keep') return doing(who, { keep: 1 }); if (t === 'hand') { asked = null; return doing(who, s.give ? { give: i } : { play: i }); }
