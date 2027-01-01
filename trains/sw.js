@@ -61,7 +61,7 @@ const FICHIERS = {
  "js/billets.js": "987ab2f3e8f0b7bc",
  "js/dessins.js": "a3e936b94a27b47a",
  "js/enregistres.js": "8087661b59ed72f6",
- "js/guide.js": "0fce6785fc9a1dc3",
+ "js/guide.js": "9bb6345fce99843d",
  "js/horsligne.js": "09cc80140cc39544",
  "js/inclinaison.js": "53e39cabcb87de38",
  "js/liaison.js": "71932a95d725708e",
@@ -82,7 +82,7 @@ const FICHIERS = {
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "860ee2d9a4afbce9"
 };
-const VERSION = '1393419e50629f89';
+const VERSION = 'c8cc343076847ceb';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
