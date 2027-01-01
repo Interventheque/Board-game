@@ -22,7 +22,7 @@ let s = null, run = 0;             // run: changes with every game, so that what
 let busy = false, pick = null;     // pick: the card touched, { k: 'hand' | 'stock' | 'row', i }
 let show = null;                   // while a card is on its way: what the screen shows of the piles, and who is still to move
 let seen = false;                  // without phones and with several people: has the player looked at their hand?
-let next = null;                   // a touch made while a card was still moving, answered right after
+let queue = [];                    // touches made while a card was still moving, answered right after
 const me = () => s.players[s.turn], people = () => s.players.filter(p => !p.bot).length, human = () => !!s && !s.over && !me().bot;
 const open_ = () => people() === 1 || seen;     // may the hand be shown on the iPad?
 // Without phones, the big place is for the player to move; one person alone keeps it all the time.
@@ -101,7 +101,7 @@ async function fly(a, b, face, { first, delay = 0, time = FLY } = {}) {
   const turn = ((a.angle - b.angle + 540) % 360) - 180, o = { duration: time, delay, fill: 'both', easing: 'cubic-bezier(.45,.05,.55,.95)' };
   // A card that is turned over changes its face when it stands on its edge.
   if (first) { const [x, y] = el.children; x.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)', offset: .55 }, { transform: 'scaleX(0)' }], { ...o, easing: 'linear' }); y.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(0)', offset: .55 }, { transform: 'scaleX(1)' }], { ...o, easing: 'linear' }); }
-  const m = el.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px) rotate(${turn}deg) scale(${a.w / b.w})` }, { transform: 'none' }], o);
+  const m = el.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px) rotate(${b.angle + turn}deg) scale(${a.w / b.w})` }, { transform: `translate(0px,0px) rotate(${b.angle}deg) scale(1)` }], o);
   try { await Promise.race([m.finished, wait(delay + time + 400)]); } catch {} return el;
 }
 const source = (who, from) => {
@@ -146,8 +146,8 @@ async function discard(i, to) {
   show = { turn: who }; draw(); el?.remove?.(); await wait(380); if (g !== run) return; begins(g);
 }
 // The turn of the next player: their place grows, then they fill their hand.
-async function begins(g) { busy = true; seen = false; show = null; $('toast')?.remove(); let n = 0; if (s.due) { n = R.draw(s); s.due = false; save(); } if (n && plan.pass) show = { fresh: n }; draw(); await wait(s.phones ? 290 : 60); if (g !== run) return; await deal(n, g); if (g !== run) return; done(); }
-function done() { busy = false; show = null; draw(); publish(); const t = next; next = null; if (t && human()) act(t.t, t.i); robots(); }
+async function begins(g) { busy = true; queue = []; seen = false; show = null; $('toast')?.remove(); let n = 0; if (s.due) { n = R.draw(s); s.due = false; save(); } if (n && plan.pass) show = { fresh: n }; draw(); await wait(s.phones ? 290 : 60); if (g !== run) return; await deal(n, g); if (g !== run) return; done(); }
+function done() { busy = false; show = null; draw(); publish(); while (queue.length && human() && !busy) act(...queue.shift()); robots(); }
 async function robots() {
   if (!s || s.over || !me().bot || busy || joining || dlg.open) return; const g = run, n = s.n, all = people() === 0;
   await wait(all ? 200 : 620); if (g !== run || n !== s.n || busy || dlg.open || joining || s.over || !me().bot) return;
@@ -161,9 +161,9 @@ function skip() { if (busy || !R.pass(s)) return; pick = null; s.due = !s.over; 
 // ---- Touches
 function act(t, i) {
   if (t === 'menu') return s.over ? finish() : menu();
-  if (!human() || joining) return; if (t === 'see') { seen = true; draw(); return; } if (t === 'pass') return skip();
+  if (!human() || joining) return; if (t === 'see') { seen = true; queue = []; draw(); return; } if (t === 'pass') return skip();
   if (!s.phones && !open_()) return;
-  if (busy) { next = { t, i }; return; }
+  if (busy) { if (queue.length < 3) queue.push([t, i]); return; }
   const from = { k: t, i };
   if (t === 'pile') {
     if (!pick) return toast(s.phones ? 'Touchez d’abord une de vos cartes.' : 'Touchez d’abord une carte.');
@@ -230,7 +230,7 @@ function phoneChanged() {
 // The first hand is dealt on the screen once everyone is there.
 function opening() { const g = run, n = me().hand.length; s.fresh = false; save(); busy = true; show = { fresh: n }; draw(); wait(350).then(() => g === run && deal(n, g)).then(() => g === run && done()); }
 function start() {
-  run++; busy = false; pick = show = next = null; seen = false; joining = false; sheet.hidden = true; sheet.innerHTML = ''; for (const el of board.querySelectorAll('.fly, #toast')) el.remove();
+  run++; busy = false; pick = show = null; queue = []; seen = false; joining = false; sheet.hidden = true; sheet.innerHTML = ''; for (const el of board.querySelectorAll('.fly, #toast')) el.remove();
   if (s.due) { R.draw(s); s.due = false; } dlg.close(); draw(); awake();
   if (s.phones) { table ??= new Table(took, phoneChanged); publish(); if (missing().length) return join(); } else { table?.close(); table = null; }
   s.fresh ? opening() : robots();
