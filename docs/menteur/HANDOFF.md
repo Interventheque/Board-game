@@ -1,6 +1,6 @@
 # Menteur (Perudo style): where the work stands
 
-Made on the branch `claude/menteur`. On January 1, 2027, Jay wrote: "Publish them when your testing is done". The way back is the last commit of main before this game's merge (b5847b7, or the Uno style game if it came first).
+Made on the branch `claude/menteur`. On January 1, 2027, Jay wrote: "Publish them when your testing is done". The way back is the last commit of main before this game's merge (3c5471a, or the Uno style game if it came first).
 
 ## Jay's decisions
 - Dice secret on each phone, the count on the iPad. Jay found the centre of the iPad crowded, so with phones the bid is made on the player's own phone, and the iPad shows only the last bid, whose turn it is and the dice in play. On the phone and without phones, in two moments: raise or doubt, then the number and how many. Classic rules by default; two options when the game is created: "Exact !" and showing dice to roll the others again.
