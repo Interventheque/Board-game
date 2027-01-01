@@ -17,8 +17,7 @@ import { qr } from './qr.js';
 import { W } from './world.js';
 export const BOARD = 3;   // the side of the device that shows the map of a table game
 const API = new URL('../api/', import.meta.url), KEYS = 'spqr-en-ligne';
-let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal', crew = { sides: ['human', 'human', 'neutral'], levels: ['normal', 'normal', 'normal'] };
-try { const o = JSON.parse(localStorage.getItem('spqr-table')); if (o?.sides?.length === 3 && o?.levels?.length === 3) crew = o; } catch {}
+let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal';
 
 // Keys of the seats this device holds, newest first: [{ code, token }]
 const keys = () => { try { const l = JSON.parse(localStorage.getItem(KEYS)); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -163,25 +162,15 @@ const nameField = () => `<h3>Votre nom</h3><input type="text" id="me" maxlength=
 const readName = () => { name = document.getElementById('me')?.value.trim() ?? name; };
 const LEVELS = { easy: 'Facile', normal: 'Normal' };
 const THIRD = { human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'], bot: ['Robot', 'Deux joueurs contre un robot.'], neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'] };
-const tableHelp = 'Posez cet iPad à plat au milieu de la table : il montre seulement la carte. Chaque joueur prend son téléphone, avec ses boutons et ses cartes.';
-// Who plays around the table: one person is enough, robots or the Neutres take the other sides.
-function showTable() {
-  const kinds = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' }, people = crew.sides.filter(x => x === 'human').length;
-  const seg = list => `<div class="seg">${list.map(([data, on, title, off]) => `<button ${data} aria-pressed="${on}" ${off ? 'disabled' : ''}>${title}</button>`).join('')}</div>`;
-  ui.open(`<h2>Mode table</h2><p>${tableHelp} Jeu : <b>${W.name}</b>.</p><h3>Qui joue ?</h3><ul class="folk crew">${crew.sides.map((kind, side) => `<li>${ui.badge(side)}<span>${seg(Object.entries(kinds).filter(([k]) => k !== 'neutral' || side === 2).map(([k, title]) => [`data-side="${side}" data-kind="${k}"`, k === kind, title, kind === 'human' && k !== 'human' && people === 1]))}</span>${kind === 'bot' ? seg(Object.entries(LEVELS).map(([k, title]) => [`data-side="${side}" data-level="${k}"`, crew.levels[side] === k, title])) : ''}</li>`).join('')}</ul>
-    <p>${people === 1 ? 'Vous jouez seul. Il faut un seul téléphone.' : `${people} joueurs, chacun avec son téléphone.`}</p>
-    <div class="row"><button class="gold" data-do="create" style="flex:1">Préparer la table</button></div><div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
-    if (d.kind) crew.sides[+d.side] = d.kind;
-    if (d.level) crew.levels[+d.side] = d.level;
-    if (d.kind || d.level) { try { localStorage.setItem('spqr-table', JSON.stringify(crew)); } catch {} return showTable(); }
-    if (d.do === 'back') return ui.leave();
-    b.disabled = true;
-    const r = await call('parties', { ...crew, ...ui.choice(), table: true });
-    r.error ? trouble(r.error, showTable) : enter(r.code, r.token);
-  }, true);
+const tableHelp = 'Posez cet iPad à plat au milieu de la table : il montre seulement la carte.';
+// Who plays was chosen on the first screen: the table is set at once. Online a robot is at most Normal.
+export async function startTable({ sides, levels }) {
+  ui.open('<h2>Mode table</h2><p>La table se prépare…</p><div class="row"><button data-do="quit">Quitter</button></div>', quit, true);
+  const r = await call('parties', { sides, levels, ...ui.choice(), table: true });
+  if (!document.querySelector('#dlg[open] [data-do=quit]')) return;   // left meanwhile
+  r.error ? trouble(r.error, ui.leave) : enter(r.code, r.token);
 }
-export function showOnline(table = false) {
-  if (table) return showTable();
+export function showOnline() {
   const typed = document.getElementById('code')?.value ?? '';
   ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes. Jeu : <b>${W.name}</b>.</p>${nameField()}
     <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
@@ -237,7 +226,7 @@ function lobby() {
   const { code, seats, side } = game;
   const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVELS[game.levels?.[i] ?? game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
   if (side === BOARD && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
-  if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><div class="table-lobby">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
+  if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><p>${tableHelp}</p><div class="table-lobby" style="margin-top:14px">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
     <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), `Partie de ${W.name}`, b) : quit(d), true);
   // Someone reading the guide goes on reading while the others arrive.
   if (game.table && document.querySelector('#dlg[open] .learn')) return;

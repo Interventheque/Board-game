@@ -1079,7 +1079,7 @@ function showStart() {
     return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
       kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${COLOURS[side]}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
       seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
-      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
+      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : `Camp ${PLAIN[side].toLowerCase()}` : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
   const north = (id, title, text) => `<button data-north="${id}" aria-pressed="${wish.map === id}"><b>${title}</b><span>${text}</span></button>`;
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
@@ -1087,8 +1087,10 @@ function showStart() {
   const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
     <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2>${online.available() ? '<a class="other" href="trains/"><i></i><span><b>Trains du Canada</b>Autre jeu · mode table · 2 à 4 joueurs</span></a>' : ''}<div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
-    <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
-    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
+      online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : ''}</div>${
+      online.available() && wish.sides.some((k, i) => k === 'bot' && wish.levels[i] === 'hard') ? '<p class="fine">En mode table, un robot Difficile joue au niveau Normal.</p>' : ''}
+    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options && gameOf(wish.map) === 'china' ? `<h3>Le Nord de la Chine</h3><div class="opts">${north('china', 'Une grande région', 'Hebei : 8 provinces, +5')}${north('china-2', 'Deux régions', 'Youzhou +2 et Jizhou +3, 4 provinces chacune')}</div>` : ''}
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
@@ -1107,7 +1109,7 @@ function showStart() {
     if (d.do === 'learn') return learn(ui, showStart);
     if (d.do === 'rules') return showRules(showStart);
     if (d.do === 'online') return online.showOnline();
-    if (d.do === 'table') return online.showOnline(true);
+    if (d.do === 'table') return online.startTable(wish);
     if (d.do === 'rejoin') return online.resume();
     choosing = false; stopScene(); held = lookAt = null; from = to = battle = null; note = ''; hidden = new Set(); fast = false; news = []; keep = 1;
     if (d.do === 'resume') { s = old.s; names = old.names; news = old.news ?? []; stats = old.stats ?? blank(s.round); dlg.close(); return draw(); }

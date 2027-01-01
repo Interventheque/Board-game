@@ -26,7 +26,7 @@ Ensuite, chaque changement ajouté à la branche `main` sur GitHub est mis en li
 
 Un iPad à plat sur la table montre la carte. Chaque joueur a son téléphone ou son iPad devant lui.
 
-1. Sur l'iPad de la table : **Mode table**. Choisir qui joue (une seule personne suffit, avec des robots), puis **Préparer la table**. Un code QR apparaît.
+1. Sur l'iPad de la table, dans « Nouvelle partie » : choisir qui joue (une seule personne suffit, avec des robots), puis **Commencer en mode table**. Un code QR apparaît.
 2. Chaque joueur ouvre l'appareil photo, vise le code et entre son nom. Deux joueurs peuvent partager un téléphone : **Ajouter un joueur sur ce téléphone**.
 3. Sur l'iPad, chacun touche sa place autour de la table. La partie commence.
 

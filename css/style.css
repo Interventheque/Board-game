@@ -163,11 +163,12 @@ dialog .resume { display: flex; flex-wrap: wrap; align-items: center; justify-co
 .player input[type=text], .player .who > b { font-size: 19px; font-weight: 700; text-align: center; min-height: 44px; display: grid; place-items: center; }
 .player .seg button { flex: 1 1 0; padding: 6px 2px; } .player .seg + .seg button { font-size: 15px; min-height: 40px; }
 .player .who > span { min-height: 40px; display: grid; place-items: center; font-size: 15px; color: #6b5546; }
-dialog .start { width: 100%; min-height: 58px; margin-top: 16px; font-size: 22px; border-radius: 9px; }
+dialog .start { flex: 1 1 0; min-height: 62px; font-size: 22px; line-height: 1.15; border-radius: 9px; } .start small { display: block; margin-top: 3px; font-size: 15px; font-weight: 500; opacity: .85; }
+.starts { display: flex; gap: 12px; margin-top: 16px; } .fine { margin-top: 8px; text-align: center; font-size: 15px; color: #6b5546; }
 .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } dialog .more button { flex: 1 1 0; font-size: 16px; padding-inline: 6px; } dialog .more button[aria-expanded=true] { background: #ead9b4; }
 @media (max-width: 700px) {
   .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; border: 0; border-right: 2px solid var(--edge); }
-  .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; }
+  .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; } .starts { flex-direction: column; gap: 8px; }
 }
 .seg { display: flex; }
 dialog .seg button { border-radius: 0; margin-left: -1.5px; font-size: 16px; padding: 6px 11px; }
@@ -337,7 +338,6 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 /* Around a table: who plays, and which seats a robot holds. */
 .folk { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
 .folk li { display: flex; align-items: center; gap: 12px; } .folk svg { width: 34px; height: 34px; flex: none; } .folk span { flex: 1; } .folk b { display: block; }
-.crew .seg { margin: 0; } .crew li { flex-wrap: wrap; min-height: 48px; }
 #say button { pointer-events: auto; margin-top: 10px; width: 100%; min-height: 46px; } .folk button { flex: none; }
 @media (max-width: 560px) { .folk li { flex-wrap: wrap; } }
 /* An iPad held upright, or a map turned across the screen, shows more land than was painted: its mirror goes on, off the lit map. */
