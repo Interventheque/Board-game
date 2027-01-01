@@ -1,0 +1,14 @@
+/* La bonne année : le style de Devine le mot (devine.css) et de L'imposteur (imposteur.css). Ici, l'événement, les chiffres de l'année et les thèmes à cocher. */
+.compte { text-align: right; }
+.texte { width: 100%; display: grid; justify-items: center; gap: 14px; } .texte small { font-size: 24px; } .phrase { max-width: 84%; font-family: "Alegreya Sans", Optima, sans-serif; font-variant: normal; font-weight: 800; line-height: 1.05; text-wrap: balance; text-shadow: 0 2px 5px color-mix(in srgb, var(--j) 55%, #000a); }
+.montre .titre h1 { font-family: "Alegreya Sans", Optima, sans-serif; font-variant: normal; font-weight: 800; text-wrap: balance; line-height: 1.1; }
+.annee { flex: 1.3 1 0; min-height: 90px; max-height: 260px; display: flex; justify-content: center; gap: 14px; } .annee > div { flex: 0 1 170px; display: grid; place-items: center; container-type: size; color: var(--sur); animation: chiffre .38s calc(var(--k) * 160ms) cubic-bezier(.2,1.4,.4,1) both; } .annee b { z-index: 1; font-size: min(86cqh, 120cqw); line-height: 1; font-weight: 800; }
+@keyframes chiffre { from { transform: translateY(-30px) scale(.7); opacity: 0; } }
+.montre .choix { grid-auto-rows: minmax(60px, 120px); align-content: center; }
+.gros.pile { flex: 0 1 44%; } .pile[aria-pressed=true] { background: #1fa574; color: #fff; }
+.haute { align-items: start; } .haute h3 { padding-top: 14px; } .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } dialog .themes button { justify-content: flex-start; text-align: left; gap: 10px; padding: 6px 12px; font-size: 17px; line-height: 1.1; }
+.themes i { flex: none; width: 24px; height: 24px; border-radius: 7px; box-shadow: inset 0 0 0 2px #5b6875; } .themes [aria-checked=true] i { box-shadow: none; background: #1fa574 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4 8-9'/%3E%3C/svg%3E"); }
+dialog .go:disabled { opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .annee > div { animation: none; } }
+@media (max-width: 560px) { .texte small { font-size: 18px; } .annee { gap: 8px; } .gros.pile { font-size: 19px; } .question .boutons { flex-wrap: wrap; } .question .gros.passe { flex: 1 1 40%; min-height: 58px; } .question .gros:not(.passe) { flex: 1 1 100%; } .montre .choix { grid-auto-rows: minmax(52px, 90px); } dialog .themes button { font-size: 15px; padding: 5px 8px; gap: 7px; } }
+@media (max-height: 500px) and (orientation: landscape) { .texte { gap: 5px; } .texte small { font-size: 16px; } .annee { min-height: 56px; } .annee > div { flex-basis: 74px; } .montre .titre:nth-child(3) { display: none; } .montre .choix { grid-auto-rows: minmax(42px, 1fr); } .montre .choix button { min-height: 42px; } }
