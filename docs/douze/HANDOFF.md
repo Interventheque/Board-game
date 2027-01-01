@@ -1,6 +1,6 @@
 # Douze (Skip-Bo style): where the work stands
 
-Branch `claude/project-thread-kpm1su`, started from main 7c8b6a2. **Jay has not approved publishing.** The way back is 7c8b6a2, or the last commit of main before the merge.
+Online since January 1, 2027 (765c12c, with Sept).
 
 ## Jay's decisions
 - Table mode: shared piles and every player's piles on the iPad, the secret hand on each player's phone, sideways or upright. Touch a card, then a pile on the iPad.
@@ -23,7 +23,7 @@ Both modes, robots (two levels), menu, saved game, codes to scan, lost phone, ho
 Real phones and a real iPad, Safari, the sound by ear, the live connection at the test address (the browser used there cannot open WebSockets).
 
 ## The bench
-`tools/douze/`: copy `banc.html`, `banc-page.html`, `banc-page.js` and `banc-art.html` to `douze/`, and `server/relay.js` to `douze/banc-relay.js`, push, then open `douze/banc?n=3&fast=8` at the test address. `mode=pass`, `bots=`, `ipad=834x1194`, `moves=`, `held`, `codes`, `menu`, `perte` (lost phone), `offline`. Remove them from `douze/` before delivery. `banc-art?q=carte` and `?q=icone` draw the pictures of the home page.
+`tools/douze/`: copy `banc.html`, `banc-page.html` and `banc-page.js` to `douze/`, and `server/relay.js` to `douze/banc-relay.js`, push, then open `douze/banc?n=3&fast=8` at the test address. `mode=pass`, `bots=`, `ipad=834x1194`, `moves=`, `held`, `codes`, `menu`, `perte` (lost phone), `offline`. Remove them from `douze/` before delivery. `images.html` draws the picture of the home page and the icon.
 
 ## Merging with Sept
 Both branches add a name to the same line of `wrangler.jsonc` and of `tests/offline.test.js`: keep both names. `js/cards.js` and `css/cards.css` are the same file on both branches.
