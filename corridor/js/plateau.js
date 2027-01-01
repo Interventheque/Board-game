@@ -21,4 +21,4 @@ export function fond(s) {
 }
 export const point = (l, c, i) => { const [x, y] = centre(l, c); return `<circle cx="${x}" cy="${y}" r="15" fill="${COULEURS[i]}" stroke="#fff" stroke-width="6"/>`; };
 export function pion(l, c, i, plus = '') { const [x, y] = centre(l, c);
-  return `<g transform="translate(${x} ${y})" ${plus}><g filter="url(#ombre)"><circle r="29" fill="${SOMBRES[i]}"/><circle r="29" cy="-4" fill="url(#pion${i})"/><circle r="12" cy="-4" fill="none" stroke="#fff" stroke-width="4" opacity=".85"/></g></g>`; }
+  return `<g style="transform:translate(${x}px,${y}px)" ${plus}><g filter="url(#ombre)"><circle r="29" fill="${SOMBRES[i]}"/><circle r="29" cy="-4" fill="url(#pion${i})"/><circle r="12" cy="-4" fill="none" stroke="#fff" stroke-width="4" opacity=".85"/></g></g>`; }

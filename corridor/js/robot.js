@@ -26,6 +26,6 @@ export function choisir(s, niveau = 'normal', hasard = Math.random) {
     return { coup, t, v: valeur(t, j) + hasard() * BRUIT[niveau] + (coup.type === 'pas' && coup.l === but[0] && coup.c === but[1] ? .2 : 0) }; }).sort((a, b) => b.v - a.v);
   // Le difficile garde ses meilleures idées et joue la suite dans sa tête : la réponse de chacun, puis son propre coup suivant.
   if (niveau === 'difficile') { idees.length = Math.min(idees.length, 8);
-    for (const i of idees) { let t = i.t; for (let n = 0; n < s.joueurs.length && t.gagnant === null; n++) { const r = choisir(t, 'normal', () => 0); if (!r) break; t = jouer(t, r); } i.v = valeur(t, j) + i.v * .1; } }
-  return idees.sort((a, b) => b.v - a.v)[0]?.coup ?? null;
+    for (const i of idees) { let t = i.t; for (let n = 0; n < s.joueurs.length && t.gagnant === null; n++) { t = jouer(t, choisir(t, 'normal', () => 0)); } i.v = valeur(t, j) + i.v * .1; } }
+  return idees.sort((a, b) => b.v - a.v)[0]?.coup ?? { type: 'passe' };
 }

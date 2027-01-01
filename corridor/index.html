@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Corridor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jeux de société">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b232c">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../img/tab.png">
+<link rel="apple-touch-icon" href="../img/app.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="css/corridor.css">
+</head>
+<body>
+<main>
+  <svg id="plateau" role="application" aria-label="Plateau de Corridor, 9 cases sur 9"></svg>
+  <section id="panneau" aria-label="Partie en cours">
+    <header><h1>Corridor</h1><button id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16"/></svg></button></header>
+    <div id="joueurs"></div>
+    <p id="message" aria-live="polite"></p>
+    <div id="reserve" aria-label="Glisser un mur sur le plateau"></div>
+    <button id="tourner">Tourner le mur</button>
+    <button id="valider">Jouer</button>
+  </section>
+</main>
+<dialog id="fenetre"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

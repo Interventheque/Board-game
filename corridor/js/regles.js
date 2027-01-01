@@ -53,13 +53,15 @@ export function refus(s, m) {
   for (const [l, c] of bords(m)) f.add(cle(m.sens, l, c));
   return s.joueurs.every((_, j) => chemin(s, j, f)) ? '' : 'enferme';
 }
-// Un coup : { type: 'pas', l, c } ou { type: 'mur', sens, l, c }. Rend la partie d'après, sans changer l'ancienne.
+// Un coup : { type: 'pas', l, c }, { type: 'mur', sens, l, c }, ou { type: 'passe' } quand le pion est coincé entre les autres. Rend la partie d'après, sans changer l'ancienne.
 export function jouer(s, coup) {
   if (s.gagnant !== null) throw new Error('fini');
   const t = structuredClone(s), moi = t.joueurs[t.tour];
   if (coup.type === 'pas') {
     if (!destinations(s).some(([l, c]) => l === coup.l && c === coup.c)) throw new Error('pas');
     moi.l = coup.l; moi.c = coup.c; if (arrive(moi.cote, moi.l, moi.c)) t.gagnant = t.tour;
+  } else if (coup.type === 'passe') {
+    if (destinations(s).length) throw new Error('passe');
   } else {
     const non = refus(s, coup); if (non) throw new Error(non);
     moi.murs--; t.murs.push({ sens: coup.sens, l: coup.l, c: coup.c, par: t.tour });

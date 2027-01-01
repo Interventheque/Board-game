@@ -45,3 +45,8 @@ test('les robots finissent leurs parties avec des coups permis', () => {
   let x = 5; const hasard = () => (x = x * 16807 % 2147483647) / 2147483647;
   for (const n of [2, 3, 4]) for (const niveau of ['facile', 'normal', 'difficile']) { let s = nouvelle({ joueurs: n }); while (s.gagnant === null) { s = jouer(s, choisir(s, niveau, hasard)); assert.ok(s.coups < 400); } }
 });
+test('un pion coincé passe son tour, et seulement lui', () => {
+  const s = pose(place(nouvelle({ joueurs: 4 }), [8, 0], [7, 0], [6, 0], [0, 8]), v(7, 0)); s.joueurs[0].murs = 0;
+  assert.deepEqual(destinations(s), []); assert.deepEqual(choisir(s), { type: 'passe' }); assert.equal(jouer(s, { type: 'passe' }).tour, 1);
+  assert.throws(() => jouer(nouvelle(), { type: 'passe' }));
+});
