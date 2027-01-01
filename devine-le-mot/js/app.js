@@ -1,5 +1,5 @@
 // L'écran de Devine le mot : une tablette qu'on se passe. Une grande tuile de verre (js/glass.js) montre le mot, dans la couleur de l'équipe qui joue.
-import { MOTS } from './mots.js';
+import { mots } from './mots.js';
 import { MOINS, NOMBRES, PLUS, TEMPS, combien, commencer, corriger, devineurs, entrer, finTemps, gagnants, mot, nouvelle, passer, suivant, tirer, totaux, trouver, trouves, valable, valider } from './regles.js';
 import * as son from './son.js';
 import { slab } from '../../js/glass.js';
@@ -11,7 +11,7 @@ const COULEURS = ['#e8352c', '#2266cf', '#ffb01f', '#1fa574', '#8a4fd0', '#f0742
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), calme = matchMedia('(prefers-reduced-motion: reduce)').matches, des = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) ?? {}; } catch { return {}; } };
 const ancien = lire();
-let voeu = { manches: 3, mime: 0, mots: 30, temps: 30, equipes: 1, nEquipes: 2, nSeuls: 3, conduit: -1, noms: [], son: 100, ...ancien.voeu }, servis = ancien.servis ?? []; voeu.son = level(voeu.son); son.regler(voeu.son);
+let voeu = { manches: 3, mime: 0, mots: 30, temps: 30, niveau: 'melange', equipes: 1, nEquipes: 2, nSeuls: 3, conduit: -1, noms: [], son: 100, ...ancien.voeu }, servis = ancien.servis ?? []; voeu.son = level(voeu.son); son.regler(voeu.son);
 let s = null, noms = [], premier = 0, duree = 30, reste = 0, fin = 0, pause = false, dite = 0;   // reste : les ms qui restent quand le temps est arrêté ; fin : l'heure où il finit quand il coule
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ voeu, servis, partie: s && { s, noms, premier, duree, reste: coule() ? fin - performance.now() : reste } })); } catch { /* navigation privée */ } };
 const coule = () => s?.phase === 'parle' && !pause;
@@ -87,7 +87,7 @@ const AGIR = {
 };
 scene.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled || fen.open || performance.now() < muet) return; AGIR[b.dataset.do](b.dataset); garder(); });
 function lancer() {
-  const t = tirer(MOTS, voeu.mots, servis), nombre = voeu.equipes ? voeu.nEquipes : voeu.nSeuls; servis = t.servis; duree = voeu.temps; pause = false; reste = 0;
+  const t = tirer(mots(voeu.niveau), voeu.mots, servis), nombre = voeu.equipes ? voeu.nEquipes : voeu.nSeuls; servis = t.servis; duree = voeu.temps; pause = false; reste = 0;
   s = nouvelle({ mots: t.mots, manches: voeu.manches, mime: !!voeu.mime, equipes: !!voeu.equipes, nombre, conduit: voeu.conduit < nombre ? voeu.conduit : -1, premier }); garder(); fen.close(); dessiner();
 }
 $('outils').innerHTML = `<button type="button" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>${PLEIN}`;
@@ -97,7 +97,7 @@ $('outils').addEventListener('click', e => { if (e.target.closest('[data-menu]')
 function ouvrir(html, agir, fermable = true) { fen.innerHTML = html; fen.dataset.fermable = fermable ? 'oui' : ''; fen.onclick = e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) agir(b.dataset); }; if (!fen.open) { fen.showModal(); fen.scrollTop = 0; } }
 fen.addEventListener('cancel', e => { e.preventDefault(); if (fen.dataset.fermable) fen.close(); });
 const seg = (cle, liste) => `<div class="seg" role="group">${liste.map(([v, t]) => `<button data-do="choix" data-cle="${cle}" data-v="${v}" aria-pressed="${voeu[cle] === v}">${t}</button>`).join('')}</div>`, VOLUME = () => `<div class="volume"><b>Sons</b>${seg('son', STEPS.map(v => [v, `${v} %`]))}</div>`;
-const choix = d => { voeu[d.cle] = +d.v; if (d.cle === 'son') { son.regler(voeu.son); son.trouve(); } garder(); };
+const choix = d => { voeu[d.cle] = d.cle === 'niveau' ? d.v : +d.v; if (d.cle === 'son') { son.regler(voeu.son); son.trouve(); } garder(); };
 let fausse = !s;   // derrière la première fenêtre, une partie qu'on ne joue pas
 const ROUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M3.500 10.500 9.500 11.500M20.500 10.500 14.500 11.500M12 14.500V21"/></g></svg>';
 function debut() {
@@ -106,6 +106,7 @@ function debut() {
     <div class="ligne"><h3>Partie</h3>${seg('manches', [[3, '3 manches'], [1, 'Rapide, manche 1']])}</div>
     ${voeu.manches === 3 ? `<div class="ligne"><h3>3e manche</h3>${seg('mime', TROIS)}</div>` : ''}
     <div class="ligne"><h3>Mots</h3>${seg('mots', NOMBRES.map(v => [v, v]))}</div>
+    <div class="ligne"><h3>Difficulté</h3>${seg('niveau', [['facile', 'Facile'], ['moyen', 'Moyen'], ['difficile', 'Difficile'], ['melange', 'Mélangé']])}</div>
     <div class="ligne"><h3>Temps</h3>${seg('temps', TEMPS.map(v => [v, `${v} s`]))}</div>
     <div class="ligne"><h3>Jouer</h3>${seg('equipes', [[1, 'En équipes'], [0, 'Chacun pour soi']])}</div>
     <div class="ligne"><h3>${E ? 'Équipes' : 'Joueurs'}</h3>${seg(cle, suite(MOINS[quoi], PLUS[quoi]))}</div>
@@ -128,7 +129,7 @@ function resultat() {
   ouvrir(`<h2>${titre}</h2>${tableau()}<div class="stack"><button class="go" data-do="encore">Rejouer avec d’autres mots</button><button data-do="debut">Changer la partie</button><a class="button" href="../">← Jeux de société</a></div>`, d => { if (d.do === 'encore') { premier = (premier + 1) % combien(s); lancer(); } else debut(); }, false);
 }
 
-if (!s) s = nouvelle({ mots: MOTS.slice(0, 30) });
+if (!s) s = nouvelle({ mots: mots('facile').slice(0, 30) });
 let attente = 0; addEventListener('resize', () => { cancelAnimationFrame(attente); attente = requestAnimationFrame(mesurer); });
 dessiner(); document.fonts?.ready.then(mesurer);
 debut();
