@@ -32,7 +32,6 @@ export default {
     if (!R.CODE.test(code)) return json({ error: 'unknown' }, 404);
     const room = env.PARTIES.getByName(code);
     if (more === 'ws') return request.headers.get('upgrade') === 'websocket' ? room.fetch(request) : json({ error: 'notFound' }, 426);
-    if (more === 'pont' && post) { const b = await body(request); return json(await room.pont(b.id, b.dire, b.fin)); }   // ESSAI
     const answer = more === 'place' && post ? await room.redeem((await body(request)).key) : more === 'rejoindre' && post ? await room.join((await body(request)).name) : !more ? await room.info() : { error: 'notFound' };
     return json(answer, answer.error ? answer.error === 'full' ? 409 : 404 : 200);
   },
@@ -85,22 +84,6 @@ export class Partie extends DurableObject {
     const empty = [0, 1, 2, R.BOARD].map(side => structuredClone(R.snapshot(this.room, side))), steps = R.deal(this.room);
     this.save();
     this.everyone(side => empty[side]); this.show(steps);
-  }
-
-  // ESSAI : un navigateur de test sans WebSocket passe par de petites requêtes.
-  async pont(id, dire = [], fin) {
-    this.ponts ??= new Map(); let x = this.ponts.get(id);
-    if (!id) {
-      const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); client.accept();
-      id = crypto.randomUUID(); x = { client, lus: [], ferme: null }; this.ponts.set(id, x);
-      client.addEventListener('message', e => { x.lus.push(e.data); x.reveil?.(); }); client.addEventListener('close', e => { x.ferme = [e.code, e.reason]; x.reveil?.(); });
-      return { id };
-    }
-    if (!x) return { ferme: [1006, ''] };
-    for (const m of dire) x.client.send(m);
-    if (fin) { x.client.close(1000); this.ponts.delete(id); return {}; }
-    if (!dire.length && !x.lus.length && !x.ferme) await new Promise(r => { x.reveil = r; setTimeout(r, 8000); });
-    return { lus: x.lus.splice(0), ferme: x.ferme };
   }
 
   // ---------- connections

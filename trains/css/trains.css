@@ -94,3 +94,4 @@ dialog .mini { width: 100%; border-radius: 10px; margin: 4px 0 10px; display: bl
 @media (prefers-reduced-motion: reduce) { .cote { animation: none; } }
 .offre.serre { gap: 7px; } .offre.serre .mini { width: 31%; } .offre.serre .billet { border-width: 3px; } .offre.serre .billet span { grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; font-size: 17px; line-height: 1.2; } .offre.serre .billet em { grid-area: 1 / 2 / 3; text-align: center; font-size: 24px; line-height: 1; } .offre.serre .billet small { display: block; }
 .trajet.rate u { background: #a3181d; border-color: #a3181d; color: #fff; font-weight: 900; font-size: 15px; }
+.grille { display: grid; grid-template-columns: 1fr 1fr; } .grille .or { grid-column: 1 / -1; } .gens + p { margin-top: 12px; }
