@@ -88,16 +88,18 @@ in vec3 at; in vec3 out3; uniform mat3 lie; uniform vec3 pos; uniform float size
 void main() { local = at; flatN = out3; vec3 w = lie * at * size + pos; world = w;
   float near = w.z * eye.x - w.y * eye.y, s = 1. / (1. - near / eye.z); vec2 p = vec2(w.x, w.y * eye.x + w.z * eye.y) * s;
   p = mat2(view.z, view.w, -view.w, view.z) * p; gl_Position = vec4(p * view.xy, -near * .04, 1.); }`, `#version 300 es
-precision highp float; in vec3 local; in vec3 flatN; in vec3 world; uniform mat3 lie; uniform vec3 paint; uniform vec3 pip; uniform vec3 light; uniform vec3 eye; uniform float alpha; out vec4 colour;
+precision highp float; in vec3 local; in vec3 flatN; in vec3 world; uniform mat3 lie; uniform vec3 paint; uniform vec3 pip; uniform vec3 light; uniform vec3 eye; uniform float alpha; uniform float star; out vec4 colour;
 float dots(vec2 u, int n, out vec2 away) { float best = 9.; away = vec2(0.); const float g = .235;
   for (int i = 0; i < 7; i++) { bool on = i == 0 ? (n % 2 == 1) : i < 3 ? n > 1 : i < 5 ? n > 3 : n == 6;
     vec2 c = i == 0 ? vec2(0.) : i == 1 ? vec2(-g, g) : i == 2 ? vec2(g, -g) : i == 3 ? vec2(g, g) : i == 4 ? vec2(-g, -g) : i == 5 ? vec2(-g, 0.) : vec2(g, 0.);
     float d = length(u - c); if (on && d < best) { best = d; away = u - c; } } return best; }
+// A star with five points instead of the single dot, for the games where 1 is a joker.
+float starry(vec2 p) { const vec2 a = vec2(.809017, -.587785), b = vec2(-.809017, -.587785); const float r = .33, f = .46; p.x = abs(p.x); p -= 2. * max(dot(a, p), 0.) * a; p -= 2. * max(dot(b, p), 0.) * b; p.x = abs(p.x); p.y -= r; vec2 e = f * vec2(-a.y, a.x) - vec2(0., 1.); float h = clamp(dot(p, e) / dot(e, e), 0., r); return length(p - e * h) * sign(p.y * e.x - p.x * e.y); }
 void main() { vec3 a = abs(local); vec3 n = normalize(flatN), t1, t2; vec2 u; int k;
   if (a.z > a.x && a.z > a.y) { k = local.z > 0. ? 1 : 6; u = local.xy; t1 = vec3(1, 0, 0); t2 = vec3(0, 1, 0); }
   else if (a.y > a.x) { k = local.y > 0. ? 2 : 5; u = local.xz; t1 = vec3(1, 0, 0); t2 = vec3(0, 0, 1); }
   else { k = local.x > 0. ? 3 : 4; u = local.yz; t1 = vec3(0, 1, 0); t2 = vec3(0, 0, 1); }
-  vec2 away; float r = k == 1 ? .115 : .088, d = dots(u, k, away), soft = fwidth(d), in1 = 1. - smoothstep(r - soft, r + soft, d);
+  vec2 away; float r = k == 1 ? .115 : .088, d = dots(u, k, away); if (k == 1 && star > .5) { d = starry(u) + r; away = vec2(0.); } float soft = fwidth(d), in1 = 1. - smoothstep(r - soft, r + soft, d);
   n = normalize(n + in1 * (away.x * t1 + away.y * t2) / r * .75); n = normalize(lie * n);
   vec3 base = mix(paint, pip, in1); base *= base; vec3 look = normalize(vec3(0., -eye.y, eye.x)), h = normalize(light + look);
   float lit = max(0., dot(n, light)), sky = .5 + .5 * n.z, low = smoothstep(-.1, .75, world.z), rim = pow(1. - max(0., dot(n, look)), 4.);
@@ -165,7 +167,7 @@ export function paint(o, list, alpha = 1) {
     gl.uniform3fv(ground.edge, outline(q)); gl.uniform1f(ground.blur, blur); gl.uniform1f(ground.alpha, .5 / (1 + high * .5) * alpha * d.alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform2f(ground.yaw, Math.cos(d.yaw ?? 0), Math.sin(d.yaw ?? 0)); gl.uniform4f(ground.box, d.p[0] - 1, d.p[1] - 1, d.p[0] + 1, d.p[1] + 1); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
-  common(die); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(die.light, ...light.map(x => x / Math.hypot(...light)));
+  common(die); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(die.light, ...light.map(x => x / Math.hypot(...light))); gl.uniform1f(die.star, o.star ? 1 : 0);
   for (const d of list) {
     const q = mul(d.q, d.names), m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap(v => turn(q, v)), k = o.colours[d.side];
     gl.uniformMatrix3fv(die.lie, false, m); gl.uniform3f(die.pos, ...d.p); gl.uniform1f(die.size, d.scale); gl.uniform3f(die.paint, ...k.paint); gl.uniform3f(die.pip, ...k.pip); gl.uniform1f(die.alpha, alpha * d.alpha);

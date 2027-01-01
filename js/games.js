@@ -12,6 +12,7 @@ export const ALL = [
   { id: 'memoire', name: 'Mémoire', text: 'Paires à trouver · 1 à 4 joueurs', page: 'memoire/', picture: 'memoire/img/carte.webp', folder: true },
   { id: 'sept', name: 'Sept', text: 'Cartes à retourner · 3 à 6 joueurs', page: 'sept/', picture: 'sept/img/carte.webp', folder: true },
   { id: 'douze', name: 'Douze', text: 'Cartes de 1 à 12 · 1 à 4 joueurs', page: 'douze/', picture: 'douze/img/carte.webp', folder: true },
+  { id: 'menteur', name: 'Menteur', text: 'Dés cachés et mises · 1 à 6 joueurs', page: 'menteur/', picture: 'menteur/img/carte.webp', folder: true },
   { id: 'dessine', name: 'Dessine et devine', text: 'Mots à dessiner · 2 joueurs et plus', page: 'dessine/', picture: 'dessine/img/carte.webp', folder: true },
   { id: 'devine-le-mot', name: 'Devine le mot', text: 'Mots à faire deviner · 3 joueurs et plus', page: 'devine-le-mot/', picture: 'devine-le-mot/img/carte.webp', folder: true },
   { id: 'imposteur', name: 'L’imposteur', text: 'Mots secrets · 3 à 8 joueurs', page: 'imposteur/', picture: 'imposteur/img/carte.webp', folder: true },

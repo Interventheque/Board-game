@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Banc</title><meta name="robots" content="noindex">
+<style>body{margin:0;background:#8d6a47;overflow:hidden;font:15px sans-serif}iframe{position:absolute;border:0;transform-origin:0 0;border-radius:22px;box-shadow:0 0 0 12px #0b0f13}#out{position:fixed;left:6px;bottom:4px;z-index:9;background:#fff;padding:3px 8px;max-width:96vw;white-space:pre-wrap}</style>
+<div id="out">…</div>
+<script>window.issues = []; window.trouble = t => { issues.push(t); out(); }; window.out = () => {};</script>
+<script type="module">
+import * as Relay from './banc-relay.js'; import * as R from './js/rules.js'; import { botMove } from './js/bot.js'; const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), nap = ms => new Promise(r => setTimeout(r, ms));
+window.FAST = +q.get('fast') || 1; window.OFFLINE = q.has('offline');
+const n = +q.get('n') || 3, mode = q.get('mode') ?? 'phones', bots = +q.get('bots') || 0, [w, h] = (q.get('ipad') ?? '1194x834').split('x').map(Number), moves = q.has('moves') ? +q.get('moves') : Infinity;
+// The server: the real code of server/relay.js, without the network.
+const all = [], p = { save() {}, seen: () => Date.now(), players: x => all.filter(s => s !== x && s.at && s.readyState === 1).map(ws => ({ ws, side: ws.at.side })) };
+window.room = () => ({ code: 'ABCDEFGH', ...Relay.create(p, 'ABCDEFGH') });
+window.connect = (ws, id) => { all.push(ws); ws.id = id; ws.serializeAttachment = a => { ws.at = a; }; ws.deserializeAttachment = () => ws.at; const out = { readyState: 1 }; const say = ws.send.bind(ws); ws.up = say; ws.send = function (t) { if (t === 'ping') return say(t); let m = JSON.parse(t); if (ws.down) { ws.got.push(m); return setTimeout(() => ws.onmessage?.({ data: t }), 15); } hear(ws, m); }; };
+window.hear = (ws, m) => { ws.down = true; for (const x of all) x.down = true; try { Relay.message(p, ws, m); } finally { for (const x of all) x.down = false; } };
+window.gone = ws => { const i = all.indexOf(ws); if (i >= 0) all.splice(i, 1); for (const x of all) x.down = true; Relay.presence(p); for (const x of all) x.down = false; };
+const frame = (id, src, x, y, w, h, k) => { const f = document.createElement('iframe'); f.id = id; f.setAttribute('aria-hidden', 'true'); f.width = w; f.height = h; f.style.cssText = `left:${x}px;top:${y}px;transform:scale(${k})`; f.src = src; document.body.append(f); return f; };
+localStorage.removeItem('menteur-partie'); localStorage.removeItem('menteur-salle');
+localStorage.setItem('menteur-options', JSON.stringify({ seats: [0, 1, 2, 3, 4, 5].map(i => i >= n ? 'none' : i >= n - bots ? 'bot' : 'human'), names: ['Jay', 'Marie', 'Alex', 'Zoé', 'Luc', 'Inès'], exact: q.has('exact'), reroll: q.has('reroll'), phones: mode === 'phones', first: +q.get('first') || 0, level: q.get('level') ?? 'normal' }));
+const H = innerHeight - 40, k = Math.min(+q.get('k') || 1, (H - 24) / h, (innerWidth - (mode === 'phones' ? 480 : 24)) / w), ipad = frame('ipad', 'banc-page.html', 14, 14, w, h, k);
+let played = 0, note = '', secrets = 0; window.out = () => { if ($('out')) $('out').textContent = `${note} · ${played} gestes · ${issues.length ? 'ERREURS\n' + issues.slice(0, 6).join('\n') : 'aucune erreur'}`; };
+const doc = f => f.contentDocument, until = async (f, what, ms = 20000) => { for (let t = 0; t < ms; t += 20) { let v; try { v = f(); } catch {} if (v) return v; await nap(20); } trouble(`attente : ${what}`); throw new Error(what); };
+const press = el => { if (!el) { trouble('bouton absent'); throw 0; } if (el.disabled) { trouble('bouton éteint ' + el.outerHTML.slice(0, 90)); throw 0; } el.click(); };
+const state = () => JSON.parse(localStorage.getItem('menteur-partie')), phones = {}, d = () => doc(ipad), sel = x => d().querySelector(x);
+// Before the dice are counted, the iPad must not hold any die of a cup: only the bids, the faces to choose, the dice in the open and those of the person holding it.
+function spy(s) { if (s.phase !== 'bid') return; s.players.forEach((p, who) => { const el = d().querySelectorAll('.spot .open .de').length; if (el) trouble('des dés se voient avant la fin'); }); if (s.phones && sel('.tray')) trouble('dés sur l’iPad'); if (!s.phones && s.players.filter(p => !p.bot).length > 1 && d().querySelectorAll('.mine').length && !sel('.square.yours')) trouble('dés d’un autre joueur visibles'); }
+async function go() {
+  await until(() => sel('[data-do=new]'), 'menu'); await nap(400);
+  if (q.has('menu')) { note = 'menu'; return out(); }
+  if (q.has('rules')) { press(sel('[data-do=rules]')); note = 'règles'; return out(); }
+  press(sel('[data-do=new]')); const s = await until(state, 'partie');
+  if (mode === 'phones' && s.phones) {
+    await until(() => d().querySelectorAll('svg.qr').length === n - bots, 'codes'); if (q.has('codes')) { note = 'codes'; return out(); }
+    const keys = JSON.parse(localStorage.getItem('menteur-salle')).keys; let i = 0;
+    for (const pl of s.players) if (!pl.bot) { const up = i % 2, X = 14 + w * k + 40; phones[pl.slot] = frame(`tel${pl.slot}`, `banc-page.html?tel=ABCDEFGH.${keys[pl.slot]}`, [X, X + 8, X, X + 230, X, X + 230][i], [14, 240, 690, 240, 900, 900][i], up ? 390 : 844, up ? 844 : 390, up ? .5 : .49); i++; }
+    await until(() => d().getElementById('join').hidden, 'tous là');
+  } else if (mode === 'phones') trouble('pas de mode téléphones');
+  const rnd = Math.random, tel = pl => doc(phones[pl.slot]), stop = q.get('stop');
+  while (played < moves) {
+    const s = state(); if (!s) break; if (s.fresh) { await nap(20); continue; }
+    if (s.phase === 'show') { const b = sel('[data-t=next]'); if (!b) { await nap(20); continue; } if (stop === 'show') break; if (stop === 'verdict') break; b.click(); played++; await until(() => { const x = state(); return !x || x.phase !== 'show'; }, 'manche suivante'); continue; }
+    spy(s); if (s.players[s.turn].bot) { await nap(20); continue; }
+    const pl = s.players[s.turn], m = botMove(s, 'normal');
+    if (!s.phones && n - bots > 1 && !d().querySelector('.mine')) { const b = await until(() => sel('[data-t=see]') || state()?.n !== s.n, 'voir mes dés'); if (b === true) continue; if (stop === 'pass') break; press(b); }
+    await until(() => sel('.square.yours .acts') || state()?.n !== s.n, 'mon tour'); if (state()?.n !== s.n) continue;
+    if (s.phones) await until(() => { const l = [...tel(pl).querySelectorAll('.lot button')]; return l.length === pl.dice.length && l.every((b, i) => b.querySelector('.de').style.getPropertyValue('--n') === String(pl.dice[i]) && b.style.visibility !== 'hidden') && tel(pl).querySelector('.tel.on'); }, `dés de ${pl.name}`);
+    await nap(30);
+    if (m.doubt || m.exact) { if (stop === 'doubt') { note = JSON.stringify(m); break; } await until(() => sel(m.doubt ? '[data-t=doubt]' : '[data-t=exact]'), 'menteur'); press(sel(m.doubt ? '[data-t=doubt]' : '[data-t=exact]')); played++; if (stop === 'shout') { await nap(500); break; } await until(() => state().phase === 'show', 'dés comptés'); continue; }
+    for (const i of m.keep) { const b = () => s.phones ? tel(pl).querySelectorAll('.lot button')[i] : d().querySelectorAll('.mine')[i]; press(await until(() => !b().disabled && b(), 'dé à montrer')); await until(() => b().classList.contains('sel'), 'dé choisi'); }
+    if (m.keep.length) await until(() => /relancer/.test(sel('[data-t=bid]').textContent) && d(), 'relance annoncée');
+    press(sel(`[data-t=face][data-i="${m.f}"]`)); await nap(5); for (let g = 0; g < 30; g++) { const now = +sel('.count .q').textContent; if (now === m.q) break; press(sel('[data-t=more]')); await nap(5); }
+    if (stop === 'bid' && played + 1 >= moves || stop === 'keep' && m.keep.length) break; press(sel('[data-t=bid]')); played++;
+    await until(() => state().n !== s.n, `mise ${JSON.stringify(m)}`); if (m.keep.length && !s.phones && n - bots > 1) press(await until(() => sel('[data-t=hide]') && !sel('[data-t=hide]').disabled && sel('[data-t=hide]'), 'cacher'));
+    out(); if (stop === 'rolled' && m.keep.length) { await nap(1700); break; }
+  }
+  if (q.has('perte')) {   // the phone of the player to move goes out, then comes back; then the iPad itself is opened again
+    const s2 = await until(() => { const x = state(); return x.phase === 'bid' && !x.fresh && !x.players[x.turn].bot && x; }, 'un tour'), pl = s2.players[s2.turn], f = phones[pl.slot], src = f.src; await nap(900); for (const ws of [...all]) if (ws.id === f.id) ws.close(); f.remove();
+    await until(() => !d().getElementById('join').hidden && d().querySelectorAll('svg.qr').length === 1, 'le code revient', 9000); const t0 = sel('.middle p').textContent;
+    const g = f.cloneNode(); g.src = src; document.body.append(g); phones[pl.slot] = g; await until(() => d().getElementById('join').hidden, 'le téléphone revient'); await until(() => doc(g).querySelectorAll('.lot button').length === pl.dice.length, 'les dés reviennent');
+    for (const ws of [...all]) if (ws.id === 'ipad') ws.close(); ipad.src = 'banc-page.html?2'; await nap(800); await until(() => sel('[data-do=resume]'), 'reprendre'); press(sel('[data-do=resume]')); await until(() => d().getElementById('join').hidden, 'reprise'); await nap(900); if (JSON.stringify(state().players) !== JSON.stringify(s2.players)) trouble('la partie a changé'); await until(() => sel('.square.yours .acts'), 'mon tour après la reprise');
+    note = `perte vérifiée : « ${t0} »`; return out();
+  }
+  // Each phone received its own dice only: what it got names its own player, never another.
+  for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (`tel${s.players.find(x => x.name === m.m.name).slot}` !== ws.id) trouble(`${ws.id} a reçu les dés de ${m.m.name}`); if (Object.keys(m.m).some(x => !['n', 'name', 'colour', 'dice', 'shown', 'roll', 'on', 'say', 'good', 'bid', 'by', 'have', 'may', 'keep'].includes(x))) trouble('champ inconnu ' + Object.keys(m.m)); }
+  await nap(900); if (q.has('propre')) $('out').remove(); note = `${note} ${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; out();
+}
+go().catch(e => { trouble(String(e)); });
+</script></html>
