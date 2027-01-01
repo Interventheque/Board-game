@@ -41,7 +41,10 @@ export class Partie extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') ?? null; this.kept = await ctx.storage.getAlarm() ?? 0; });
+    ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') ?? null; this.kept = await ctx.storage.getAlarm() ?? 0;
+      // The server stopped while a hard robot was thinking: too much computing for it. The move is lost and can be played again, against a normal robot.
+      if (await ctx.storage.get('pense')) { if (this.room) { R.soften(this.room); ctx.storage.put('room', this.room); } ctx.storage.delete('pense'); console.warn('hard robot cut off'); }
+    });
   }
   // Messages sent after this wait until the game is really stored.
   save() {
@@ -117,10 +120,16 @@ export class Partie extends DurableObject {
     if (JSON.stringify(this.room.gone) !== before) this.save();
     this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), kept: this.room.seats.map(x => x.kept ?? null), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
   }
-  webSocketMessage(ws, text) {
+  async webSocketMessage(ws, text) {
     let m; try { m = typeof text === 'string' && text.length < 2000 ? JSON.parse(text) : null; } catch {}
     if (!m) return;
     if (this.trains) return Trains.message(this, ws, m);
+    if (!R.thinks(this.room) || !(['coup', 'robot', 'revanche', 'relaie', 'rend', 'assis'].includes(m.t) || m.t === 'bonjour' && !this.room.state)) return this.hear(ws, m);
+    // A mark kept until the hard robots have played, see the constructor.
+    await this.ctx.blockConcurrencyWhile(async () => { this.ctx.storage.put('pense', true); await this.ctx.storage.sync(); });
+    try { this.hear(ws, m); } finally { this.ctx.storage.delete('pense'); }
+  }
+  hear(ws, m) {
     const send = message => ws.send(JSON.stringify(message)), room = this.room;
     if (m.t === 'bonjour') {
       const side = room ? R.sideOf(room, m.token) : -1;
@@ -184,7 +193,7 @@ export class Partie extends DurableObject {
       const phone = this.players().filter(x => x.side === turn).sort((a, b) => this.seen(b.ws) - this.seen(a.ws))[0];
       phone?.ws.send(JSON.stringify({ t: 'touche', p: Number.isInteger(m.p) ? m.p : null, at: Number.isInteger(m.at) ? m.at : -1 }));
     } else if (m.t === 'passe' && onBoard) pass(to => to !== R.BOARD, { t: 'passe' });
-    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5 });
+    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5, c: m.c === true });
     else if (m.t === 'juge' && onBoard) pass(to => to !== R.BOARD, { t: 'juge', at: Number.isInteger(m.at) ? m.at : -1, k: Number.isInteger(m.k) ? m.k : 0 });
     else if (m.t === 'lance' && !onBoard) pass(() => true, { t: 'lance', at: Number.isInteger(m.at) ? m.at : -1 });
     else if (m.t === 'vise' && side === turn) pass(to => to === R.BOARD, R.aim(m));
