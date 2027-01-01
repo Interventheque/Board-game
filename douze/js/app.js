@@ -187,7 +187,7 @@ let table = null, joining = false, alone = 0;
 const away = who => s.phones && !s.players[who].bot, key = who => slotOf(s.players[who].side);   // the key stays the same when the picture turns
 function told(who) {
   if (s.over) return s.winner === who ? 'Vous gagnez !' : `${s.players[s.winner].name} gagne.`;
-  if (who !== turning()) return `Au tour de ${s.players[turning()].name}.`;
+  if (who !== turning()) return `C’est à ${s.players[turning()].name} de jouer.`;
   if (who !== s.turn) return 'Votre tour est fini.';
   if (pick?.k === 'hand') return 'Touchez une pile sur l’iPad. Sur une de vos rangées, votre tour finit.';
   return 'Touchez une carte, puis une pile sur l’iPad.';

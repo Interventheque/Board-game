@@ -17,7 +17,7 @@ const frame = (id, src, x, y, w, h, k) => { const f = document.createElement('if
 localStorage.removeItem('douze-partie'); localStorage.removeItem('douze-salle');
 localStorage.setItem('douze-options', JSON.stringify({ seats: [0, 1, 2, 3].map(i => i >= n ? 'none' : i >= n - bots ? 'bot' : 'human'), names: ['Jay', 'Marie', 'Alex', 'Zoé'], goal, phones: mode === 'phones', first: +q.get('first') || 0, level: 'normal' }));
 const H = innerHeight - 40, k = Math.min(+q.get('k') || 1, (H - 24) / h, (innerWidth - (mode === 'phones' ? 480 : 24)) / w), ipad = frame('ipad', 'banc-page.html', 14, 14, w, h, k);
-let played = 0, note = ''; window.out = () => { $('out').textContent = `${note} · ${played} gestes · ${issues.length ? 'ERREURS\n' + issues.slice(0, 6).join('\n') : 'aucune erreur'}`; };
+let played = 0, note = ''; window.out = () => { if ($('out')) $('out').textContent = `${note} · ${played} gestes · ${issues.length ? 'ERREURS\n' + issues.slice(0, 6).join('\n') : 'aucune erreur'}`; };
 const doc = f => f.contentDocument, until = async (f, what, ms = 15000) => { for (let t = 0; t < ms; t += 20) { let v; try { v = f(); } catch {} if (v) return v; await nap(20); } trouble(`attente : ${what}`); throw new Error(what); };
 const press = el => { if (!el) { trouble('bouton absent'); throw 0; } el.click(); };
 const state = () => JSON.parse(localStorage.getItem('douze-partie')), phones = {};
@@ -51,9 +51,16 @@ async function go() {
     await until(() => { const x = state(); return !x || x.n !== s.n; }, `coup ${JSON.stringify(m)}`); out();
   }
   if (q.has('toast')) { await nap(1500); const d = doc(ipad); [...d.querySelectorAll('.picked')].forEach(press); await nap(50); d.querySelector('[data-t=pile]').click(); if (q.get('toast') === 'non') { const s = state(), i = s.players[s.turn].stock.at(-1); press(d.querySelector('[data-t=stock]')); d.querySelectorAll('[data-t=pile]')[q.get('pile') ?? 3].click(); } note = 'mot affiché'; return out(); }
+  if (q.has('perte')) {   // the phone of the player to move goes out, then comes back; then the iPad itself is opened again
+    const s2 = state(), slot = SIDES.indexOf(s2.players[s2.turn].side), f = phones[slot], src = f.src; await nap(1200); for (const ws of [...all]) if (ws.id === f.id) ws.close(); f.remove();
+    await until(() => !doc(ipad).getElementById('join').hidden && doc(ipad).querySelectorAll('svg.qr').length === 1, 'le code revient', 9000); const t0 = doc(ipad).querySelector('.middle p').textContent;
+    const g = f.cloneNode(); g.src = src; document.body.append(g); phones[slot] = g; await until(() => doc(ipad).getElementById('join').hidden, 'le téléphone revient'); await until(() => doc(g).querySelectorAll('.hand button').length === s2.players[s2.turn].hand.length, 'la main revient');
+    for (const ws of [...all]) if (ws.id === 'ipad') ws.close(); ipad.src = 'banc-page.html?2'; await nap(800); await until(() => doc(ipad).querySelector('[data-do=resume]'), 'reprendre'); press(doc(ipad).querySelector('[data-do=resume]')); await until(() => doc(ipad).getElementById('join').hidden, 'reprise'); await nap(1500);
+    const s3 = state(), n0 = s3.n, m = botMove(s3, 'normal'), i = m.from?.k === 'hand' ? m.from.i : m.i ?? 0; press(doc(g).querySelectorAll('.hand button')[i]); await nap(200); press(doc(ipad).querySelector('[data-t=row][data-i="0"]')); await until(() => state().n !== n0, 'coup après la reprise'); note = `perte vérifiés : « ${t0} »`; return out();
+  }
   // Each phone received its own hand only: what it got names its own player, never another.
   let secrets = 0; for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (s.players.find(x => `tel${SIDES.indexOf(x.side)}` === ws.id).name !== m.m.name) trouble(`${ws.id} a reçu la main de ${m.m.name}`); }
-  await nap(900); note = `${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; out();
+  await nap(900); if (q.has('propre')) $('out').remove(); note = `${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; out();
 }
 go().catch(e => { trouble(String(e)); });
 </script></html>
