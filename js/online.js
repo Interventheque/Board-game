@@ -17,7 +17,7 @@ import { qr } from './qr.js';
 import { W } from './world.js';
 export const BOARD = 3;   // the side of the device that shows the map of a table game
 const API = new URL('../api/', import.meta.url), KEYS = 'spqr-en-ligne';
-let ui = null, game = null, server = false, name = '', third = 'neutral', level = 'normal';
+let ui = null, game = null, server = false, cut = false, name = '', third = 'neutral', level = 'normal';
 
 // Keys of the seats this device holds, newest first: [{ code, token }]
 const keys = () => { try { const l = JSON.parse(localStorage.getItem(KEYS)); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -26,6 +26,7 @@ const store = list => { try { localStorage.setItem(KEYS, JSON.stringify(list.sli
 const forget = code => store(keys().filter(k => k.code !== code));
 export const lastCode = () => server && keys()[0]?.code || null;
 export const available = () => server;
+export const unreachable = () => cut;   // no answer at all: no Internet, or the server is down
 
 const address = (extra = '') => location.origin + location.pathname + extra;
 const inviteLink = code => address(`?partie=${code}`);
@@ -257,10 +258,24 @@ export function showDevice(back) {
 }
 
 // Looks for a server. On GitHub Pages there is none, and online play stays hidden.
+// Without Internet, online play is shown but closed until the connection comes back.
+async function look() {
+  const before = `${server}/${cut}`;
+  if (!navigator.onLine) { server = false; cut = true; }
+  else try {
+    const r = await fetch(new URL('etat', API), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    server = await r.json().then(d => d.online === true, () => false); cut = false;
+  } catch { server = false; cut = true; }
+  return before !== `${server}/${cut}`;
+}
 export async function init(hooks) {
   ui = hooks;
-  const link = readLink(location.hash) ?? (/partie=|place=/.test(location.search) ? readLink(location.search) : null);
-  server = (await call('etat')).online === true;
-  if (server && link) { if (link.token) history.replaceState(null, '', location.pathname); follow(link); }
-  else if (server) ui.found();
+  let link = readLink(location.hash) ?? (/partie=|place=/.test(location.search) ? readLink(location.search) : null);
+  const open = () => { const l = link; link = null; if (l.token) history.replaceState(null, '', location.pathname); follow(l); };
+  const check = async () => { const news = await look(); if (game) return; if (server && link) open(); else if (news) ui.found(); };
+  addEventListener('online', check); addEventListener('offline', check);
+  document.addEventListener('visibilitychange', () => { if (cut && document.visibilityState === 'visible') check(); });
+  await check();
+  // An invitation opened without Internet: say why nothing happens. It opens by itself once the connection is back.
+  if (cut && link) trouble('network', ui.leave);
 }

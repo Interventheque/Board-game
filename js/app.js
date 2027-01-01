@@ -12,6 +12,7 @@ import { learn, offer, seen } from './tutorial.js';
 import { tableGuide } from './table-guide.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
+import * as offline from './offline.js';
 import { throwDice } from './flat-dice.js';
 import { sendDice } from './dice.js';
 import { diceTable, spots, seatPoint, edgeNear } from './dice-table.js';
@@ -27,7 +28,7 @@ const name = p => PROVINCES[p].name;
 // A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
 let plan = null, planTimer = 0;
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
-let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
+let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = [...MAPS.rome.plain];
 let stats = blank();   // counts for the victory screen
 let botTimer = 0, fast = false, news = [];   // news: conquests since each player's last turn, see news.js
 let calm = 0;   // until then the main button ignores a second tap: the step has just changed
@@ -72,7 +73,7 @@ function stopScene() { opening = ''; duel = heard = ruled = defendNow = null; fe
 // ---------- playing a move
 function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, news, stats })); } catch {} }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; d.s.map = mapId(d.s.map); return d; } } catch {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.s.map = mapId(d.s.map); d.names = MAPS[d.s.map].plain.map((name, i) => !d.names[i] || d.names[i] === ['Rouge', 'Bleu', 'Blanc'][i] ? name : d.names[i]); return d; } } catch {}
   return null;
 }
 function move(action) {
@@ -1067,11 +1068,15 @@ const ui = { open, token, die };
 const KIND = { human: 'Joueur', bot: 'Robot', neutral: 'Neutres' };
 const keepNames = () => dlg.querySelectorAll('[data-name]').forEach(i => { typed[i.dataset.name] = i.value.trim(); });
 let options = false;   // the card rules, folded away
+// The train game: with the server, or without Internet once it is kept on this device.
+const trains = () => { try { return online.available() || online.unreachable() && localStorage.getItem('trains-pret') === 'oui'; } catch { return online.available(); } };
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
-  choosing = true; useWorld(wish.map);
   const old = load();
+  choosing = true;
+  if (!old && s.map !== wish.map) { names = [...MAPS[wish.map].plain]; s = G.newGame(random, { map: wish.map }); draw(); }   // the board behind this screen follows the chosen game
+  useWorld(wish.map);
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
   const player = side => {
@@ -1079,21 +1084,23 @@ function showStart() {
     return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
       kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${COLOURS[side]}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
       seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
-      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : `Camp ${PLAIN[side].toLowerCase()}` : 'Ne font que se défendre'}</span>`}</div></div>`;
+      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : `Camp ${COLOURS[side]}` : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
   const north = (id, title, text) => `<button data-north="${id}" aria-pressed="${wish.map === id}"><b>${title}</b><span>${text}</span></button>`;
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
   const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2>${online.available() ? '<a class="other" href="trains/"><i></i><span><b>Trains du Canada</b>Autre jeu · solo ou mode table · 1 à 4 joueurs</span></a>' : ''}<div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
-    <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
-      online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : ''}</div>${
+    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2>${trains() ? '<a class="other" href="trains/"><i></i><span><b>Trains du Canada</b>Autre jeu · solo ou mode table · 1 à 4 joueurs</span></a>' : ''}<div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() && !online.unreachable() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
+      online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : online.unreachable() && !noOne ? '<button class="gold start" disabled>Commencer en mode table<small>Demande Internet</small></button>' : ''}</div>${
+      online.unreachable() ? '<p class="fine">Pas de connexion. La partie sur cet appareil se joue quand même, avec ou sans robots.</p>' : ''}${
       online.available() && wish.sides.some((k, i) => k === 'bot' && wish.levels[i] === 'hard') ? '<p class="fine">En mode table, un robot Difficile joue au niveau Normal.</p>' : ''}
-    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : online.unreachable() ? '<button disabled>Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options && gameOf(wish.map) === 'china' ? `<h3>Le Nord de la Chine</h3><div class="opts">${north('china', 'Une grande région', 'Hebei : 8 provinces, +5')}${north('china-2', 'Deux régions', 'Youzhou +2 et Jizhou +3, 4 provinces chacune')}</div>` : ''}
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
-    ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
+    ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}
+    <p class="fine" id="kept">${offline.line()}</p>`, d => {
     keepNames();
     const at = dlg.scrollTop;
     if (d.map || d.north || d.cards || d.seat || d.level || d.do === 'options') {
@@ -1392,3 +1399,5 @@ s = kept ? kept.s : G.newGame(random, { map: wish.map }); draw();
 const invited = /(partie|retour)=/.test(location.hash + location.search);
 kept || seen() || invited ? showStart() : offer(ui, showStart);
 online.init(NET);
+// A phone that only joins someone's table does not need the whole game: it is kept at an ordinary opening.
+if (!invited && !/place=/.test(location.search)) offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });

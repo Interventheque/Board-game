@@ -2,7 +2,7 @@
 // etat : '' (pas encore su), 'copie' (en cours, part en %), 'pret' (complète et vérifiée) ou 'rate'.
 export const copie = { etat: '', part: 0 };
 let reg = null, dire = () => {}, voulu = false;
-const changer = (etat, part = copie.part) => { if (copie.etat === etat && copie.part === part) return; Object.assign(copie, { etat, part }); dire(); };
+const changer = (etat, part = copie.part) => { if (copie.etat === etat && copie.part === part) return; Object.assign(copie, { etat, part }); if (etat === 'pret') try { localStorage.setItem('trains-pret', 'oui'); } catch {} dire(); };   // trains-pret : le menu de Conquête montre ce jeu même sans Internet
 // Demande à la copie en service de se vérifier. Elle reprend ce qui manquerait.
 const verifier = () => reg?.active?.postMessage({ t: 'verifier' });
 export async function suivreCopie(change) {
