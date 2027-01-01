@@ -118,7 +118,7 @@ function draw() {
 const seats = () => { const turn = screen.orientation?.angle ?? 0; s.angle ??= turn; return s.players.map(p => moved(p.seat, turn - s.angle)); };
 // The square faces the person to move. While a robot plays, it stays where it was.
 function turned(list) {
-  const r = s.result, to = s.phase === 'bid' ? s.turn : r ? count?.told && r.loser !== null && !s.players[r.loser].bot ? r.loser : r.by : facing;
+  const r = s.phase === 'show' && s.result, to = s.phase === 'bid' ? s.turn : r ? count?.told && r.loser !== null && !s.players[r.loser].bot ? r.loser : r.by : s.winner ?? facing;
   if (to !== undefined && !s.players[to].bot) facing = to; else if (!s.players[facing] || s.players[facing].bot) facing = Math.max(0, s.players.findIndex(p => !p.bot)); return angleOf(list[facing]);
 }
 
@@ -294,7 +294,7 @@ function rules(after) {
   dialog(`<h2>Règles</h2><p>Chacun cache cinq dés. À tour de rôle, on mise sur le nombre de dés d’un même chiffre sous <b>tous</b> les gobelets. Qui n’a plus de dés quitte la partie, et la dernière personne gagne.</p>
     <div class="example"><p>Vous avez ${d([4, 4, 1, 2, 6], 1)}</p><p>L’étoile compte pour tous les chiffres : vous avez donc trois ${d([4], 1)}. À trois joueurs, miser ${shape({ q: 5, f: 4 }, 1)} est raisonnable.</p></div>
     <ul class="how"><li><b>Miser plus haut :</b> plus de dés, ou un chiffre plus grand. Aucun des deux ne redescend. Le jeu montre les mises permises.</li>
-    <li><b>« Menteur ! » :</b> vous ne croyez pas la dernière mise. On lève les gobelets et on compte. S’il en manque, la personne qui a misé perd un dé. Sinon, c’est vous.</li>
+    <li><b>« Menteur ! » :</b> vous ne croyez pas la dernière mise. On lève les gobelets et on compte. S’il en manque, la personne qui a misé perd un dé. Sinon, c’est vous. Qui perd un dé commence la manche suivante.</li>
     <li><b>Miser des étoiles ${d([1], 1)} :</b> il en faut la moitié moins. Pour revenir à un chiffre, il en faut le double, plus un. On ne commence pas une manche par des étoiles.</li>
     <li><b>Dernier dé :</b> quand quelqu’un tombe à un seul dé, la manche suivante se joue sans joker, et tout le monde garde le chiffre de la première mise.</li></ul>
     <h3>Les deux options</h3><ul class="how"><li><b>« Exact ! » :</b> à votre tour, dites que la dernière mise est pile le bon nombre. Si c’est vrai, vous reprenez un dé. Sinon, vous en perdez un.</li>
