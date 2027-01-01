@@ -49,7 +49,7 @@ async function go() {
       const who = s.give.need.find(i => !s.players[i].bot && !(i in s.give.picks)); if (who === undefined) { await nap(40); stuck(s); continue; }
       if (!s.phones) { const see = d.querySelector('[data-t=see]'); if (see) { press(see); await nap(20); } if (!d.querySelector('[data-t=hand]')) { await nap(25); continue; } }
       if (stop === 'give') { note = 'give'; await nap(300); return out(); }
-      const id = botGive(s, who), b = s.phones ? doc(phone(s, who)).querySelector(`.tel.on [data-id="${id}"]`) : d.querySelector(`[data-t=hand][data-i="${id}"]`); if (!b) { await nap(25); stuck(s); continue; }
+      const id = botGive(s, who), b = s.phones ? doc(phone(s, who)).querySelector(`.tel.on [data-id="${id}"]`) : d.querySelector(`[data-t=hand][data-i="${id}"]`); if (!b || s.phones && !/Choisissez une carte/.test(doc(phone(s, who)).querySelector('.say').textContent)) { await nap(25); stuck(s); continue; }
       press(b); await until(() => { const x = state(); return !x || !x.give || who in x.give.picks; }, 'carte donnée', 4000); count('give'); played++; continue;
     }
     if (R.stuck(s)) { const see = d.querySelector('[data-t=see]'); if (see) press(see); if (stop === 'stuck') { await nap(300); note = 'stuck'; return out(); } await nap(30); stuck(s); continue; }
