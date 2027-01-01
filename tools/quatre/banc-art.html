@@ -1,6 +1,7 @@
 <!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><link rel="stylesheet" href="../css/fonts.css"><link rel="stylesheet" href="../css/cards.css"><link rel="stylesheet" href="css/quatre.css"><style>body{margin:0;overflow:hidden}#a{position:fixed;left:0;top:0;overflow:hidden}#a>*{position:absolute}#a p{margin:0;font:800 30px "Alegreya Sans";color:#f2f6fa}</style><div id="a" class="felt" aria-hidden="true"></div>
 <script type="module">import { card, reverse } from './js/look.js'; import { CARDS } from './js/rules.js';
 for (const w of await navigator.serviceWorker?.getRegistrations() ?? []) await w.unregister();
+document.documentElement.classList.toggle('shapes', location.search.includes('formes'));
 const q = new URLSearchParams(location.search).get('q') ?? 'carte', a = document.getElementById('a'), at = (x, y, h) => `<div style="left:${x}px;top:${y}px">${h}</div>`, id = (c, v) => CARDS.findIndex(x => x.c === c && x.v === v), size = (w, h) => a.style.cssText = `width:${w}px;height:${h}px;background-size:300px 300px,cover`;
 if (q === 'choix') { size(1200, 800); const s = [[0, 'passe'], [1, 'tour'], [2, 'plus2'], [null, 'joker'], [null, 'plus4']]; a.innerHTML = s.map(([c, v], i) => at(28 + i * 232, 24, card(id(c, v), 216))).join('')
   + `<p style="left:28px;top:350px">${'Sur un téléphone, en vraie grandeur'}</p>` + [...s, [3, 7]].map(([c, v], i) => at(28 + i * 58, 400, card(id(c, v), 118))).join('') + at(470, 400, card(id(null, 'joker'), 118, 3)) + at(600, 400, card(id(null, 'plus4'), 118, 0))

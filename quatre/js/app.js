@@ -17,7 +17,8 @@ const $ = id => document.getElementById(id), game = $('game'), board = $('stage'
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(ok => setTimeout(ok, ms));
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, keep = (key, v) => { try { v === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(v)); } catch {} };
 const SAVED = 'quatre-partie', OPTIONS = 'quatre-options';
-const wish = Object.assign({ seats: ['human', 'human', 'human', 'none'], names: ['', '', '', ''], level: 'normal', version: 'classique', rules: { stack: true, swap: true, jump: true }, target: 0, phones: true, sound: 100, first: 0, at: {} }, read(OPTIONS)); wish.sound = level(wish.sound); setSound(wish.sound);
+const wish = Object.assign({ seats: ['human', 'human', 'human', 'none'], names: ['', '', '', ''], level: 'normal', version: 'classique', rules: { stack: true, swap: true, jump: true }, target: 0, phones: true, sound: 100, shapes: false, first: 0, at: {} }, read(OPTIONS)); wish.sound = level(wish.sound); setSound(wish.sound);
+const marks = () => document.documentElement.classList.toggle('shapes', wish.shapes); marks();   // the shapes of the colours on the cards
 
 let s = null, run = 0;             // run: changes with every game, so that what an old one had started stops
 let busy = false, asked = null;    // asked: the card that waits for a colour or for a person, { id, k: 'colour' | 'other' }
@@ -71,7 +72,7 @@ function draw() {
     put('who', l.who, `${info(p, hand.length)}<p class="say">${!p.bot && faces && !show ? esc(told(who)) : ''}</p><div class="acts">${acts(who, faces)}</div>`, `who${mine ? ' on' : ''}`);
     hand.forEach((id, i) => put(`c${faces ? id : `b${i}`}`, { x: l.hand.x + f.at[i].x, y: l.hand.y + f.at[i].y, w: f.w, h: f.w * 1.4 }, faces ? button('hand', card(id, f.w), { i: id, name: label(id) }) : reverse(f.w), `hand${fresh.includes(id) ? ' hid' : ''}${(s.drawn === id && who === s.turn || chosen === id) && !show ? ' up' : ''}`, `z-index:${i + 1}`));
     if (mine && !faces && !show) put('see', { x: W / 2, y: l.hand.y }, button('see', `<small>Passez l’iPad à ${esc(p.name)}</small>Voir mes cartes`, { cls: 'see' }), '', 'z-index:60');
-    if (asked && mine) put('ask', l.hand, asked.k === 'colour' ? `<div class="colours">${INK.map((x, c) => button('colour', shape(c), { i: c, cls: 'colour', name: x.name })).join('')}</div>` : `<p>Échanger votre main avec :</p><div class="others">${s.players.map((q, i) => i === who ? '' : button('other', `${esc(q.name)}<small>${q.hand.length} carte${q.hand.length > 1 ? 's' : ''}</small>`, { i })).join('')}</div>`, 'ask', 'z-index:61');
+    if (asked && mine) put('ask', l.hand, asked.k === 'colour' ? `<div class="colours">${INK.map((x, c) => button('colour', `${shape(c)}${x.name}`, { i: c, cls: 'colour', name: x.name })).join('')}</div>` : `<p>Échanger votre main avec :</p><div class="others">${s.players.map((q, i) => i === who ? '' : button('other', `${esc(q.name)}<small>${q.hand.length} carte${q.hand.length > 1 ? 's' : ''}</small>`, { i })).join('')}</div>`, 'ask', 'z-index:61');
   }
   const top = show?.top ?? s.pile.at(-1), tint = show?.tint ?? s.colour, c = mid.w, due = !show && s.due;
   ring(mid);
@@ -230,7 +231,7 @@ function publish() {
   if (!table || !s) return; const views = {};
   s.players.forEach((p, who) => {
     if (!away(who)) return; const on = !s.over && acting(who) && !show && !R.stuck(s), forgot = late && R.mayCatch(s, who) ? s.players[s.last.who].name : null;
-    views[key(who)] = { n: s.n, name: p.name, draw: on && !s.give && !s.rules.deadly && s.relay === null, picked: s.give?.picks[who] ?? null, hand: show?.hands?.[who] ?? p.hand, on, t: R.table(s), call: R.maySay(s, who), forgot, over: s.over, say: told(who), ...s.rules.swap && { others: s.players.flatMap((q, i) => i === who ? [] : [[i, q.name, q.hand.length]]) } };
+    views[key(who)] = { n: s.n, shapes: wish.shapes, name: p.name, draw: on && !s.give && !s.rules.deadly && s.relay === null, picked: s.give?.picks[who] ?? null, hand: show?.hands?.[who] ?? p.hand, on, t: R.table(s), call: R.maySay(s, who), forgot, over: s.over, say: told(who), ...s.rules.swap && { others: s.players.flatMap((q, i) => i === who ? [] : [[i, q.name, q.hand.length]]) } };
   });
   table.tell(views); watch();
 }
@@ -300,6 +301,7 @@ const typed = () => dlg.querySelectorAll('[data-name]').forEach(i => { wish.name
 // The answer of the server may come while a name is being typed: the menu is then drawn again once the name is done.
 let known = false;
 const ask = () => look().then(changed => { const first = !known; known = true; if (!(changed || first) || !dlg.open || !dlg.querySelector('[data-do=new]')) return; const again = () => { if (dlg.open && dlg.querySelector('[data-do=new]')) { typed(); setup(); } }, field = document.activeElement?.closest('#dlg input'); field ? field.addEventListener('blur', () => setTimeout(again, 250), { once: true }) : again(); });
+const SHAPES = on => `<div class="switches"><button data-shapes="1" aria-pressed="${!!on}"><i></i>Symboles pour distinguer les couleurs</button></div>`, mark = () => { wish.shapes = !wish.shapes; marks(); keep(OPTIONS, wish); publish(); };
 const SWITCHES = { stack: 'Répondre à un +2 par un +2, à un +4 par un +4', swap: 'Le 7 échange deux mains, le 0 les fait toutes tourner', jump: 'Poser la même carte sans attendre son tour' };
 function setup() {
   const old = read(SAVED), v = R.VERSIONS[wish.version], count = sitting().length, full = !v.players || count === v.players, ok = count > 1 && full && wish.seats.includes('human'), phones = withPhones(), called = i => esc(wish.seats[i] === 'bot' ? `Robot ${i + 1}` : wish.names[i] || `Joueur ${i + 1}`);
@@ -312,9 +314,10 @@ function setup() {
     ${v.players && full ? `<p class="fine" style="margin:0">${called(table[0])} et ${called(table[2])} jouent contre ${called(table[1])} et ${called(table[3])}.</p>` : ''}
     ${seg('Durée', R.TARGETS.map(n => [`data-target="${n}"`, n ? `${n} points` : 'Une manche', wish.target === n]))}
     ${mayPhone() ? seg('Où sont les mains ?', [['data-phones="1"', 'Main sur les téléphones', wish.phones], ['data-phones="0"', 'Sans téléphone', !wish.phones]]) : ''}${crowd() && !phones && known ? `<p class="fine" style="margin:0">${net.on ? 'On' : 'Sans Internet, on'} se passe l’iPad. Votre main se voit seulement à votre tour.</p>` : ''}
+    ${SHAPES(wish.shapes)}
     <button class="go" data-do="new" ${ok ? '' : 'disabled'}>${ok ? 'Commencer la partie' : count < 2 ? 'Il faut être au moins deux' : !full ? 'Il faut être quatre, avec des robots au besoin' : 'Il faut au moins un joueur'}</button></div><div class="row"><button data-do="rules">Règles</button>${HOME}</div><p class="fine" id="kept">${offline.line()}</p>`, d => {
     typed();
-    if (d.kind) wish.seats[d.seat] = d.kind; if (d.level) wish.level = d.level; if (d.version) { wish.version = d.version; if (R.VERSIONS[d.version].players === 4) wish.seats = wish.seats.map(k => k === 'none' ? 'bot' : k); } if (d.rule) wish.rules[d.rule] = !wish.rules[d.rule]; if (d.target) wish.target = +d.target; if (d.phones) wish.phones = d.phones === '1'; if (d.side) moveSide(+d.side); keep(OPTIONS, wish);
+    if (d.shapes) mark(); if (d.kind) wish.seats[d.seat] = d.kind; if (d.level) wish.level = d.level; if (d.version) { wish.version = d.version; if (R.VERSIONS[d.version].players === 4) wish.seats = wish.seats.map(k => k === 'none' ? 'bot' : k); } if (d.rule) wish.rules[d.rule] = !wish.rules[d.rule]; if (d.target) wish.target = +d.target; if (d.phones) wish.phones = d.phones === '1'; if (d.side) moveSide(+d.side); keep(OPTIONS, wish);
     if (d.do === 'new') return begin(); if (d.do === 'rules') return rules(setup); if (d.do === 'resume') { s = old; return s.over ? nextRound() : start(); } const at = dlg.scrollTop; setup(); dlg.scrollTop = at;
   }, true);
 }
@@ -328,8 +331,8 @@ function rules(after) {
     <p>Quand il vous reste une carte, touchez « ${CALL} ».${teams ? ' Votre partenaire peut le faire pour vous.' : ''} Si quelqu’un voit que c’est oublié, vous pigez ${R.FORGOT} cartes.</p><p>En points, ${teams ? 'l’équipe' : 'la personne'} qui gagne la manche reçoit ce que les autres ont en main : la valeur des nombres, 20 par signe, 50 par joker.</p><div class="row"><button class="go" data-do="ok">Compris</button></div>`, () => after ? after() : dlg.close(), !!after);
 }
 function menu() {
-  open(`<h2>Menu</h2><div class="stack"><button class="go" data-do="close">Continuer</button><button data-do="rules">Règles</button>${table ? '<button data-do="phones">Téléphones</button>' : ''}<div class="volume"><b>Sons</b>${seg('Volume des sons', STEPS.map(v => [`data-do="sound" data-v="${v}"`, `${v} %`, wish.sound === v]))}</div><button data-do="setup">Nouvelle partie</button>${HOME}</div>`, d => {
-    if (d.do === 'rules') return rules(menu); if (d.do === 'phones') return join(); if (d.do === 'setup') return setup(); wish.sound = +d.v; setSound(wish.sound); lands(0); keep(OPTIONS, wish); menu();
+  open(`<h2>Menu</h2><div class="stack"><button class="go" data-do="close">Continuer</button><button data-do="rules">Règles</button>${table ? '<button data-do="phones">Téléphones</button>' : ''}<div class="volume"><b>Sons</b>${seg('Volume des sons', STEPS.map(v => [`data-do="sound" data-v="${v}"`, `${v} %`, wish.sound === v]))}</div>${SHAPES(wish.shapes)}<button data-do="setup">Nouvelle partie</button>${HOME}</div>`, d => {
+    if (d.do === 'rules') return rules(menu); if (d.do === 'phones') return join(); if (d.do === 'setup') return setup(); if (d.shapes) { mark(); return menu(); } wish.sound = +d.v; setSound(wish.sound); lands(0); keep(OPTIONS, wish); menu();
   });
 }
 function finish() {

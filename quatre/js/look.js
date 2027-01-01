@@ -4,6 +4,7 @@ export const NAME = 'Quatre', CALL = 'Carte !';   // the name of the game, and t
 export const INK = [{ name: 'rouge', c: '#cf2b28', on: '#fdf6e6' }, { name: 'jaune', c: '#f0b51c', on: '#38270a' }, { name: 'vert', c: '#2c8f45', on: '#fdf6e6' }, { name: 'bleu', c: '#2260bd', on: '#fdf6e6' }], DARK = '#26222b';
 export const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // One shape per colour, for those who do not see the colours alike: a flame, a sun, a leaf, a moon. Drawn in a square of 100.
+// The cards carry them only when the page has the class "shapes", an option of the game; css/quatre.css hides them otherwise. The back always has them.
 const rays = Array.from({ length: 8 }, (_, i) => `<path transform="rotate(${i * 45} 50 50)" d="M50 0 61 24H39z"/>`).join('');
 export const SHAPES = [
   '<path d="M52 1c3 21 30 31 30 62a32 34 0 0 1-64 0c0-15 8-22 12-34 6 4 9 9 10 15C47 32 53 20 52 1z"/>',
@@ -21,7 +22,7 @@ const WAYS = '<path d="M5 23h52V7l38 25-38 25V41H5z"/><path d="M95 77H43v16L5 68
 const SIGNS = { passe: { big: svg('sign', `<g transform="translate(-2 -4) scale(1.1)">${MAN}</g>${bar(11, 7)}`), small: svg('sign', bar(13, 9)) }, tour: { big: svg('sign', WAYS), small: svg('sign', WAYS) } };
 // Small cards held like a hand: two in the colour of the card, or one of each colour.
 const PAPER = '#f8f2e4', hand = tints => { const n = tints.length; return svg('fan', tints.map((c, i) => `<g transform="rotate(${(i - (n - 1) / 2) * 20} 50 ${n > 2 ? 104 : 92})"><rect x="33" y="8" width="34" height="48" rx="5" fill="${PAPER}" stroke="#0004"/><rect x="37" y="12" width="26" height="40" rx="2.500" fill="${c}"/></g>`).join(''), '-16 -6 132 74'); };
-const TILES = svg('tiles', INK.map((x, c) => `<g transform="translate(${c % 2 * 55} ${(c > 1) * 55})"><rect width="49" height="49" rx="9" fill="${x.c}" stroke="${PAPER}" stroke-width="3.500"/><g fill="${x.on}" transform="translate(9 9) scale(.31)">${SHAPES[c]}</g></g>`).join(''), '-3 -3 110 110');
+const TILES = svg('tiles', INK.map((x, c) => `<g transform="translate(${c % 2 * 55} ${(c > 1) * 55})"><rect width="49" height="49" rx="9" fill="${x.c}" stroke="${PAPER}" stroke-width="3.500"/><g class="shape" fill="${x.on}" transform="translate(9 9) scale(.31)">${SHAPES[c]}</g></g>`).join(''), '-3 -3 110 110');
 const DOTS = svg('tiles', INK.map((x, c) => `<rect x="${c % 2 * 51}" y="${(c > 1) * 51}" width="47" height="47" rx="10" fill="${x.c}"/>`).join(''));
 // Two people side by side: partners. Beside a number, the sign that makes them trade a card.
 const DUO = `<g transform="translate(-9 12) scale(.72)">${MAN}</g><g transform="translate(36 12) scale(.72)">${MAN}</g>`, RELAY = svg('sign', `<g transform="translate(-6 30) scale(.66)" opacity=".55">${MAN}</g><g transform="translate(38 30) scale(.66)">${MAN}</g><path d="M25 30C32 6 63 3 72 20M57 18 74 24 81 7" fill="none" stroke="currentColor" stroke-width="8.500" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -34,8 +35,9 @@ export const label = id => { const { c, v } = CARDS[id], n = { passe: 'passe', t
 // as: the colour a joker stands for, once it is on the pile.
 export function card(id, w, as) {
   const { c, v, trade } = CARDS[id], tint = c ?? as ?? null, t = text(v), u = v === 6 || v === 9 ? ' u' : '', wild = c === null, ink = tint === null ? { c: DARK, on: '#fdf6e6' } : INK[tint];
-  const middle = typeof v === 'number' ? `<b class="${u}">${t}</b>${trade ? SWAP : ''}` : (wild ? null : SIGNS[v]?.big) ?? (wild && tint !== null ? `${shape(tint)}${t ? `<b>${t}</b>` : ''}` : v === 'equipe2' ? `${svg('fan', DUO, '-16 0 132 80')}<b>${t}</b>${STRIP}` : t ? `${hand(wild ? INK.map(x => x.c) : ['var(--c)', 'var(--c)'])}<b>${t}</b>` : SIGNS[v] ? SIGNS[v].big + STRIP : TILES);
-  const edge = `<span class="k"><i class="${u}">${t ?? SIGNS[v]?.small ?? DOTS}</i>${tint === null ? '' : shape(tint)}</span>`, say = trade ? 'Échange 1 carte' : SAYS[v], says = say && w >= 96 ? `<small>${say}</small>` : '';
+  const sign = typeof v === 'number' ? `<b class="${u}">${t}</b>${trade ? SWAP : ''}` : (wild ? null : SIGNS[v]?.big) ?? (v === 'equipe2' ? `${svg('fan', DUO, '-16 0 132 80')}<b>${t}</b>${STRIP}` : t ? `${hand(wild ? INK.map(x => x.c) : ['var(--c)', 'var(--c)'])}<b>${t}</b>` : SIGNS[v] ? SIGNS[v].big + STRIP : tint === null ? TILES : '');
+  const middle = wild && tint !== null ? `<div class="plain">${sign}</div><div class="large">${shape(tint)}${t ? `<b>${t}</b>` : ''}</div>` : sign;
+  const edge = `<span class="k"><i class="${u}">${t ?? SIGNS[v]?.small ?? DOTS}</i>${tint === null ? '' : shape(tint)}</span>`, say = v === 'joker' && tint !== null ? INK[tint].name[0].toUpperCase() + INK[tint].name.slice(1) : trade ? 'Échange 1 carte' : SAYS[v], says = say && w >= 96 ? `<small>${say}</small>` : '';
   return `<div class="card q${trade ? ' swap' : ''}${typeof v === 'number' ? '' : ' act'}${wild && tint !== null ? ' chosen' : ''}${t?.length > 1 ? ' two' : ''}" style="--w:${w}px;--c:${ink.c};--on:${ink.on}"><div class="field">${middle}</div>${edge}${edge}${says}</div>`;
 }
 // The back, chosen by Jay among three: a big tilted tile cut in four, whole, on the dark. No word.
