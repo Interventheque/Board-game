@@ -28,6 +28,8 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `server/room.js` : une partie en ligne, avec les places, les coups permis et ce que chacun peut voir.
 - `server/worker.js`, `wrangler.jsonc`, `.assetsignore` : le serveur pour Cloudflare. Voir [docs/cloudflare.md](docs/cloudflare.md).
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
+- `js/offline.js`, `tools/offline/` : le jeu hors ligne. Wrangler lance `build.mjs` avant chaque mise en ligne : il écrit `sw.js`, qui garde tous les fichiers sur l'appareil, et `version.json`. Rien à tenir à jour à la main. Sur un ordinateur, ajouter `?hors-ligne` à l'adresse pour l'essayer.
+- `fonts/`, `css/fonts.css` : les polices, sous licence SIL OFL.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 
 ## Sources de la carte

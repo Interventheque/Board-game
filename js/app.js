@@ -12,6 +12,7 @@ import { learn, offer, seen } from './tutorial.js';
 import { tableGuide } from './table-guide.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
+import * as offline from './offline.js';
 import { throwDice } from './flat-dice.js';
 import { sendDice } from './dice.js';
 import { diceTable, spots, seatPoint, edgeNear } from './dice-table.js';
@@ -1087,13 +1088,15 @@ function showStart() {
   const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
     <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
-    <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
-      online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : ''}</div>${
+    <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() && !online.unreachable() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
+      online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : online.unreachable() && !noOne ? '<button class="gold start" disabled>Commencer en mode table<small>Demande Internet</small></button>' : ''}</div>${
+      online.unreachable() ? '<p class="fine">Pas de connexion. La partie sur cet appareil se joue quand même, avec ou sans robots.</p>' : ''}${
       online.available() && wish.sides.some((k, i) => k === 'bot' && wish.levels[i] === 'hard') ? '<p class="fine">En mode table, un robot Difficile joue au niveau Normal.</p>' : ''}
-    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button>' : online.unreachable() ? '<button disabled>Jouer en ligne</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
     ${options && gameOf(wish.map) === 'china' ? `<h3>Le Nord de la Chine</h3><div class="opts">${north('china', 'Une grande région', 'Hebei : 8 provinces, +5')}${north('china-2', 'Deux régions', 'Youzhou +2 et Jizhou +3, 4 provinces chacune')}</div>` : ''}
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
-    ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
+    ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}
+    <p class="fine" id="kept">${offline.line()}</p>`, d => {
     keepNames();
     const at = dlg.scrollTop;
     if (d.map || d.north || d.cards || d.seat || d.level || d.do === 'options') {
@@ -1392,3 +1395,5 @@ s = kept ? kept.s : G.newGame(random, { map: wish.map }); draw();
 const invited = /(partie|retour)=/.test(location.hash + location.search);
 kept || seen() || invited ? showStart() : offer(ui, showStart);
 online.init(NET);
+// A phone that only joins someone's table does not need the whole game: it is kept at an ordinary opening.
+if (!invited && !/place=/.test(location.search)) offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });

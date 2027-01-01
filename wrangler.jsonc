@@ -1,9 +1,11 @@
-// Settings for Cloudflare. The game itself needs no build: its files are sent as they are.
+// Settings for Cloudflare. The files of the game are sent as they are.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "board-game",
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
+  // Writes sw.js and version.json, the list of files kept on the iPad to play without Internet.
+  "build": { "command": "node tools/offline/build.mjs", "watch_dir": ["css", "fonts", "img", "js", "tools/offline"] },
   // The address board-game.<account>.workers.dev stays on after every deployment.
   "workers_dev": true,
   // Everything in this folder is public except what .assetsignore lists.

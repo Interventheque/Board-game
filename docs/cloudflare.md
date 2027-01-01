@@ -32,10 +32,18 @@ Un iPad à plat sur la table montre la carte. Chaque joueur a son téléphone ou
 
 Dans le menu de l'iPad : changer les places, et choisir si les noms et les chiffres se tournent vers le joueur dont c'est le tour. **Tourner** tourne la carte d'un quart de tour. Si un téléphone se déconnecte, **Afficher le code QR** ramène ce joueur à sa place. Sur chaque téléphone, le menu contient le **Guide du mode table**, et des indices disent où toucher pendant le premier tour. **Joueurs** remplace un joueur par un robot, temporairement ou définitivement. Si une batterie meurt, **Partager ce téléphone** se trouve dans le menu d'un autre téléphone.
 
+## Jouer hors ligne
+
+1. Ouvrir le jeu avec Internet, à partir de l'icône de l'écran d'accueil si elle existe : sur iPad, l'icône et Safari gardent chacun leur copie.
+2. Attendre **Prêt à jouer hors ligne**, en bas de l'écran « Nouvelle partie » (environ 12 Mo).
+3. Le jeu s'ouvre ensuite sans réseau, sur cet appareil, avec ou sans robots. Le mode table et **Jouer en ligne** demandent Internet.
+
+Une nouvelle version est prise à la première ouverture avec Internet, et la partie en cours reste. Safari peut effacer la copie d'un site qu'on n'ouvre pas pendant longtemps ; l'icône de l'écran d'accueil réduit ce risque.
+
 ## Limites du plan gratuit
 
 Par jour : 100 000 requêtes et 100 000 écritures. Un coup compte pour environ une écriture, et une partie complète pour quelques centaines. Au-delà, le jeu en ligne s'arrête jusqu'au lendemain, sans frais. Source : [tarifs de Cloudflare](https://developers.cloudflare.com/durable-objects/platform/pricing).
 
 ## Essayer sur un ordinateur
 
-`npm install`, puis `npm run online`, et ouvrir http://localhost:8787. `npm test` vérifie les règles, et `node tests/server-check.mjs` joue des parties complètes contre ce serveur.
+`npm install`, puis `npm run online`, et ouvrir http://localhost:8787. `npm test` vérifie les règles, et `node tests/server-check.mjs` joue des parties complètes contre ce serveur. `node tests/offline-check.mjs` coupe le réseau dans un vrai navigateur (demande Playwright).
