@@ -1,8 +1,9 @@
 // Une table de « Trains du Canada » : les places, à qui de jouer, et ce que chaque appareil peut savoir.
-// Ni réseau ni stockage ici, pour que les tests s'en servent directement. Une salle est du JSON simple.
-import * as G from '../js/regles.js';
-import { decider, NIVEAUX } from '../js/robots.js';
-import { random } from '../../server/room.js';
+// Ni réseau ni stockage ici : le serveur s'en sert pour le mode table, l'iPad pour le mode solo (local.js), et les tests aussi. Une salle est du JSON simple.
+import * as G from './regles.js';
+import { decider, NIVEAUX } from './robots.js';
+
+export const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
 // L'iPad de la table n'a pas de place. Les places vont de 0 à 3, et Conquête donne déjà 3 à son iPad : ici, c'est 9.
 export const TABLE = 9;
@@ -64,9 +65,9 @@ function appliquer(salle, j, coup, r, robot = false) {
 const parRobot = (salle, j) => salle.places[j].genre === 'robot' || !!salle.places[j].relais;
 // Joue pour les robots jusqu'à ce qu'une personne ait quelque chose à décider.
 // S'il ne reste que des robots, la partie attend : personne ne revient devant une partie finie sans lui.
-export function avancer(salle, r = random) {
+export function avancer(salle, r = random, max = 400) {
   const E = [];
-  for (let n = 0; n < 400 && salle.etat && !finie(salle) && salle.places.some((_, j) => !parRobot(salle, j)); n++) {
+  for (let n = 0; n < max && salle.etat && !finie(salle) && salle.places.some((_, j) => !parRobot(salle, j)); n++) {
     const s = salle.etat, j = s.phase === 'choix' ? s.J.findIndex((x, k) => x.offre.length && parRobot(salle, k)) : s.tour;
     if (j < 0 || !parRobot(salle, j)) break;
     E.push(appliquer(salle, j, decider(G.vue(s, j), j, salle.places[j].niveau, r), r, true));
@@ -80,12 +81,12 @@ function net(a) {
   if (Array.isArray(a?.trajets)) out.trajets = a.trajets.filter(Number.isInteger).slice(0, 4);
   return out;
 }
-// Un coup demandé par un appareil. L'iPad peut seulement piger, pour le joueur dont c'est le tour.
-export function coup(salle, side, action, r = random) {
+// Un coup demandé par un appareil. L'iPad peut seulement piger, pour le joueur dont c'est le tour. seul : sans la réponse des robots.
+export function coup(salle, side, action, r = random, seul = false) {
   const s = salle.etat, a = net(action); if (!s || finie(salle)) throw new G.Interdit('attendre');
   const j = side === TABLE && a.type === 'piger' ? s.tour : side;
   if (!salle.places[j] || parRobot(salle, j)) throw new G.Interdit('pasTonTour');
-  return [appliquer(salle, j, a, r), ...avancer(salle, r)];
+  return [appliquer(salle, j, a, r), ...(seul ? [] : avancer(salle, r))];
 }
 // Un robot prend la place d'un joueur : 'temp' jusqu'à son retour, 'fin' pour le reste de la partie, null la lui rend.
 export function relayer(salle, j, comment, niv, r = random) {

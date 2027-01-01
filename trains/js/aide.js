@@ -16,12 +16,12 @@ dlg.addEventListener('click', e => {
 export const FERMER = '<div class="rang"><button class="or" data-a="fermer">Fermer</button></div>';
 
 const couleurs = [0, 1, 2, 3, 4, 5, 6, 7].map(c => petitSymbole(nomCarte(c), 26)).join('');
-export const REGLES = `<h2>Les règles</h2>
+const regles = solo => `<h2>Les règles</h2>
 <p><b>Le but :</b> avoir le plus de points à la fin. Tu en gagnes en construisant des voies et en reliant les villes de tes trajets secrets.</p>
 <h3>Ton tour : une seule de ces actions</h3>
 <ol class="liste">
-<li><b>Piger 2 cartes.</b> Parmi les 5 visibles ou dans le paquet, sur l’iPad ou ton téléphone. Une locomotive visible compte pour 2 cartes : tu prends seulement celle-là.</li>
-<li><b>Construire une voie.</b> Touche-la sur l’iPad, puis confirme sur ton téléphone. Il faut autant de cartes de sa couleur que de cases. Une voie grise se paie avec une seule couleur, au choix. Une locomotive remplace n’importe quelle couleur.</li>
+<li><b>Piger 2 cartes.</b> Parmi les 5 visibles ou dans le paquet${solo ? '. Touche une carte, puis touche-la encore pour la prendre' : ', sur l’iPad ou ton téléphone'}. Une locomotive visible compte pour 2 cartes : tu prends seulement celle-là.</li>
+<li><b>Construire une voie.</b> ${solo ? 'Touche-la sur la carte, puis confirme à côté.' : 'Touche-la sur l’iPad, puis confirme sur ton téléphone.'} Il faut autant de cartes de sa couleur que de cases. Une voie grise se paie avec une seule couleur, au choix. Une locomotive remplace n’importe quelle couleur.</li>
 <li><b>Prendre des trajets.</b> Tu en reçois 3 et tu en gardes au moins 1.</li>
 </ol>
 <div class="couleurs">${couleurs}</div>
@@ -31,7 +31,7 @@ export const REGLES = `<h2>Les règles</h2>
 <h3>Les trajets</h3><p>Au départ, tu en reçois 4 et tu en gardes au moins 2. Un trajet réussi donne ses points à la fin. Un trajet raté les enlève. Peu importe le chemin, s’il est fait de tes voies.</p>
 <h3>La fin</h3><p>Chacun a 40 wagons, ou 34 à quatre joueurs. Quand il en reste 2 ou moins à quelqu’un, chaque joueur joue encore une fois, cette personne aussi. La plus longue ligne continue donne 10 points de plus.</p>
 <p>À égalité, le plus de trajets réussis l’emporte, puis la plus longue ligne.</p>${FERMER}`;
-export const montrerRegles = () => ouvrir(REGLES);
+export const montrerRegles = (solo = false) => ouvrir(regles(solo));
 export const MESSAGES = {
   pasTonTour: 'Ce n’est pas ton tour.', attendre: 'Un instant.', voiePrise: 'Cette voie n’est plus libre.', pasWagons: 'Tu n’as plus assez de wagons.', pasCartes: 'Il te manque des cartes.',
   paquetVide: 'Le paquet est vide.', locoSeconde: 'Une locomotive visible compte pour 2 cartes.', pasCarte: 'Cette carte n’est plus là.', finirPige: 'Prends d’abord ta deuxième carte.', tropPeu: 'Garde un peu plus de trajets.',

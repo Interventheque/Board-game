@@ -105,11 +105,11 @@ export class Telephone {
   compteurs() { const J = this.j; return `<div class="compteurs"><span><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</span><span><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</span><span><b>${G.total(J.m)}</b> cartes</span></div>`; }
   main(choisie = -1, pleines = false) {
     const m = this.j.m;
-    return `<div class="main">${m.map((n, c) => pleines && !n ? '' : `<div class="tas ${n ? '' : 'vide'} ${c === choisie ? 'choisi' : ''}" style="--c:${COUL[nomCarte(c)]};--e:${ENCRE[nomCarte(c)]}" aria-label="${n ? quelles(c, n) : quelles(c, 1).replace('1', 'aucune')}"><img src="img/wagon-${nomCarte(c)}.webp" alt=""><span>${petitSymbole(nomCarte(c), 19)}<b>${n}</b></span></div>`).join('')}</div>`;
+    return `<div class="main">${m.map((n, c) => pleines && !n ? '' : `<div class="tas ${n ? '' : 'vide'} ${c === choisie ? 'choisi' : ''}" data-c="${nomCarte(c)}" style="--c:${COUL[nomCarte(c)]};--e:${ENCRE[nomCarte(c)]}" aria-label="${n ? quelles(c, n) : quelles(c, 1).replace('1', 'aucune')}"><img src="img/wagon-${nomCarte(c)}.webp" alt=""><span>${petitSymbole(nomCarte(c), 19)}<b>${n}</b></span></div>`).join('')}</div>`;
   }
   mesTrajets() {
     const J = this.j, T = J.t.map(t => ({ t, ok: G.reussi(J, t) })).sort((a, b) => a.ok - b.ok || G.TRAJETS[b.t].p - G.TRAJETS[a.t].p);
-    return `<h3>Mes trajets secrets <small>${T.filter(x => x.ok).length} sur ${T.length} réussi${T.filter(x => x.ok).length > 1 ? 's' : ''}</small></h3><div class="trajets">${T.map(({ t, ok }) => `<button class="trajet ${ok ? 'ok' : this.v.phase === 'fin' ? 'rate' : ''}" data-a="trajet" data-t="${t}"><i>${G.TRAJETS[t].p}</i><b>${G.NOM[G.TRAJETS[t].a]} – ${G.NOM[G.TRAJETS[t].b]}</b><u>${ok ? petiteIcone('ok', 18) : this.v.phase === 'fin' ? '✕' : ''}</u></button>`).join('')}</div>`;
+    return `<h3>Mes trajets secrets <small>${T.filter(x => x.ok).length} sur ${T.length} réussi${T.filter(x => x.ok).length > 1 ? 's' : ''}</small></h3><div class="trajets">${T.map(({ t, ok }) => `<button class="trajet ${this.vu === t ? 'vu' : ''} ${ok ? 'ok' : this.v.phase === 'fin' ? 'rate' : ''}" data-a="trajet" data-t="${t}"><i>${G.TRAJETS[t].p}</i><b>${G.NOM[G.TRAJETS[t].a]} – ${G.NOM[G.TRAJETS[t].b]}</b><u>${ok ? petiteIcone('ok', 18) : this.v.phase === 'fin' ? '✕' : ''}</u></button>`).join('')}</div>`;
   }
   contenu() {
     const v = this.v, J = this.j;
@@ -122,10 +122,11 @@ export class Telephone {
     if (this.voie) return this.confirmer();
     if (this.trajets) return [`<div class="centre"><h1>Prendre de nouveaux trajets ?</h1><p>Tu en reçois 3 et tu en gardes au moins 1. C’est ton tour au complet, et un trajet raté enlève ses points à la fin.</p></div>`, '<button class="or" data-a="offreOui">Voir 3 trajets</button><button data-a="retour">Retour</button>'];
     if (this.carte !== null) { const c = this.carte < 0 ? -1 : v.table[this.carte]; if (c !== null && c !== undefined) return [`${this.compteurs()}<h1>${c < 0 ? 'Prendre la carte du dessus ?' : `Prendre ${c === G.LOCO ? 'la locomotive' : 'la carte ' + SEUL[c]} ?`}</h1><img class="grande" src="img/carte-${c < 0 ? 'dos' : nomCarte(c)}.webp" alt="">${c === G.LOCO ? '<p class="note">Une locomotive visible compte pour 2 cartes.</p>' : ''}${this.main(c)}`, `<button class="or" data-a="prendre" data-k="${this.carte}">Prendre</button><button data-a="retour">Retour</button>`]; }
-    const fini = v.fin > 0 ? '<p class="note">C’est ton dernier tour.</p>' : '', passer = G.peutPasser({ ...v, trajets: { length: v.trajets }, pioche: { length: v.pioche }, defausse: { length: v.defausse }, J: v.J.map((x, j) => j === this.moi ? x : { ...x, offre: [] }) }, this.moi);
+    const fini = v.fin > 0 ? '<p class="note">C’est ton dernier tour.</p>' : '', passer = this.peutPasser();
     return [`${this.compteurs()}<h1>${v.pige ? 'Encore une carte' : 'À toi de jouer'}</h1><p class="sous">${v.pige ? 'Touche une carte sur l’iPad, ou prends-la d’ici.' : 'Touche une carte ou une voie sur l’iPad.'}</p>${fini}${this.main()}${this.mesTrajets()}`,
       passer ? '<button class="or" data-a="passer">Passer mon tour</button>' : `<button class="or" data-a="piger">${v.pige ? 'Prendre la deuxième' : 'Piger une carte'}<small>visible ou au hasard</small></button>${v.pige ? '' : `<button data-a="offre" ${v.trajets ? '' : 'disabled'}>Nouveaux trajets<small>${v.trajets ? '3 au choix' : 'il n’y en a plus'}</small></button>`}`];
   }
+  peutPasser() { const v = this.v; return G.peutPasser({ ...v, trajets: { length: v.trajets }, pioche: { length: v.pioche }, defausse: { length: v.defausse }, J: v.J.map((x, j) => j === this.moi ? x : { ...x, offre: [] }) }, this.moi); }
   salon() {
     const libres = this.places.some(x => !x.prise);
     return [`<div class="centre"><h1>Tu es à la table</h1><p>${libres ? 'On attend les autres joueurs.' : 'Regarde l’iPad : chacun y touche sa place.'}</p><ul class="gens">${this.places.map((x, j) => `<li>${badge(j)}<b>${x.prise ? echappe(x.nom) : 'Place libre'}</b>${x.genre === 'robot' ? ` robot ${x.niveau}` : j === this.moi ? ' (toi)' : ''}</li>`).join('')}</ul></div>`, '<button data-a="regles">Lire les règles</button><button data-a="quitter">Quitter</button>'];
@@ -154,7 +155,7 @@ export class Telephone {
   }
   resultat() {
     const { J, ordre, gagnants } = this.v.score, x = J[this.moi], gagne = gagnants.includes(this.moi), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0';
-    return [`<div class="centre">${badge(ordre[0], 64)}<h1>${gagne ? gagnants.length > 1 ? 'Victoire partagée !' : 'Victoire !' : `${echappe(this.places[ordre[0]].nom)} gagne`}</h1></div><ul class="rangs">${ordre.map(j => `<li class="${j === this.moi ? 'moi' : ''}">${badge(j)}<b>${echappe(this.places[j].nom)}</b><em>${J[j].total}</em></li>`).join('')}</ul><div class="bilan trois"><span>Voies<b>${x.voies}</b></span><span>Trajets<b>${signe(x.trajets)}</b></span><span>Longue ligne<b>${x.longue}${x.bonus ? ' <em>+10</em>' : ''}</b></span></div>${this.mesTrajets()}`, '<button class="or" data-a="encore">Rejouer ensemble</button><button data-a="quitter">Quitter</button>'];
+    return [`<div class="centre">${badge(ordre[0], 64)}<h1>${gagne ? gagnants.length > 1 ? 'Victoire partagée !' : 'Victoire !' : `${echappe(this.places[ordre[0]].nom)} gagne`}</h1></div><ul class="rangs">${ordre.map(j => `<li class="${j === this.moi ? 'moi' : ''}">${badge(j)}<b>${echappe(this.places[j].nom)}</b><em>${J[j].total}</em></li>`).join('')}</ul><div class="bilan trois"><span>Voies<b>${x.voies}</b></span><span>Trajets<b>${signe(x.trajets)}</b></span><span>Longue ligne<b>${x.longue}${x.bonus ? ' <em>+10</em>' : ''}</b></span></div>${this.mesTrajets()}`, `<button class="or" data-a="encore">${this.solo ? 'Rejouer' : 'Rejouer ensemble'}</button><button data-a="quitter">Quitter</button>`];
   }
   menu() {
     const joue = this.v && this.v.phase !== 'fin';

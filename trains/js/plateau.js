@@ -47,6 +47,11 @@ export function gares(g, quart = 0, villes = []) {
   const noms = Object.entries(N).map(([c, [x, y, deux]]) => { const l = deux ? deux.split('|') : [RESEAU.villes[c].nom]; return `<g transform="translate(${x} ${y}) rotate(${quart * 90})" font-size="${t}" font-weight="800" text-anchor="middle" fill="#1d130d" stroke="#fff7e3" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke">${l.map((z, i) => `<text y="${(t * (.32 + .92 * (i - (l.length - 1) / 2))).toFixed(1)}">${echappe(z)}</text>`).join('')}</g>`; }).join('');
   return carte(g, s + noms);
 }
+// Le mode solo montre un trajet sur la carte : une ligne pointillée entre ses deux villes, avec ses points. liste : { a, b, p, plein }.
+export function lignes(g, liste) {
+  return carte(g, liste.map(({ a, b, plein }) => { const d = `M${V[a].x} ${V[a].y}L${V[b].x} ${V[b].y}`, o = plein ? 1 : .55; return `<g opacity="${o}">${trait(d, '#fff7e3', plein ? 12 : 9, 'stroke-linecap="round" stroke-opacity=".9"')}${trait(d, '#7a2030', plein ? 7 : 5, 'stroke-linecap="round" stroke-dasharray="1 15"')}</g>`; }).join('')
+    + liste.map(({ a, b, p, plein }) => `<g transform="translate(${(V[a].x + V[b].x) / 2} ${(V[a].y + V[b].y) / 2})"><circle r="19" fill="${plein ? '#7a2030' : '#fffaf0'}" stroke="${plein ? '#fff7e3' : '#7a2030'}" stroke-width="3"/>${texte(0, 7.5, p, 22, plein ? '#fff' : '#7a2030', 900)}</g>`).join(''));
+}
 // La case la plus proche d'un point de la carte : [liaison, côté], ou null si c'est trop loin.
 export function voieProche(x, y, portee = 17) {
   let b = null;
@@ -86,10 +91,10 @@ export function interfaceTable(v, places, g, o) {
   const pile = (r, nom, n, leve) => (n ? `<rect x="${r.x + 3}" y="${r.y + 3}" width="${cw}" height="${ch}" rx="6" fill="#0a2422"/><rect x="${r.x + 1.5}" y="${r.y + 1.5}" width="${cw}" height="${ch}" rx="6" fill="#d9cfb8"/>${une(r, nom, leve)}` : `<rect x="${r.x}" y="${r.y}" width="${cw}" height="${ch}" rx="7" fill="none" stroke="#fff" stroke-opacity=".3" stroke-dasharray="5 5"/>`) + `<g transform="translate(${r.x + cw - 15} ${r.y + ch - 13})"><rect x="-16" y="-11" width="32" height="22" rx="11" fill="#fffaf0" stroke="${OR}" stroke-width="1.5"/>${texte(0, 5.5, n, 16, '#2b1d16')}</g>`;
   s += pile(D.paquet, 'dos', v.pioche + (v.pioche ? 0 : v.defausse), o.carte === -1) + pile(D.trajets, 'dos-trajet', v.trajets, false);
   const bouton = (r, c) => ombre(r.x, r.y, r.w, r.h, 7) + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="7" fill="#0e3634" stroke="#c99a3c" stroke-width="1.5"/>${c}`;
-  s += bouton(D.menu, icone('menu', D.menu.x + 24, 50, 24, '#fbf1d9')) + bouton(D.tourner, icone('tourner', D.tourner.x + 22, 50, 24, '#fbf1d9') + texte(D.tourner.x + 42, 56, 'Tourner', 17, '#fbf1d9', 800, 'start'));
+  if (!o.solo) s += bouton(D.menu, icone('menu', D.menu.x + 24, 50, 24, '#fbf1d9')) + bouton(D.tourner, icone('tourner', D.tourner.x + 22, 50, 24, '#fbf1d9') + texte(D.tourner.x + 42, 56, 'Tourner', 17, '#fbf1d9', 800, 'start'));
   places.forEach((p, j) => { s += plaque(j, D.cotes[o.cotes[j]], v, p, j === tour, D.pl, o.absents?.[j]); });
   // Un mot pour le joueur dont c'est le tour, devant lui.
-  if (o.mot && tour >= 0) { const p = D.cotes[o.cotes[tour]], w = 26 + o.mot.length * 8.1, e = 51, rad = p.r * DEG, x = p.x + e * Math.sin(rad), yy = p.y - e * Math.cos(rad); s += `<g transform="translate(${x} ${yy}) rotate(${p.r})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="14" fill="#fffaf0" stroke="${OR}" stroke-width="2"/>${texte(0, 5, o.mot, 16.5, '#2b1d16')}</g>`; }
+  if (o.mot && (tour >= 0 || o.solo)) { const p = o.solo ? { x: g.W / 2, y: g.H + 10, r: 0 } : D.cotes[o.cotes[tour]], w = 26 + o.mot.length * 8.1, e = 51, rad = p.r * DEG, x = p.x + e * Math.sin(rad), yy = p.y - e * Math.cos(rad); s += `<g transform="translate(${x} ${yy}) rotate(${p.r})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="14" fill="#fffaf0" stroke="${OR}" stroke-width="2"/>${texte(0, 5, o.mot, 16.5, '#2b1d16')}</g>`; }
   if (o.choix && o.bulle) {
     const [i, k] = o.choix, c = cases(i, k), m = c[c.length >> 1], [x, yy] = versEcran(g, m[0], m[1]), q = o.quart ?? 0, w = Math.max(188, 30 + Math.max(...o.bulle.map(t => t.length)) * 7.4), loin = 54;
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][q], demiX = q % 2 ? 30 : w / 2, demiY = q % 2 ? w / 2 : 30;

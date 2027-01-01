@@ -1,4 +1,9 @@
 /* Trains du Canada. L'iPad de la table (.table), le téléphone (.telephone) et l'accueil (.accueil). */
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; font-display: swap; src: url(../fonts/alegreya-sans-500.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 700; font-display: swap; src: url(../fonts/alegreya-sans-700.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 800; font-display: swap; src: url(../fonts/alegreya-sans-800.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 900; font-display: swap; src: url(../fonts/alegreya-sans-900.woff2) format("woff2"); }
+@font-face { font-family: "Josefin Sans"; font-weight: 700; font-display: swap; src: url(../fonts/josefin-sans-700.woff2) format("woff2"); }
 * { box-sizing: border-box; min-width: 0; }
 :root { --or: #f0c65a; --encre: #2b1d16; --creme: #fbf1d9; --papier: #f6eedc; --carte: #fffaf0; --vert: #17514f; --vin: #7a2030; --h: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px);
   --police: "Alegreya Sans", Optima, sans-serif; --titre: "Josefin Sans", "Avenir Next", Futura, sans-serif; }
@@ -95,3 +100,28 @@ dialog .mini { width: 100%; border-radius: 10px; margin: 4px 0 10px; display: bl
 .offre.serre { gap: 7px; } .offre.serre .mini { width: 31%; } .offre.serre .billet { border-width: 3px; } .offre.serre .billet span { grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; font-size: 17px; line-height: 1.2; } .offre.serre .billet em { grid-area: 1 / 2 / 3; text-align: center; font-size: 24px; line-height: 1; } .offre.serre .billet small { display: block; }
 .trajet.rate u { background: #a3181d; border-color: #a3181d; color: #fff; font-weight: 900; font-size: 15px; }
 .grille { display: grid; grid-template-columns: 1fr 1fr; } .grille .or { grid-column: 1 / -1; } .gens + p { margin-top: 12px; }
+
+/* ---------- l'accueil : deux façons de jouer */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; } .modes button { text-align: left; padding: 14px 16px; min-height: 96px; border-width: 2.5px; border-radius: 14px; display: grid; gap: 4px; align-content: start; } .modes b { font: 700 22px/1.15 var(--titre); } .modes span { font-weight: 500; font-size: 16.5px; line-height: 1.25; color: var(--encre); } .modes [aria-pressed=true] { background: var(--vin); border-color: var(--vin); color: #fff3d6; } .modes [aria-pressed=true] span { color: #fff3d6; }
+.robots-solo { grid-template-columns: 1fr; } .robots-solo li { min-height: 0; align-items: center; } .robots-solo li > div { grid-template-columns: 110px 1fr; align-items: center; } .robots-solo b { font-size: 20px; }
+.signe { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; font-size: 16.5px; } .signe.pret b, .signe.pret svg { color: #1c6b3a; } .signe svg { flex: none; margin-top: 2px; }
+
+/* ---------- le mode solo : la carte, ma main sous elle, les robots et mes trajets à côté */
+.solo { background: #171613; } .solo .plan { z-index: 1; overflow: visible; } .solo .vol { overflow: visible; }
+.telephone.panneau { display: contents; } .panneau > * { position: absolute; }
+.cote-solo { left: var(--W); right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; background: linear-gradient(#26241f, #171613); border-left: 2px solid var(--or); }
+.panneau header { padding: calc(8px + var(--h)) 10px 6px 14px; } .panneau header b { font: 700 20px var(--titre); color: var(--or); }
+.robots { display: grid; gap: 6px; padding: 0 10px 4px; } .robots li { display: grid; grid-template-columns: 38px 1fr; gap: 0 9px; align-items: center; background: #ffffff12; border: 2px solid transparent; border-radius: 11px; padding: 5px 9px 4px 7px; } .robots .actif { border-color: #ffd447; background: #ffffff22; }
+.robots p { display: flex; align-items: baseline; gap: 9px; } .robots p b { flex: 1; font-size: 17.5px; } .robots em { font: 900 21px/1 var(--police); color: var(--or); } .chiffres { font-size: 15px; font-weight: 700; } .chiffres span { display: inline-flex; align-items: center; gap: 3px; } .chiffres small { margin-left: auto; opacity: .75; font-size: 13.5px; } .robots .fait { grid-column: 1 / -1; font-size: 14.5px; line-height: 1.2; min-height: 17px; opacity: .85; }
+.panneau .milieu { padding: 0 10px 8px; } .panneau h1 { font-size: 22px; margin: 8px 0 3px; } .panneau .sous { font-size: 15.5px; margin-bottom: 4px; } .panneau h3 { margin: 9px 0 5px; } .panneau .note { font-size: 15px; font-weight: 600; opacity: .85; }
+.panneau .pied { padding: 6px 10px calc(10px + var(--b)); gap: 8px; } .panneau .pied button { flex: 1 1 96px; min-height: 52px; font-size: 18px; } .panneau .pied button:nth-child(3) { min-height: 44px; font-size: 16px; }
+.panneau .trajet { font-size: 16px; line-height: 1.1; gap: 8px; } .panneau .trajet i { width: 38px; font-size: 19px; } .panneau .trajet u { width: 22px; height: 22px; } .panneau .vu { outline: 3px solid #ffd447; outline-offset: -1px; }
+.panneau .billet .mini { display: none; } .panneau .billet { padding: 7px 11px 7px 13px; } .panneau .offre { gap: 7px; margin-top: 6px; }
+.panneau .grande { width: 128px; margin: 6px auto; } .panneau .voie { margin-top: 4px; padding: 9px 8px; } .panneau .voie > b { font-size: 18.5px; line-height: 1.1; display: block; } .panneau .voie > span { font-size: 15px; } .panneau .cases { margin: 7px 0 5px; }
+.panneau .paie button { flex-wrap: wrap; font-size: 15px; padding: 5px 8px; } .panneau .paie button span { margin: 0; padding: 2px 0 0; flex-basis: 100%; text-align: left; } .panneau .bilan { gap: 6px; margin-top: 8px; } .panneau .bilan span { padding: 4px 2px; font-size: 14px; } .panneau .bilan b { font-size: 18px; white-space: nowrap; } .panneau .reussit { padding: 7px 9px; gap: 8px; font-size: 15px; margin-top: 8px; } .panneau .centre { padding: 6px 0 0; } .panneau .rangs b { font-size: 16px; } .panneau .bilan.trois { display: grid; grid-template-columns: 1fr 1fr; } .panneau .bilan.trois span:last-child { grid-column: 1 / -1; }
+.fige > :is(.milieu, .pied) { opacity: .55; pointer-events: none; }
+.bande { left: 0; top: var(--H); width: var(--W); bottom: 0; display: flex; align-items: center; gap: 10px; padding: 8px 12px calc(8px + var(--b) / 2); background: linear-gradient(#26241f, #171613); border-top: 3px solid var(--or); transition: background .2s; } .tour .bande { background: linear-gradient(var(--f1), var(--f2)); }
+.moi { flex: none; display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 9px; font-weight: 700; font-size: 15px; line-height: 1.15; } .moi .badge { grid-row: 1 / 3; } .moi b { font-size: 21px; color: var(--or); font-weight: 900; }
+.bande .main { flex: 1; flex-wrap: nowrap; gap: 7px; margin: 0; height: 100%; align-items: center; } .bande .tas { flex: 1 1 0; width: auto; aspect-ratio: auto; height: 100%; max-height: 128px; max-width: 124px; } .bande .tas img { left: 50%; top: 2%; width: auto; height: 76%; transform: translateX(-50%); } .bande .tas.choisi { border-color: #ffd447; box-shadow: 0 0 0 3px #ffd447; }
+.solo.haut .cote-solo { left: 0; top: calc(var(--H) + var(--M)); display: grid; grid-template: auto 1fr auto / 38% 1fr; border-left: 0; } .solo.haut header { grid-area: 1 / 1; padding-top: 6px; } .solo.haut .robots { grid-area: 2 / 1 / 4; align-content: start; } .solo.haut .milieu { grid-area: 1 / 2 / 3; padding-top: 4px; } .solo.haut .pied { grid-area: 3 / 2; } .solo.haut .bande { bottom: auto; height: var(--M); } .solo.haut .offre { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1000px) { .bande { padding-inline: 8px; gap: 8px; } .moi .badge { display: none; } .moi { grid-template-columns: auto; gap: 4px; } }

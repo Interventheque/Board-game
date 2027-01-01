@@ -26,12 +26,14 @@ export class Table {
   }
   detruire() { removeEventListener('resize', this.taille); this.mort = true; }
   mesurer() {
-    const w = innerWidth, h = innerHeight; this.debout = h > w; const [W, H] = this.debout ? [h, w] : [w, h];
-    this.g = P.geometrie(W, H); const s = this.plan.style; s.width = W + 'px'; s.height = H + 'px'; s.transform = this.debout ? `translateX(${w}px) rotate(90deg)` : '';
+    const [W, H] = this.cadre();
+    this.g = P.geometrie(W, H); const s = this.plan.style; s.width = W + 'px'; s.height = H + 'px'; s.transform = this.debout ? `translateX(${innerWidth}px) rotate(90deg)` : '';
     for (const x of [this.fond, this.bas, this.haut]) { x.setAttribute('viewBox', `0 0 ${W} ${H}`); x.setAttribute('width', W); x.setAttribute('height', H); }
     this.zoom = Math.min(2, devicePixelRatio || 1); this.toile.width = W * this.zoom; this.toile.height = H * this.zoom; this.toile.style.width = W + 'px'; this.toile.style.height = H + 'px';
     const g = this.g; this.fond.innerHTML = `<g transform="scale(${g.k}) translate(${-g.X0} ${-g.Y0})"><image x="-150" y="-30" width="1670" height="1084" href="img/fond.webp" preserveAspectRatio="none"/></g>`;
   }
+  // La place de la carte : tout l'écran, tournée quand l'iPad est debout.
+  cadre() { const w = innerWidth, h = innerHeight; this.debout = h > w; return this.debout ? [h, w] : [w, h]; }
   point(e) { const [x, y] = [e.clientX, e.clientY]; return this.debout ? [y, innerWidth - x] : [x, y]; }
 
   // ---------- messages du serveur
@@ -93,8 +95,10 @@ export class Table {
       else if (x.t === 'dernier') { jouerSon('cloche'); await this.annoncer(`Dernier tour : il reste ${e.state.J[x.j].w} wagon${e.state.J[x.j].w > 1 ? 's' : ''} à ${this.places[x.j].nom}`, 3000); }
     }
   }
+  // Où va une carte prise par ce joueur.
+  cible(j) { return P.disposition(this.g, this.cotes.includes(2)).cotes[this.cotes[j]]; }
   async voler(nom, de, j, ms) {
-    const D = P.disposition(this.g, this.cotes.includes(2)), a = D.cotes[this.cotes[j]], im = new Image(); im.src = `img/carte-${nom}.webp`;
+    const a = this.cible(j, nom), im = new Image(); im.src = `img/carte-${nom}.webp`;
     Object.assign(im.style, { left: de.x + 'px', top: de.y + 'px', width: de.w + 'px', height: de.h + 'px' }); this.vol.append(im);
     const dx = a.x - de.x - de.w / 2, dy = a.y - de.y - de.h / 2;
     try { await im.animate([{ transform: 'none' }, { transform: `translate(${dx * .5}px, ${dy * .5 + 30}px) scale(1.5) rotate(${a.r / 2}deg)`, offset: .5 }, { transform: `translate(${dx}px, ${dy}px) scale(.45) rotate(${a.r}deg)`, opacity: .4 }], { duration: ms, easing: 'ease-in-out' }).finished; } catch {}
@@ -121,6 +125,10 @@ export class Table {
     if (v.phase === 'fin') return this.resultat();
     const j = this.places.findIndex((_, k) => { const c = D.cotes[this.cotes[k]], t = c.r % 180 !== 0; return Math.abs(x - c.x) < (t ? 62 : D.pl / 2) && Math.abs(y - c.y) < (t ? D.pl / 2 : 62); });
     if (j >= 0) return this.absents[j] || this.places[j].relais ? this.joueurs() : undefined;
+    this.agir(x, y, v, D, dans);
+  }
+  // Le joueur dont c'est le tour touche une carte, le paquet, les trajets ou une voie.
+  agir(x, y, v, D, dans) {
     if (v.phase !== 'jeu' || !this.personne(v.tour) || !this.enLigne) return;
     if (v.J[v.tour].no) return this.dire('Choisis d’abord tes trajets');
     const k = D.cartes.findIndex(r => dans(r)), paquet = dans(D.paquet);
@@ -131,8 +139,8 @@ export class Table {
       this.carte = q; this.choix = null; jouerSon('choix'); this.tout(); this.liaison.dire({ t: 'touche', i: -1, carte: q }); return;
     }
     if (v.pige) return this.dire('Prends ta deuxième carte');
-    if (dans(D.trajets)) { if (!v.trajets) return this.dire(MESSAGES.plusTrajets); this.choix = this.carte = null; this.tout(); this.dire('Confirme sur ton téléphone'); return this.liaison.dire({ t: 'touche', i: -1, carte: -2 }); }
-    const c = P.voieProche(...P.versCarte(this.g, x, y)); this.carte = null;
+    if (dans(D.trajets)) { if (!v.trajets) return this.dire(MESSAGES.plusTrajets); this.choix = this.carte = null; this.tout(); if (!this.solo) this.dire('Confirme sur ton téléphone'); return this.liaison.dire({ t: 'touche', i: -1, carte: -2 }); }
+    const c = P.voieProche(...P.versCarte(this.g, x, y), this.solo ? 24 : 17); this.carte = null;
     if (!c) { if (this.choix) { this.choix = null; this.tout(); this.liaison.dire({ t: 'touche', i: -1 }); } else this.dessus(); return; }
     let [i, kk] = c; if (!G.libre(v, i, kk, v.tour)) { const autre = v.voie[i].findIndex((_, z) => G.libre(v, i, z, v.tour)); if (autre < 0) { this.choix = null; this.tout(); return this.dire(v.voie[i].every(z => z >= 0) ? 'Cette voie est déjà prise' : 'L’autre côté est fermé pour toi'); } kk = autre; }
     if (v.J[v.tour].w < G.LIAISONS[i].n) return this.dire(MESSAGES.pasWagons);
@@ -167,13 +175,14 @@ export class Table {
   // ---------- menus
   menu() {
     const plein = document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen;
-    ouvrir(`<h2>Menu</h2><p>Table ${this.code}. La partie est gardée : vous pouvez fermer et revenir plus tard.</p><div class="rang grille"><button data-a="joueurs">Joueurs</button><button data-a="places">Changer les places</button><button data-a="regles">Règles</button><button data-a="suivre" aria-pressed="${this.fixe === null}">Les noms suivent le joueur : ${this.fixe === null ? 'oui' : 'non'}</button><button data-a="vite">Animations : ${vite ? 'rapides' : 'normales'}</button><button data-a="son">Son : ${sonActif() ? 'oui' : 'non'}</button>${plein && !matchMedia('(display-mode: standalone)').matches ? '<button data-a="plein">Plein écran</button>' : ''}<button data-a="quitter">Quitter la table</button><button class="or" data-a="fermer">Retour au jeu</button></div>`, d => {
-      if (d.a === 'joueurs') return this.joueurs(); if (d.a === 'regles') return montrerRegles();
+    ouvrir(`<h2>Menu</h2><p>${this.solo ? 'La partie est gardée sur cet iPad : tu peux fermer et revenir plus tard.' : `Table ${this.code}. La partie est gardée : vous pouvez fermer et revenir plus tard.`}</p><div class="rang grille">${this.solo ? '' : '<button data-a="joueurs">Joueurs</button><button data-a="places">Changer les places</button>'}<button data-a="regles">Règles</button>${this.solo ? '' : `<button data-a="suivre" aria-pressed="${this.fixe === null}">Les noms suivent le joueur : ${this.fixe === null ? 'oui' : 'non'}</button>`}<button data-a="vite">Animations : ${vite ? 'rapides' : 'normales'}</button><button data-a="son">Son : ${sonActif() ? 'oui' : 'non'}</button>${plein && !matchMedia('(display-mode: standalone)').matches ? '<button data-a="plein">Plein écran</button>' : ''}<button data-a="quitter">${this.solo ? 'Quitter' : 'Quitter la table'}</button><button class="or" data-a="fermer">Retour au jeu</button></div>`, d => {
+      if (d.a === 'joueurs') return this.joueurs(); if (d.a === 'regles') return montrerRegles(this.solo);
       if (d.a === 'places') { fermer(); return this.demanderPlaces(); }
       if (d.a === 'suivre') { this.fixe = this.fixe === null ? this.quart : null; this.orienter(); this.tout(); return this.menu(); }
       if (d.a === 'vite') { vite = !vite; try { localStorage.setItem('trains-vite', vite ? 'oui' : 'non'); } catch {} return this.menu(); }
       if (d.a === 'son') { reglerSon(!sonActif()); return this.menu(); }
       if (d.a === 'plein') { fermer(); try { document.fullscreenElement ? document.exitFullscreen() : plein.call(document.documentElement); } catch {} return; }
+      if (d.a === 'quitter' && this.solo) { fermer(); return this.quitter(); }
       if (d.a === 'quitter') ouvrir('<h2>Quitter la table ?</h2><p>La partie reste ouverte pendant 30 jours. Le bouton « Reprendre la table » la ramène sur cet iPad.</p><div class="rang"><button data-a="oui">Quitter</button><button class="or" data-a="fermer">Rester</button></div>', () => this.quitter());
     });
   }
@@ -189,10 +198,10 @@ export class Table {
   // ---------- la fin
   resultat() {
     this.montree = true; const { J, ordre, gagnants } = this.v.score, nom = j => echappe(this.places[j].nom), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0'; jouerSon('fin');
-    ouvrir(`<div class="fin">${gagnants.map(j => badge(j, 74)).join('')}<h2>${gagnants.length > 1 ? `Victoire partagée : ${gagnants.map(nom).join(' et ')}` : `Victoire ${/^[aeiouyhàâéèêëîïôûœ]/i.test(this.places[gagnants[0]].nom) ? 'd’' : 'de '}${nom(gagnants[0])} !`}</h2></div>
+    ouvrir(`<div class="fin">${gagnants.map(j => badge(j, 74)).join('')}<h2>${this.solo && gagnants.length === 1 ? gagnants[0] ? `${nom(gagnants[0])} gagne` : 'Tu gagnes !' : gagnants.length > 1 ? `Victoire partagée : ${gagnants.map(nom).join(' et ')}` : `Victoire ${/^[aeiouyhàâéèêëîïôûœ]/i.test(this.places[gagnants[0]].nom) ? 'd’' : 'de '}${nom(gagnants[0])} !`}</h2></div>
       <table class="score"><tr><th></th><th>Voies</th><th>Trajets</th><th>Plus longue ligne</th><th>Total</th></tr>${ordre.map(j => `<tr class="${gagnants.includes(j) ? 'un' : ''}"><th>${badge(j)} ${nom(j)}</th><td>${J[j].voies}</td><td>${signe(J[j].trajets)}</td><td>${J[j].longue} wagons${J[j].bonus ? ' <b>+10</b>' : ''}</td><td class="total">${J[j].total}</td></tr>`).join('')}</table>
       <div class="trajets">${ordre.map(j => `<div><h3>${badge(j, 24)} ${nom(j)}</h3><ul>${J[j].t.slice().sort((a, b) => b.ok - a.ok).map(({ k, ok }) => `<li class="${ok ? 'oui' : 'non'}"><b>${ok ? '+' : '−'}${G.TRAJETS[k].p}</b> ${G.NOM[G.TRAJETS[k].a]} – ${G.NOM[G.TRAJETS[k].b]}</li>`).join('')}</ul></div>`).join('')}</div>
-      <div class="rang"><button class="or" data-a="encore">Rejouer ensemble</button><button data-a="fermer">Voir la carte</button><button data-a="quitter">Quitter</button></div>`, d => {
+      <div class="rang"><button class="or" data-a="encore">${this.solo ? 'Rejouer' : 'Rejouer ensemble'}</button><button data-a="fermer">Voir la carte</button><button data-a="quitter">Quitter</button></div>`, d => {
       if (d.a === 'encore') { fermer(); this.liaison.dire({ t: 'revanche' }); } if (d.a === 'quitter') this.quitter();
     }, { classe: 'grand' });
   }

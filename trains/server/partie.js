@@ -1,6 +1,6 @@
 // Le lien entre une salle et les appareils connectés. La classe Partie de server/worker.js garde
 // la partie et les connexions ; quand le jeu est « trains », elle passe la main à ces fonctions.
-import * as S from './salle.js';
+import * as S from '../js/salle.js';
 import { Interdit } from '../js/regles.js';
 const SILENCE = 70e3;
 const envoyer = (ws, m) => { try { ws.send(JSON.stringify(m)); } catch {} };

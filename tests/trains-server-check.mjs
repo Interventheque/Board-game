@@ -40,6 +40,6 @@ await Promise.all(tables.map(async (places, n) => {
   if (n === 2) { const attend = new Promise(ok => { const avant = table.recevoir.bind(table); table.recevoir = m => m.t === 'place' && m.key ? ok(m.key) : avant(m); }); table.dire({ t: 'place', side: 1 }); const r = await post(`/api/parties/${code}/place`, { key: await attend }); assert.equal(r.side, 1); assert.equal((await post(`/api/parties/${code}/place`, { key: 'x' })).status, 404); }
   for (const x of [table, ...gens]) x.ws.close();
 }));
-for (const c of ['/trains/server/salle.js', '/tests/trains.test.js', '/tools/trains-tournoi.mjs']) assert.equal((await fetch(base + c)).status, 404, c);
+for (const c of ['/trains/server/partie.js', '/tests/trains.test.js', '/tools/trains-tournoi.mjs']) assert.equal((await fetch(base + c)).status, 404, c);
 for (const c of ['/trains/', '/trains/js/app.js', '/trains/img/fond.webp', '/js/qr.js']) assert.equal((await fetch(base + c)).status, 200, c);
 console.log('ok'); process.exit(0);
