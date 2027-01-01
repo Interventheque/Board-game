@@ -30,7 +30,7 @@ async function go() {
   if (mode === 'phones' && s.phones) {
     await until(() => d().querySelectorAll('svg.qr').length === n - bots, 'codes'); if (q.has('codes')) { note = 'codes'; return out(); }
     const keys = JSON.parse(localStorage.getItem('menteur-salle')).keys; let i = 0;
-    for (const pl of s.players) if (!pl.bot) { const up = i % 2, X = 14 + w * k + 40; phones[pl.slot] = frame(`tel${pl.slot}`, `banc-page.html?tel=ABCDEFGH.${keys[pl.slot]}`, [X, X + 8, X, X + 230, X, X + 230][i], [14, 240, 690, 240, 900, 900][i], up ? 390 : 844, up ? 844 : 390, up ? .5 : .49); i++; }
+    for (const pl of s.players) if (!pl.bot) { const up = i % 2, X = 14 + w * k + 40; phones[pl.slot] = frame(`tel${pl.slot}`, `banc-page.html?tel=ABCDEFGH.${keys[pl.slot]}`, [X, X + 8, X, X + 230, X, X + 230][i], [14, 240, 690, 240, 900, 900][i], up ? 390 : 844, up ? (q.has('court') ? 664 : 844) : q.has('court') ? 335 : 390, up ? .5 : .49); i++; }
     await until(() => d().getElementById('join').hidden, 'tous là');
   } else if (mode === 'phones') trouble('pas de mode téléphones');
   const rnd = Math.random, tel = pl => doc(phones[pl.slot]), stop = q.get('stop');

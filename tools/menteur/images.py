@@ -49,7 +49,7 @@ gobelet().save(SORTIE + 'gobelet.webp', quality=88, method=6)
 COULEURS = [('#a3161c', '#f4ead6'), ('#1d4fa6', '#f4ead6'), ('#d99a12', '#2b1f15'), ('#2b9c80', '#0a231e'), ('#cfc4ad', '#2b1f15'), ('#1c1d22', '#f4ead6')]
 G = .235; POINTS = {2: [(G, G), (-G, -G)], 3: [(0, 0), (-G, G), (G, -G)], 4: [(G, G), (G, -G), (-G, G), (-G, -G)], 5: [(0, 0), (G, G), (G, -G), (-G, G), (-G, -G)], 6: [(x, y) for x in (G, -G) for y in (G, 0, -G)]}
 rgb = lambda t: np.array([int(t[i:i + 2], 16) / 255 for i in (1, 3, 5)])
-def de(corps, points, n, S=168, A=3):
+def de(corps, points, n, S=300, A=3):
     m = S * A; y, x = np.mgrid[.53:-.53:m * 1j, -.53:.53:m * 1j]; r, c = .13, .37; dx, dy = np.maximum(np.abs(x) - c, 0), np.maximum(np.abs(y) - c, 0); q = np.hypot(dx, dy)
     z = np.sqrt(np.clip(r * r - q * q, 0, None)) / r; N = np.stack([np.sign(x) * dx / r, np.sign(y) * dy / r, z], -1); rp = .088; doux = 1.06 / m * A * .7
     if n == 1: d = etoile(x, y, .33); dedans = np.clip(.5 - d / doux / 2, 0, 1); ax = ay = 0 * x; rp = 1
@@ -62,10 +62,10 @@ def de(corps, points, n, S=168, A=3):
     o = base * (1.55 * lit * np.array([1, .96, .88]) + (.18 + .42 * ciel) * np.array([.88, .95, 1.06])) + eclat[..., None]; o = np.sqrt(o / (1 + .22 * o)) * 255
     a = np.clip((r - q) * m / 1.06 + .5, 0, 1) * 255; return Image.fromarray(np.dstack([np.clip(o, 0, 255), a]).astype('uint8'), 'RGBA').resize((S, S), Image.LANCZOS)
 if __name__ == '__main__':
-    S = 168; f = Image.new('RGBA', (6 * S, 6 * S))
+    S = 300; f = Image.new('RGBA', (6 * S, 6 * S))
     for i, (c, p) in enumerate(COULEURS):
         for n in range(1, 7): f.paste(de(c, p, n, S), ((n - 1) * S, i * S))
-    f.save(SORTIE + 'des.webp', quality=90, method=6)
+    f.save(SORTIE + 'des.webp', quality=86, method=6)
     # La carte de l'accueil et l'icône : un gobelet et des dés sur la table.
     bois, coupe = Image.open(SORTIE + 'table.webp').convert('RGBA'), gobelet(900)
     def pose(fond, piece, x, y, taille, angle=0, ombre=.045):
