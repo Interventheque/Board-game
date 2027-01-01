@@ -80,7 +80,7 @@ export function voieProche(x, y, portee = 17) {
 // ---------- les cartes à piger et les panneaux
 // haut : quelqu'un est assis en haut, alors la rangée de cartes se tasse à gauche pour lui laisser le bord.
 export function disposition(g, haut) {
-  const grand = g.W > 1290 && g.H > 860, bas = g.H < 810, cw = bas ? 76 : haut ? (grand ? 88 : 76) : (grand ? 104 : 90), ch = Math.round(cw * .7), large = 7 * cw + 4 * 8 + 24 + 8, d = bande(g) + (grand ? 5 : 1), x0 = haut ? 44 + d : Math.round(g.W / 2 - large / 2), y = 26 + d;
+  const grand = g.W > 1290 && g.H > 860, bas = g.H < 810, cw = bas ? 76 : haut ? (grand ? 88 : 76) : (grand ? 104 : 90), ch = Math.round(cw * .7), large = 7 * cw + 4 * 8 + 24 + 8, d = bande(g) + (grand ? 5 : 1), x0 = haut ? 44 + d : Math.round(g.W / 2 - large / 2), y = 32 + d;
   const cartes = [0, 1, 2, 3, 4].map(i => ({ x: x0 + i * (cw + 8), y, w: cw, h: ch })), paquet = { x: x0 + 5 * cw + 4 * 8 + 24, y, w: cw, h: ch }, trajets = { x: x0 + 6 * cw + 4 * 8 + 32, y, w: cw, h: ch };
   const bx = g.W - 26 - 48 - d, menu = { x: bx, y, w: 48, h: 48 }, tourner = { x: bx - 126, y, w: 118, h: 48 };
   // Chaque joueur a ses affaires devant lui : même distance du bord, même hauteur à gauche et à droite, au milieu en bas.

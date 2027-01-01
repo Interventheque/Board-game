@@ -25,11 +25,12 @@ else if (Q.get('grille')) {   // des téléphones côte à côte
     } else if (nom === 'choix') tel.dessiner();
   } else {   // la table, qui joue seule
     const { Table } = await import(B + 'table.js'), t = new Table(racine, () => {}); window.trains = t; t.liaison = { dire: () => true, jouer: () => true }; t.enLigne = true; S.asseoir(x, [0, 1, 3, 2].slice(0, nb)); S.commencer(x, r);
-    const N = +(Q.get('n') ?? 0); while ((x.etat.coups < N || Q.get('avant') && !(x.etat.phase === 'jeu' && x.etat.trajets.length !== 1 && x.etat.J.some(y => y.w <= 4))) && x.etat.phase !== 'fin') robot(); t.recevoir(structuredClone(S.instantane(x, 9)));
+    const N = +(Q.get('n') ?? 0); while ((x.etat.coups < N || Q.get('avant') && !(x.etat.phase === 'jeu' && x.etat.trajets.length !== 1 && x.etat.J.some(y => y.w <= 4))) && x.etat.phase !== 'fin') robot(); if (Q.get('voie')) for (;;) { const c = structuredClone(x), r0 = r; const j = qui(), d = decider(G.vue(x.etat, j), j, 'moyen', r); if (d.type === 'construire' && G.LIAISONS[d.i].n >= +Q.get('voie')) { window.suite = [j, d]; break; } S.coup(x, j, d, r); }
+    t.recevoir(structuredClone(S.instantane(x, 9)));
     if (Q.get('lent')) t.allure = () => +Q.get('lent');
-    window.pas = () => { const E = robot(); t.recevoir(structuredClone({ t: 'coups', steps: E.map(e => S.etapePour(e, 9)) })); return E[0].ev.map(e => e.t).join(); };
+    window.pas = () => { const E = window.suite ? S.coup(x, window.suite[0], window.suite[1], r) : robot(); window.suite = null; t.recevoir(structuredClone({ t: 'coups', steps: E.map(e => S.etapePour(e, 9)) })); return E[0].ev.map(e => e.t).join(); };
     if (Q.get('fps')) { const D = []; let av = performance.now(); const tic = m => { D.push(m - av); av = m; requestAnimationFrame(tic); }; requestAnimationFrame(tic); setInterval(() => { const d = D.slice(5).sort((a, b) => a - b), q = f => d[Math.floor(f * (d.length - 1))].toFixed(1); let e = document.getElementById('fps'); if (!e) { e = document.createElement('pre'); e.id = 'fps'; e.style.cssText = 'position:fixed;left:40%;top:45%;z-index:99;background:#fff;font:16px monospace;padding:8px'; document.body.append(e); } e.textContent = `images ${d.length} mediane ${q(.5)} ms 95% ${q(.95)} 99% ${q(.99)} max ${q(1)} coups ${x.etat.coups}`; }, 2000); }
-    if (Q.get('auto')) (async () => { for (;;) { await att(150); if (x.etat.phase === 'fin') break; if (!t.occupe && !t.file.length) pas(); } })(); document.title = 'pret';
+    if (Q.get('auto')) (async () => { await att(+(Q.get('attendre') ?? 0)); for (;;) { await att(150); if (x.etat.phase === 'fin') break; if (!t.occupe && !t.file.length) pas(); } })(); document.title = 'pret';
   }
 }
 </script></body></html>
