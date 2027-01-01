@@ -203,5 +203,5 @@ dialog .mini { width: 100%; border-radius: 10px; margin: 4px 0 10px; display: bl
 .tel .v-voie .milieu:has(.bilan) > :is(.voie, .bilan, .reussit, .bareme) { float: left; clear: left; width: 49%; } .tel .v-voie .milieu:has(.bilan) > :is(h3, .paie, .note) { float: right; clear: right; width: 49%; margin-top: 0; } .tel .v-voie .bilan, .tel .v-voie .reussit, .tel .v-voie .bareme { margin-top: 7px; } .tel .v-voie .bilan b { font-size: 19px; } .tel .v-voie .bilan span { padding: 3px; }
 .tel .telephone.v-voie .paie button { flex-wrap: wrap; font-size: 15px; padding: 4px 9px; } .tel .v-voie .paie button span { margin: 0; padding: 2px 0 0; flex-basis: 100%; text-align: left; }
 /* la fin */
-.tel .milieu:has(.rangs) > .centre { margin: 0; } .tel .milieu:has(.rangs) > .centre > .badge { display: none; } .tel .milieu > .rangs ~ .trajets { margin-top: 8px; } .tel .rangs li { padding-block: 3px; } .tel .bilan.trois { grid-template-columns: repeat(4, 1fr); }
+.tel .milieu > .centre ~ .trajets { margin-top: 8px; } .tel .milieu:has(.rangs) > .centre { margin: 0; } .tel .milieu:has(.rangs) > .centre > .badge { display: none; } .tel .milieu > .rangs ~ .trajets { margin-top: 8px; } .tel .rangs li { padding-block: 3px; } .tel .bilan.trois { grid-template-columns: repeat(4, 1fr); }
 }

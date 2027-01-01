@@ -42,7 +42,7 @@ export class Telephone {
   montrerSecret(b) {
     this.cacherSecret(); const J = this.j; if (!J?.t) return; const e = this.tenu = document.createElement('div'), reste = J.t.filter(t => !G.reussi(J, t));
     e.className = 'secret'; e.innerHTML = (this.recues ? this.prises(true) : '') + this.main() + this.mesTrajets(this.voie && this.paiements().length ? this.voie.i : -1) + (reste.length ? petite(reste, J.voies) : '');
-    const p = this.racine.querySelector('.pied'), cote = p?.offsetLeft > 99; e.style.bottom = (cote ? 0 : p?.offsetHeight ?? 0) + 'px'; if (cote) e.style.right = this.racine.clientWidth - p.offsetLeft + 'px'; this.racine.append(e);
+    const p = this.racine.querySelector('.pied'), cote = p?.offsetLeft > 99; e.style.bottom = (cote || !p ? 0 : this.racine.clientHeight - p.offsetTop) + 'px'; if (cote) e.style.right = this.racine.clientWidth - p.offsetLeft + 'px'; this.racine.append(e);
   }
   cacherSecret() { this.tenu?.remove(); this.tenu = null; }
   // La main et les trajets sont-ils à l'écran ? En solo, oui : personne d'autre ne regarde.

@@ -8,7 +8,7 @@ const FICHIERS = {
  "../js/no-zoom.js": "5820b84cfc924ad4",
  "../js/qr.js": "6e10fa8451a5ce80",
  "../js/volume.js": "95939fc2b6644697",
- "css/trains.css": "ff7a48d257b745e2",
+ "css/trains.css": "70c3de19ec21cb7b",
  "fonts/alegreya-sans-500.woff2": "dedb7e4dce28b07c",
  "fonts/alegreya-sans-700.woff2": "1a2f3006ecc70434",
  "fonts/alegreya-sans-800.woff2": "0edde0f55307d85e",
@@ -77,12 +77,12 @@ const FICHIERS = {
  "js/sons.js": "d5769837030b6c06",
  "js/table.js": "d12c26abfa8fa998",
  "js/teinte.js": "008585ae8bf6e5e5",
- "js/telephone.js": "7203902c29f59888",
+ "js/telephone.js": "9cb45a33345dbe44",
  "js/trace.js": "083ebd3949ddb6a3",
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "860ee2d9a4afbce9"
 };
-const VERSION = 'ce9e12625cd399c8';
+const VERSION = '1393419e50629f89';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
