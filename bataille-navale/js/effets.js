@@ -29,7 +29,7 @@ export function effets(toile, dossier = 'img/', son = () => {}) {
       g.globalAlpha = .35; g.fillStyle = '#001522'; g.beginPath(); g.ellipse(x + h * u * .55, y + h * u * .75, T * .9, T * .36, r, 0, TAU); g.fill();
       traine.push([x, y, T]); if (traine.length > 14) traine.shift(); traine.forEach(([X, Y, w], i) => { g.globalAlpha = (i / traine.length) ** 2 * .6; g.fillStyle = i > 9 ? '#ffd9a0' : '#e9eef2'; g.beginPath(); g.arc(X, Y, w * .32 * (i / traine.length), 0, TAU); g.fill(); });
       g.globalAlpha = 1; g.translate(x, y); g.rotate(r); const c = g.createLinearGradient(0, -T * .34, 0, T * .34); c.addColorStop(0, '#aab4bb'); c.addColorStop(.5, '#4a5259'); c.addColorStop(1, '#15191c'); g.fillStyle = c; g.beginPath(); g.moveTo(-T * .85, -T * .32); g.lineTo(T * .2, -T * .32); g.quadraticCurveTo(T * .85, -T * .2, T, 0); g.quadraticCurveTo(T * .85, T * .2, T * .2, T * .32); g.lineTo(-T * .85, T * .32); g.closePath(); g.fill(); g.fillStyle = '#c8913a'; g.fillRect(-T * .6, -T * .32, T * .14, T * .64); g.rotate(-r); g.translate(-x, -y); }); }
-  function avion(de, a, u, duree) { son('avion'); const r = Math.atan2(a.y - de.y, a.x - de.x), c = Math.cos(r), s = Math.sin(r), vol = Math.hypot(a.x - de.x, a.y - de.y) / duree, lacher = .55, T = u * 2.3;
+  function avion(de, a, u, duree) { const r = Math.atan2(a.y - de.y, a.x - de.x), c = Math.cos(r), s = Math.sin(r), vol = Math.hypot(a.x - de.x, a.y - de.y) / duree, lacher = .55, T = u * 2.3;
     ajoute(9, duree * 2.2, (t, age) => { const x = de.x + c * vol * age, y = de.y + s * vol * age; pose(ombre, x + u * .8, y + u * 1.1, T * .9, r, .3); pose(img.avion, x, y, T, r, 1); });
     // La bombe quitte l'avion, garde son élan et rapetisse en tombant.
     ajoute(8, lacher, t => { const q = 1 - (1 - t) * 1, x = a.x - c * vol * lacher * (1 - q), y = a.y - s * vol * lacher * (1 - q), w = u * (.3 - .16 * t); g.globalAlpha = .3; g.fillStyle = '#001522'; g.beginPath(); g.ellipse(x + u * .6 * (1 - t), y + u * .8 * (1 - t), w, w * .4, r, 0, TAU); g.fill(); g.globalAlpha = 1; g.fillStyle = '#22282c'; g.beginPath(); g.ellipse(x, y, w, w * .42, r, 0, TAU); g.fill(); g.fillStyle = '#c8913a'; g.beginPath(); g.arc(x + c * w * .7, y + s * w * .7, w * .22, 0, TAU); g.fill(); }, duree - lacher); }
@@ -38,12 +38,12 @@ export function effets(toile, dossier = 'img/', son = () => {}) {
     // La colonne d'eau : elle jaillit vers nous, s'ouvre, puis retombe.
     for (let i = 0; i < 5; i++) { const a = entre(0, TAU); bouffee('embrun', 3, x + Math.cos(a) * u * .1, y + Math.sin(a) * u * .1, u * .15, u * entre(.9, 1.35), { vie: entre(.55, .9), fort: .85, dans: i * .035, vx: Math.cos(a) * u * .35, vy: Math.sin(a) * u * .35, entree: .08 }); }
     jet(x, y, u, 46, 1.25, ['#ffffff', '#dff4ff', '#a9dcf2'], .95, 6); jet(x, y, u, 22, .7, ['#ffffff', '#dff4ff'], .7, 6, .12); }
-  function boum({ x, y }, u, force = 1) { son('boum'); const v = u * force; lueur(x, y, v * 2.3, .38, '255,225,160'); anneau(x, y, v * .3, v * 1.9, .55, v * .1, '#fff2d8'); secouer(force);
+  function boum({ x, y }, u, force = 1, muet = false) { if (!muet) son('boum', force); const v = u * force; lueur(x, y, v * 2.3, .38, '255,225,160'); anneau(x, y, v * .3, v * 1.9, .55, v * .1, '#fff2d8'); secouer(force);
     for (let i = 0; i < 7; i++) { const a = entre(0, TAU), d = entre(0, .32) * v; bouffee(`feu${i % 3}`, 5, x + Math.cos(a) * d, y + Math.sin(a) * d, v * .25, v * entre(.9, 1.6), { vie: entre(.45, .95), dans: i * .045, vx: Math.cos(a) * v * .35, vy: Math.sin(a) * v * .35, entree: .06 }); }
     for (let i = 0; i < 6; i++) bouffee('fumee', 4, x + entre(-.2, .2) * v, y + entre(-.2, .2) * v, v * .5, v * entre(1.3, 2.1), { vie: entre(1.5, 2.6), dans: .18 + i * .09, fort: .6, vx: VENT[0] * v * entre(.3, .7), vy: VENT[1] * v * entre(.3, .7), entree: .25 });
     jet(x, y, v, 20, 1.7, ['#2b2522', '#57483d', '#15110f'], .95, 6); jet(x, y, v, 22, 1.5, ['#ffe2a0', '#ffb04a', '#ff8a2a'], .6, 7); }
   // Le navire saute d'un bout à l'autre, puis l'eau bouillonne autour de lui.
-  function naufrage(cases, u) { cases.forEach((c, i) => setTimeout(() => boum(c, u, i === cases.length - 1 ? 1.35 : .85), 260 + i * 170));
+  function naufrage(cases, u) { setTimeout(() => son('naufrage'), 260); cases.forEach((c, i) => setTimeout(() => boum(c, u, i === cases.length - 1 ? 1.35 : .85, true), 260 + i * 170));
     for (let i = 0; i < 26; i++) { const c = cases[i % cases.length]; anneau(c.x + entre(-.5, .5) * u, c.y + entre(-.45, .45) * u, 1, u * entre(.12, .32), entre(.5, 1), u * .05, '#e8f8ff', 1 + i * .07); } }
   function secouer(force) { if (calme) return; const t = 3.5 * force; toile.parentElement.animate([[0, 0], [t, -t], [-t, t * .6], [t * .6, t * .4], [-t * .3, -t * .3], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 320, composite: 'add' }); }
 
@@ -59,6 +59,6 @@ export function effets(toile, dossier = 'img/', son = () => {}) {
     pret, tailler, plouf, boum, naufrage,
     feux(liste) { feux = liste.map(f => ({ n: (f.x * 7 + f.y * 13) % 97 / 9, ...f })); reveiller(); },
     // de : { x, y } ; par : 'obus' ou 'avion'.
-    async tirer({ de, a, u, par = 'obus', eclair = true }) { const d = Math.hypot(a.x - de.x, a.y - de.y), duree = par === 'avion' ? Math.max(.9, d / (u * 13)) : .55 + d / (u * 34); if (par === 'avion') avion(de, a, u, duree); else { if (eclair) depart(de.x, de.y, Math.atan2(a.y - de.y, a.x - de.x), u); obus(de, a, u, duree); } await attendre(duree); },
+    async tirer({ de, a, u, par = 'obus', eclair = true }) { const d = Math.hypot(a.x - de.x, a.y - de.y), duree = par === 'avion' ? Math.max(.9, d / (u * 13)) : .55 + d / (u * 34); son('missile', duree); if (par === 'avion') avion(de, a, u, duree); else { if (eclair) depart(de.x, de.y, Math.atan2(a.y - de.y, a.x - de.x), u); obus(de, a, u, duree); } await attendre(duree); },
   };
 }
