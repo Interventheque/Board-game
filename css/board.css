@@ -45,3 +45,11 @@ dialog input { font: 700 18px "Alegreya Sans", sans-serif; width: 100%; min-heig
 .place .say { min-height: 42px; font-size: 16px; line-height: 1.15; align-items: flex-start; } .place:not(.on) .say { opacity: .65; } .place:not(.on) .drawer { opacity: .5; } .over .place .drawer { opacity: 1; }
 .place.flat { flex-direction: row; gap: 10px; } .place.flat .info { flex: 0 0 170px; } .place.flat .say { font-size: 18px; }
 .place.short { flex-direction: column; gap: 6px; } .place.short .info { flex: none; flex-direction: row; align-items: center; } .place.short .chip { flex: 0 0 176px; height: 34px; } .place.short .say { flex: 1; min-height: 34px; align-items: center; font-size: 15px; line-height: 1.05; }
+/* With phones: the sides of the board take the colour of the player to move. */
+.phones .board { box-shadow: 0 0 0 5px var(--turn); transition: box-shadow .25s; }
+/* The same panel on a phone. */
+.on-phone .game { display: block; } .place.phone { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); padding: 14px; } .phone.flat .info { flex: 0 0 min(200px, 27%); gap: 9px; } .phone .chip { height: 48px; font-size: 19px; } .phone .chip b { font-size: 18px; } .phone.flat .say { font-size: 22px; } .phone .tools.corner { margin-top: auto; padding: 0; justify-content: flex-start; }
+@media (orientation: portrait) { .place.phone { flex-direction: column; } .phone.flat .info { flex: none; } .phone .say { min-height: 54px; } .phone .tools.corner { position: absolute; right: 14px; bottom: 14px; } }
+/* The codes to scan, each in front of its player. */
+#join { position: absolute; inset: 0; z-index: 5; background: #10161cf2; } #join .code { position: absolute; display: flex; align-items: center; gap: 18px; padding: 10px; border-radius: 18px; background: var(--chip); box-shadow: inset 0 0 0 3px var(--c); } #join .qr, #join .done { flex: 0 0 200px; height: 200px; border-radius: 10px; } #join .done { display: grid; place-items: center; font-size: 90px; background: var(--c); color: var(--on, #fff); }
+#join b { font-size: 26px; } #join .code p { font-size: 20px; margin-top: 8px; } #join .middle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 320px; display: grid; gap: 12px; text-align: center; } #join .middle p { font-size: 21px; margin-bottom: 6px; } #join .go { background: #fff; color: var(--dark); }

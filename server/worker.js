@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import * as R from './room.js';
 import { RuleError } from '../js/rules.js';
 import * as Trains from '../trains/server/partie.js';   // the train game: same rooms and connections, its own rules
+import * as Relay from './relay.js';   // the small games at a table: messages only
 
 // A player is away when the connection closes, or when their device stops saying it is there.
 const SILENT = 70e3, PATIENCE = 180e3;
@@ -58,17 +59,19 @@ export class Partie extends DurableObject {
   }
 
   get trains() { return this.room?.jeu === 'trains'; }
+  get small() { return this.room?.jeu === 'relais'; }
   create(code, options) {
     if (this.room) return null;
     if (options.jeu === 'trains') return Trains.creer(this, code, options);
+    if (options.jeu === 'relais') return Relay.create(this, code);
     this.room = R.createRoom(code, options);
     const seat = this.room.board ? { side: R.BOARD, token: this.room.board } : R.join(this.room, options.name);
     this.save();
     return seat;
   }
-  info() { if (this.trains) return Trains.info(this); return this.room ? { code: this.room.code, map: this.room.map, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
+  info() { if (this.small) return { error: 'unknown' }; if (this.trains) return Trains.info(this); return this.room ? { code: this.room.code, map: this.room.map, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
   join(name) {
-    if (!this.room) return { error: 'unknown' };
+    if (!this.room || this.small) return { error: 'unknown' };
     if (this.trains) return Trains.rejoindre(this, name);
     const seat = R.join(this.room, name);
     if (!seat) return { error: 'full' };
@@ -76,6 +79,7 @@ export class Partie extends DurableObject {
     return { code: this.room.code, ...seat };
   }
   redeem(key) {
+    if (this.small) return { error: 'used' };
     if (this.trains) return Trains.reprendre(this, key);
     const seat = this.room && R.redeem(this.room, key); if (!seat) return { error: 'used' };
     this.save(); for (const x of this.players()) if (x.side === R.BOARD) try { x.ws.send(JSON.stringify({ t: 'place', side: seat.side, key: null })); } catch {}
@@ -114,6 +118,7 @@ export class Partie extends DurableObject {
   presence(except) {
     if (!this.room) return;
     if (this.trains) return Trains.presence(this, except);
+    if (this.small) return Relay.presence(this, except);
     const before = JSON.stringify(this.room.gone);
     // Time left before a robot may play for each player; null for those who are here.
     const left = this.room.seats.map((x, side) => { const t = x.kind === 'human' && x.token ? this.away(side, except) : null; return t === null ? null : Math.max(0, t + this.patience() - Date.now()); });
@@ -121,9 +126,10 @@ export class Partie extends DurableObject {
     this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), kept: this.room.seats.map(x => x.kept ?? null), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
   }
   async webSocketMessage(ws, text) {
-    let m; try { m = typeof text === 'string' && text.length < 2000 ? JSON.parse(text) : null; } catch {}
+    let m; try { m = typeof text === 'string' && text.length < (this.small ? 6000 : 2000) ? JSON.parse(text) : null; } catch {}
     if (!m) return;
     if (this.trains) return Trains.message(this, ws, m);
+    if (this.small) return Relay.message(this, ws, m);
     if (!R.thinks(this.room) || !(['coup', 'robot', 'revanche', 'relaie', 'rend', 'assis'].includes(m.t) || m.t === 'bonjour' && !this.room.state)) return this.hear(ws, m);
     // A mark kept until the hard robots have played, see the constructor.
     await this.ctx.blockConcurrencyWhile(async () => { this.ctx.storage.put('pense', true); await this.ctx.storage.sync(); });
