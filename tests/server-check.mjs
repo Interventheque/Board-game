@@ -29,8 +29,8 @@ class Player {
     this.ws.send(JSON.stringify({ t: 'coup', seq: this.seq, action: s.phase === 'setup' ? { type: 'autoSetup' } : botMove(s) }));
   }
 }
-await Promise.all(['rome', 'china'].flatMap(map => ['neutral', 'bot', 'human'].map(third => [map, third])).map(async ([map, third]) => {
-  const { code, ...host } = await post('/api/parties', { name: 'A', third, map }), seats = [host], people = third === 'human' ? 3 : 2;
+await Promise.all(['rome', 'china'].flatMap(map => ['neutral', 'bot', 'human', 'four'].map(third => [map, third])).map(async ([map, third]) => {
+  const { code, ...host } = await post('/api/parties', { name: 'A', ...(third === 'four' ? { third: 'human', fourth: 'human' } : { third }), map }), seats = [host], people = { human: 3, four: 4 }[third] ?? 2;
   const early = new Player(code, host, 7);   // the host waits in the lobby
   while (seats.length < people) { const r = await post(`/api/parties/${code}/rejoindre`, { name: 'B' }); assert.equal(r.status, 200); seats.push(r); }
   assert.equal((await post(`/api/parties/${code}/rejoindre`, {})).status, 409);
@@ -40,6 +40,16 @@ await Promise.all(['rome', 'china'].flatMap(map => ['neutral', 'bot', 'human'].m
   console.log(`${map}, ${third}: finished at move ${early.seq}, winner ${early.state.winner}, ${early.back} reconnections`);
   players.forEach(p => p.ws.close());
 }));
+// Around a table with four people: the board comes after the seats and sees every move.
+{
+  const { code, side, token } = await post('/api/parties', { table: true, map: 'china', sides: ['human', 'human', 'human', 'human'] }), seats = []; assert.equal(side, 4);
+  for (const name of ['A', 'B', 'C', 'D']) seats.push(await post(`/api/parties/${code}/rejoindre`, { name }));
+  const board = new WebSocket(`${base.replace('http', 'ws')}/api/parties/${code}/ws`); let last; const greet = () => { board.send(JSON.stringify({ t: 'bonjour', token })); board.send(JSON.stringify({ t: 'assis' })); };
+  board.onopen = greet; board.onmessage = e => { const m = JSON.parse(e.data); if (m.state || m.steps) last = m.steps?.at(-1).state ?? m.state; };
+  const players = seats.map(x => new Player(code, x, 0)); await Promise.all(players.map(p => p.done));
+  assert.ok(last.hands.every(h => h.every(c => c === null)), 'the board sees no cards'); assert.equal(last.sides.length, 4);
+  console.log(`table of four: finished at move ${players[0].seq}, winner ${players[0].state.winner}`); board.close(); players.forEach(p => p.ws.close());
+}
 // Around a table: one person against an easy and a hard robot. Should the server cut the hard one off, it would go on as a normal one: see server/worker.js.
 await Promise.all(['rome', 'china'].map(async map => {
   const { code, token } = await post('/api/parties', { table: true, map, sides: ['human', 'bot', 'bot'], levels: ['normal', 'easy', 'hard'] }), seat = await post(`/api/parties/${code}/rejoindre`, { name: 'A' });

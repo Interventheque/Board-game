@@ -104,3 +104,11 @@ test('the hard robot puts neutral armies in front of a stack that gathers', () =
   }
   assert.ok(near / all > .75, `${near} of ${all}`);
 });
+
+test('four robots of every level finish their games on each map', () => {
+  for (const map of ['rome', 'china', 'china-2']) {
+    const rng = seeded(21); let s = G.newGame(rng, { map, sides: ['bot', 'bot', 'bot', 'bot'], levels: ['easy', 'normal', 'hard', 'normal'] }); s = G.play(s, { type: 'deal' }, rng).state;
+    for (let n = 0; s.phase !== 'over'; n++) { assert.ok(n < 20000, map); s = G.play(s, botMove(s), rng).state; }
+    assert.ok(s.winner >= 0 && s.winner < 4);
+  }
+});

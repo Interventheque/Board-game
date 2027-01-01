@@ -29,24 +29,25 @@ const name = p => PROVINCES[p].name;
 // A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
 let plan = null, planTimer = 0;
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
-let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = [...MAPS.rome.plain];
+let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal', 'normal'] }, typed = ['', '', '', ''], names = [...MAPS.rome.plain];
 let stats = blank();   // counts for the victory screen
 let botTimer = 0, fast = false, news = [];   // news: conquests since each player's last turn, see news.js
 let calm = 0;   // until then the main button ignores a second tap: the step has just changed
 let keep = 1;   // "Jusqu'au bout": armies to keep in the attacking province
 let from = null, to = null, amount = 1, step = 1, battle = null, note = '';
-const COLOURS = ['rouge', 'bleu', 'blanc'];
+const COLOURS = ['rouge', 'bleu', 'blanc', 'vert'];
+const sides = () => G.sidesOf(s);
 const isBot = side => s.sides[side] === 'bot';
 // Online, `net` is the connection and this device plays only one side. See online.js.
 let net = null;
 const away = side => isBot(side) || !!net && (side !== net.side || !!net.robots[side]);   // played by a robot or on another device
 const auto = side => isBot(side) || !!net?.robots[side];   // a robot, or one filling in for an absent player
 // At a table, one device shows only the map, and each player holds a phone. See the table section below.
-const isBoard = () => net?.side === online.BOARD, isPhone = () => !!net?.table && net.side >= 0 && !isBoard();
+const isBoard = () => !!net?.isBoard, isPhone = () => !!net?.table && net.side >= 0 && !isBoard();
 const me = () => net && !isBoard() ? net.side : s.turn;
 const beaten = () => net && !isBoard() ? !here(s.winner) : isBot(s.winner) && people().length === 1;
 const pace = side => motion * (net?.inbox.length > 6 || fast && away(side) ? .3 : 1);
-const people = () => [0, 1, 2].filter(side => s.sides[side] === 'human');
+const people = () => sides().filter(side => s.sides[side] === 'human');
 const who = side => s.sides[side] === 'neutral' ? 'Neutres' : names[side];
 
 const PROBLEMS = {
@@ -56,7 +57,7 @@ const PROBLEMS = {
   armiesLeft: 'Placez d’abord toutes vos armées.', needTwo: 'Il faut au moins 2 armées ici.', badTarget: 'Cette province n’est pas voisine.',
   notConnected: 'Ces provinces ne sont pas reliées.', badNumber: 'Il ne reste plus d’armées à placer.', notYourTurn: 'Ce n’est pas votre tour.',
 };
-const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs'];
+const SIGN = ['ronds rouges', 'carrés bleus', 'losanges blancs', 'pentagones verts'];
 const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts', attack: 'Attaque', occupy: 'Conquête', fortify: 'Fortification', over: 'Victoire' };
 
 // ---------- settings: animation speed, 0 turns them off
@@ -143,7 +144,7 @@ function settle(result, fight) {
   }
   if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy' && !(moving && s.phase === 'fortify')) from = to = battle = null;   // the tokens keep showing a last move while it is played
-  if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) settled = performance.now();
+  if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) { settled = performance.now(); extra = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) { stepSince = shownSeq; ghost = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) calm = performance.now() + 700;
   let turn = null, drew = null, won = null, out = false, known = false;   // known: the board already showed this army
@@ -265,6 +266,7 @@ function nextStep() {
     show(step, step.type);
     if (won && s.phase === 'attack' && !plan) attackFrom(won);
     if (ending) return goToEnd();
+    if (early.length && !(s.phase === 'reinforce' && s.reinforcements)) { const list = early; early = []; for (const p of list) touch(p, shownSeq); }
     // Touches that answered a question count for what follows it. The board may still show the question when the next ones are made.
     if (!plan && !away(s.turn) && (won && s.phase === 'attack' || wants.length)) {
       stepSince = asked;
@@ -300,7 +302,7 @@ const NET = {
   steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
   refused(code) { later = []; ending = null; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
-    stopScene(); fresh(); later = []; next = []; ending = null; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
+    stopScene(); fresh(); later = []; next = []; early = []; ending = null; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
     s = m.state; choosing = false; useWorld(); names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
@@ -344,7 +346,7 @@ function onBattle(b, marks, machine) {
 const map = $('map');
 const token = (side, n) => {
   const a = `fill="url(#g${side})" stroke="${W.rim ?? EDGE[side]}" stroke-width="1.1"`;
-  const shape = side === 0 ? `<circle r="7.6" ${a}/>` : side === 1 ? `<rect x="-7" y="-7" width="14" height="14" rx="2" ${a}/>` : `<path d="M0-9.8L9.8 0 0 9.8-9.8 0Z" ${a}/>`;
+  const shape = side === 0 ? `<circle r="7.6" ${a}/>` : side === 1 ? `<rect x="-7" y="-7" width="14" height="14" rx="2" ${a}/>` : side === 2 ? `<path d="M0-9.8L9.8 0 0 9.8-9.8 0Z" ${a}/>` : `<path d="M0-9.700 9.400-2.700 6.200 7.900H-6.200L-9.400-2.700Z" stroke-linejoin="round" ${a}/>`;
   return shape + (n === undefined ? '' : `<text y="3.1" fill="${EDGE[side]}">${n}</text>`);
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
@@ -426,6 +428,7 @@ function hold(e) {
   me.timer = setTimeout(again, 420);
 }
 map.addEventListener('pointermove', e => { if (holding && (zoom.isPalm(e) || Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 14)) release(); });
+let lastAt = -1e4, lastOn = null;   // the last touch on the board
 let heldOn = false;   // the click that ends a long touch places nothing more
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => { down.delete(e.pointerId); if (holding) { heldOn = holding.n > 0; release(); setTimeout(() => { heldOn = false; }, 60); } }, true);
 map.addEventListener('contextmenu', e => { if (isBoard()) e.preventDefault(); });
@@ -445,6 +448,11 @@ map.addEventListener('click', e => {
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const p = provinceAt(e);
+  if (isBoard()) {
+    // A double touch attacks at once, however quick. Only a finger that bounces on the glass counts once.
+    const now = performance.now(), bounce = p === lastOn && now - lastAt < 80; lastOn = p; lastAt = now;
+    if (bounce && s.phase !== 'setup' && s.phase !== 'reinforce') return;
+  }
   if (isBoard()) { if (!isBot(s.turn)) { net.send({ t: 'touche', p, at: shownSeq }); foresee(p); } } else tap(p);
 });
 // The board shows a touch at once, before the phone and the server have answered, and puts itself right if they disagree.
@@ -535,8 +543,8 @@ function goToEnd() {
 let shownSeq = -1, aimed = null, ghost = null;   // shownSeq: number of the position shown; aimed: a choice just received; ghost: the campaign path to draw
 let ownMotion = motion;   // a phone follows the speed of the board, and takes its own back afterwards
 // Where each side sits: 0 is the bottom of the board, then every eighth of a turn, with the clock. quarter: quarter turns of the map, with the clock.
-let places = [2, 6, 0], quarter = 0, defence = 5, turning = true;   // turning: the labels face the player to move, otherwise they stay straight with the map
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length === 3 && new Set(o.places).size === 3 && o.places.every(k => k >= 0 && k < 8)) places = o.places; quarter = [1, 2, 3].includes(o?.quarter) ? o.quarter : 0; turning = o?.turning !== false; if ([5, 3, 0].includes(o?.defence)) defence = o.defence; } catch {}
+let places = [2, 6, 0, 4], quarter = 0, defence = 5, turning = true;   // turning: the labels face the player to move, otherwise they stay straight with the map
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.places?.length >= 3 && new Set(o.places).size === o.places.length && o.places.every(k => k >= 0 && k < 8)) places = [...o.places, ...[4, 2, 6, 0].filter(k => !o.places.includes(k))].slice(0, 4); quarter = [1, 2, 3].includes(o?.quarter) ? o.quarter : 0; turning = o?.turning !== false; if ([5, 3, 0].includes(o?.defence)) defence = o.defence; } catch {}
 const SPOT = [[50, 100], [0, 100], [0, 50], [0, 0], [50, 0], [100, 0], [100, 50], [100, 100]];   // in % of the screen
 let facing = null, lastPlayer = 0, dressed = '', notice = '', noticeTimer = 0;   // notice: news shown on the board for a few seconds
 const edgeOf = side => { const [x, y] = isBot(side) ? [50, 50] : SPOT[places[side]]; return { getBoundingClientRect: () => ({ left: innerWidth * x / 100, top: innerHeight * y / 100, width: 0, height: 0 }) }; };
@@ -571,7 +579,7 @@ function layMap() {
 }
 // Asks each player in turn to touch where they sit.
 function askPlaces(done) {
-  const box = $('seats'), names = side => esc(net.seats[side]?.name ?? PLAIN[side]), players = [0, 1, 2].filter(side => net.seats[side]?.kind === 'human'), chosen = [];
+  const box = $('seats'), names = side => esc(net.seats[side]?.name ?? PLAIN[side]), players = [...net.seats.keys()].filter(side => net.seats[side].kind === 'human'), chosen = [];
   const show = () => {
     const side = players[chosen.length];
     box.innerHTML = `<div class="ask">${badge(side)}<b>${names(side)}</b><p>Touchez votre place<br>autour de l’iPad.</p></div>` + SPOT.map(([x, y], k) => {
@@ -584,7 +592,7 @@ function askPlaces(done) {
     chosen.push(+b.dataset.place); sound('place');
     if (chosen.length < players.length) return show();
     const spare = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !chosen.includes(k));
-    places = [0, 1, 2].map(side => players.includes(side) ? chosen[players.indexOf(side)] : spare.shift());
+    places = [0, 1, 2, 3].map(side => players.includes(side) ? chosen[players.indexOf(side)] : spare.shift());
     box.hidden = true; keepOptions(); turnLabels(); done?.();
   };
   show(); box.hidden = false;
@@ -604,6 +612,7 @@ function showShare() {
 }
 // A touch on the board, received by the phone of the player to move.
 let stepSince = 0;   // the position where this step of the turn began: a touch made on an older map says nothing about it
+let extra = null, early = [];   // extra: the touch too many on the province placed last; early: touches made before the last army is confirmed
 let next = [], settled = 0;   // next: provinces touched while the phone asks something that the touch answers; settled: when the last army was placed
 function touch(p, seen) {
   if (ending || seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
@@ -615,11 +624,15 @@ function touch(p, seen) {
     if (p === null || p === s.occupy.from && !next.length && !net.waiting) return;
     next.push(p); move({ type: 'occupy', n: amount }); return;
   }
+  // The last armies are on their way to the server: what is touched meanwhile is already about the attack.
+  if (s.phase === 'reinforce' && s.reinforcements && !G.mustTrade(s) && later.length + (net.waiting ? 1 : 0) >= s.reinforcements) { if (early.length < 8) early.push(p); return; }
   // Everything is placed: touching a province that can attack goes on to the attacks. "Revenir aux renforts" undoes it.
   if (s.phase === 'reinforce' && !s.reinforcements && !G.mustTrade(s) && p !== null) {
     if (next.length || net.waiting) { next.push(p); return; }
     // One touch too many while placing is not an attack.
-    if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); return; }
+    if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); extra = p; return; }
+    // Unless an enemy beside it comes next: then it was the province that attacks.
+    if (extra !== null && extra === s.placed.at(-1)?.[0] && s.armies[extra] > 1 && G.targets(s, extra).includes(p)) { next.push(extra, p); extra = null; move({ type: 'endReinforce' }); return; }
     if (s.owner[p] === s.turn && s.armies[p] > 1 && (G.targets(s, p).length || G.reachable(s, p).length)) { next.push(p); move({ type: 'endReinforce' }); return; }
     note = s.owner[p] !== s.turn ? 'Choisissez une de vos provinces.' : s.armies[p] < 2 ? PROBLEMS.needTwo : 'Cette province est isolée.'; return draw();
   }
@@ -839,10 +852,10 @@ $('pad').addEventListener('click', e => {
   onAct(d);
 });
 function showScores() {
-  open(`<h2>Les scores</h2><table class="recap"><thead><tr><td></td>${[0, 1, 2].map(side => `<th scope="col">${badge(side)}${esc(who(side))}</th>`).join('')}</tr></thead><tbody>${[
+  open(`<h2>Les scores</h2><table class="recap"><thead><tr><td></td>${sides().map(side => `<th scope="col">${badge(side)}${esc(who(side))}</th>`).join('')}</tr></thead><tbody>${[
     ['Provinces', side => G.owned(s, side).length], ['Armées', side => G.owned(s, side).reduce((t, p) => t + s.armies[p], 0)],
     ['Prochains renforts', side => G.isPlaying(s, side) ? `+${G.income(s, side).total}` : '–'], ['Cartes', side => s.sides[side] === 'neutral' ? '–' : s.hands[side].length],
-  ].map(([title, cell]) => `<tr><th scope="row">${title}</th>${[0, 1, 2].map(side => `<td>${cell(side)}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
+  ].map(([title, cell]) => `<tr><th scope="row">${title}</th>${sides().map(side => `<td>${cell(side)}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="row"><button class="gold" data-do="close">Fermer</button></div>`);
 }
 // One roll between two people: each throws on their own phone, and the fight waits for both.
 // The server has already drawn the numbers. Longer attacks roll by themselves.
@@ -958,7 +971,7 @@ function message() {
     default: return `${who(s.winner)} domine ${W.realm}.`;
   }
 }
-const FRAME = ['#e0474a', '#4a86d8', '#ece4d2'];
+const FRAME = ['#e0474a', '#4a86d8', '#ece4d2', '#2f9a5f'];
 const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
 const die = (n, side) => `<svg class="die" viewBox="0 0 34 34" role="img" aria-label="${n}"><rect width="34" height="34" rx="7" fill="${TINT[side]}"/>${PIPS[n].map(k => `<circle cx="${8.5 + (k - 1) % 3 * 8.5}" cy="${8.5 + Math.floor((k - 1) / 3) * 8.5}" r="3" fill="${EDGE[side]}"/>`).join('')}</svg>`;
 // Dice in pairs, highest against highest. The losing die of each pair is faded.
@@ -972,7 +985,7 @@ function diceRow(b = battle, rolling = false, known = false) {   // known: the a
   if (rolling) return `<div class="dice">${pairs}</div>`;
   const tie = b.rolls === 1 && A.some((n, i) => n === D[i]) ? ' Égalité : le défenseur gagne.' : '';
   const loss = [b.lostA && `${who(s.turn)} perd ${b.lostA}`, b.lostD && `${s.sides[b.defender] === 'neutral' ? 'les Neutres perdent' : who(b.defender) + ' perd'} ${b.lostD}`].filter(Boolean).join(', ').replace(/^l/, 'L');
-  const other = [0, 1, 2].find(o => o !== s.turn && s.sides[o] === 'human');
+  const other = sides().find(o => o !== s.turn && s.sides[o] === 'human');
   const roller = !net && s.sides[b.defender] === 'neutral' && other !== undefined ? names[other] + ' lance pour les Neutres. ' : '';
   return `<div class="dice">${pairs}<p>${b.rolls > 1 ? `${b.rolls} lancers. ` : esc(roller)}${esc(loss)}.${tie}</p></div>`;
 }
@@ -1032,7 +1045,8 @@ function draw(wake = true) {
     for (const n of [t, $('n' + i)]) n.classList.toggle('on', focus.includes(i) || near.includes(i));
   });
   SEA.forEach(([a, b], i) => $('r' + i).classList.toggle('on', lookAt === null && focus.length > 0 && (a === focus[0] && focus.includes(b) || b === focus[0] && focus.includes(a))));
-  $('scores').innerHTML = [0, 1, 2].map(side => {
+  $('scores').className = s.sides.length > 3 ? 'four' : '';
+  $('scores').innerHTML = sides().map(side => {
     const mine = G.owned(s, side).filter(p => !hidden.has(p));
     const total = mine.reduce((t, p) => t + s.armies[p], 0);
     const next = s.phase !== 'deal' && s.phase !== 'over' && !hidden.size && G.isPlaying(s, side) ? `<em>+${G.income(s, side).total}</em>` : '';
@@ -1144,7 +1158,7 @@ const deal = () => showDeal(() => move({ type: 'deal' }));
 function showDeal(play) {
   const free = G.owned(s, G.NOBODY); hidden = new Set(free);
   if (!play()) { hidden = new Set(); return; }
-  const order = [0, 1, 2].map(side => free.filter(p => s.owner[p] === side)), queue = [];
+  const order = sides().map(side => free.filter(p => s.owner[p] === side)), queue = [];
   while (order.some(l => l.length)) order.forEach(l => l.length && queue.push(l.splice(Math.floor(random() * l.length), 1)[0]));
   const game = s.owner;
   const timer = setInterval(() => {
@@ -1191,19 +1205,20 @@ function showStart() {
   useWorld(wish.map);
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
+  const four = wish.sides.length > 3;
   const player = side => {
-    const kind = wish.sides[side], kinds = side === 2 ? ['human', 'bot', 'neutral'] : ['human', 'bot'];
-    return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
+    const kind = wish.sides[side], kinds = side === 2 && !four ? ['human', 'bot', 'neutral'] : ['human', 'bot'];
+    return `<div class="player side${side}"><div class="stand"><i></i>${side === 3 ? '<button data-fourth="0" aria-label="Retirer le 4e joueur">×</button>' : ''}</div><div class="who">${
       kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${COLOURS[side]}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
       seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
       kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : `Camp ${COLOURS[side]}` : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
   const north = (id, title, text) => `<button data-north="${id}" aria-pressed="${wish.map === id}"><b>${title}</b><span>${text}</span></button>`;
-  const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
+  const rivals = old ? G.sidesOf(old.s).filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
   const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2><div class="others">${[...trains() ? [{ id: 'trains', name: 'Trains du Canada', text: 'Solo ou mode table · 1 à 4 joueurs' }] : [], ...GAMES].map(g => `<a class="other" href="${g.id}/"><i style="background-image:url(${g.id === 'trains' ? 'trains/img/carte-locomotive' : `${g.id}/img/carte`}.webp)"></i><span><b>${g.name}</b>${g.text}</span></a>`).join('')}</div><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <div class="top"><a class="home" href="./">← Jeux de société</a></div><h2 class="name">Conquête <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players${four ? ' four' : ''}">${wish.sides.map((_, side) => player(side)).join('')}${four ? '' : '<button class="fourth" data-fourth="1"><b>+</b><span>4e joueur</span></button>'}</div>
     <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() && !online.unreachable() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
       online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : online.unreachable() && !noOne ? '<button class="gold start" disabled>Commencer en mode table<small>Demande Internet</small></button>' : ''}</div>${
       online.unreachable() ? '<p class="fine">Pas de connexion. La partie sur cet appareil se joue quand même, avec ou sans robots.</p>' : ''}
@@ -1214,10 +1229,12 @@ function showStart() {
     <p class="fine" id="kept">${offline.line()}</p>`, d => {
     keepNames();
     const at = dlg.scrollTop;
-    if (d.map || d.north || d.cards || d.seat || d.level || d.do === 'options') {
+    if (d.map || d.north || d.fourth || d.cards || d.seat || d.level || d.do === 'options') {
       if (d.map && gameOf(wish.map) !== d.map) wish.map = d.map === 'china' ? wish.north ?? d.map : d.map;
       if (d.north) wish.map = wish.north = d.north;
       if (d.cards) wish.cards = d.cards;
+      // With four sides nobody is neutral.
+      if (d.fourth) wish.sides = d.fourth === '1' ? [...wish.sides.map(k => k === 'neutral' ? 'human' : k), 'human'] : wish.sides.slice(0, 3);
       if (d.seat) wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k);
       if (d.level) wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l);
       if (d.do === 'options') options = !options;
@@ -1280,9 +1297,9 @@ function showFirst() {
 function showWho() {
   const line = (side, text) => `<li>${badge(side)}<span><b>${esc(who(side))}</b>${isBot(side) ? ` (robot ${LEVEL[s.levels?.[side] ?? 'normal'].toLowerCase()})` : ''} : ${text}</span></li>`;
   open(`<h2>La carte est vide</h2><p>Chaque camp a son symbole. Le chiffre dedans est le nombre d’armées.</p>
-    <ul class="who">${line(0, 'les ronds rouges')}${line(1, 'les carrés bleus')}${line(2, s.sides[2] === 'neutral' ? 'les losanges blancs. Personne ne les joue, ils ne font que se défendre.' : 'les losanges blancs')}</ul>
-    <h3>1. Distribuer les provinces</h3><p>Chaque camp reçoit 11 provinces au hasard, avec 1 armée sur chacune.</p>
-    <h3>2. Placer vos armées</h3><p>${s.sides[2] === 'neutral' ? 'Chaque joueur en a encore 20. À tour de rôle, placez-en 2 où vous voulez chez vous, et 1 chez les Neutres.' : 'Chaque joueur en a encore 17. À tour de rôle, placez-en 1 où vous voulez chez vous.'}</p>
+    <ul class="who">${sides().map(side => line(side, `les ${SIGN[side]}${s.sides[side] === 'neutral' ? '. Personne ne les joue, ils ne font que se défendre.' : ''}`)).join('')}</ul>
+    <h3>1. Distribuer les provinces</h3><p>Chaque camp reçoit ${s.sides.length > 3 ? `8 provinces au hasard, avec 1 armée sur chacune. ${esc(who((s.turn + 3) % 4))}, qui joue en dernier, en reçoit une de plus` : '11 provinces au hasard, avec 1 armée sur chacune'}.</p>
+    <h3>2. Placer vos armées</h3><p>${s.sides[2] === 'neutral' ? 'Chaque joueur en a encore 20. À tour de rôle, placez-en 2 où vous voulez chez vous, et 1 chez les Neutres.' : `Chaque joueur en a encore ${s.pool[s.turn]}${s.sides.length > 3 ? `, sauf ${esc(who((s.turn + 3) % 4))} qui en a ${s.pool[s.turn] - 1}` : ''}. À tour de rôle, placez-en 1 où vous voulez chez vous.`}</p>
     <h3>3. Jouer</h3><p>${esc(who(s.turn))} commence.</p>
     <div class="row"><button class="gold" data-do="go">Distribuer les provinces</button></div>`, () => { dlg.close(); deal(); }, true);
 }
@@ -1411,7 +1428,7 @@ function showMenu() {
 const canQuit = () => s.phase === 'deal' || s.phase === 'over' || hidden.size ? [] : [net.side, ...net.held].sort().filter(side => s.sides[side] === 'human' && G.isPlaying(s, side) && net.kept[side] !== 'perm');
 function showSurrender(side = canQuit().length === 1 ? canQuit()[0] : null) {
   if (side === null) return open(`<h2>Qui se rend ?</h2><div class="row">${canQuit().map(k => `<button data-side="${k}">${badge(k)}&nbsp;${esc(who(k))}</button>`).join('')}<button data-do="back">Retour</button></div>`, d => d.side ? showSurrender(+d.side) : showMenu());
-  const others = [0, 1, 2].filter(k => k !== side && G.isPlaying(s, k)), on = others.some(k => s.sides[k] === 'human');
+  const others = sides().filter(k => k !== side && G.isPlaying(s, k)), on = others.some(k => s.sides[k] === 'human');
   open(`<h2>${esc(who(side))}, vous rendre&nbsp;?</h2><p>${others.length === 1 ? `${esc(who(others[0]))} gagne la partie.` : `Vos armées restent sur la carte et deviennent des Neutres : elles ne font que se défendre. ${on ? `${esc(others.map(who).join(' et '))} continuent la partie.` : 'Il ne reste que des robots, donc la partie s’arrête.'}`} Vous ne pourrez pas revenir en arrière.</p>
     <div class="row"><button class="gold" data-do="close">Continuer à jouer</button><button data-do="yes">Se rendre</button></div>`, d => { if (d.do === 'yes') { dlg.close(); net.send({ t: 'rend', side }); } });
 }
@@ -1442,7 +1459,7 @@ function showSwap(side, level = 'normal') {
 function showRules(back) {
   open(`<h2>Règles</h2>
     <h3>But</h3><p>Éliminer tous les autres joueurs en prenant leurs provinces. Il n’est pas nécessaire d’éliminer les Neutres.</p>
-    <h3>Début de partie</h3><p>Chacun lance un dé et le plus haut commence. Les 33 provinces sont distribuées au hasard, 11 par camp. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
+    <h3>Début de partie</h3><p>Chacun lance un dé et le plus haut commence. Les 33 provinces sont distribuées au hasard, 11 par camp, ou 8 à quatre, et le dernier à jouer en reçoit une de plus. À deux joueurs avec les Neutres, chaque camp a 31 armées : à tour de rôle, placez 2 armées à vous et 1 neutre. À trois, chacun a 28 armées, à quatre 24, et en place 1 à la fois. « Placement rapide » place tout le reste au hasard.</p>
     <h3>1. Renforts</h3><p>Vous recevez une armée par groupe de 3 provinces (au moins 3), plus le bonus de chaque région que vous tenez en entier, plus vos cartes échangées. ${W.kingdoms ? "Le bonus écrit dans une région prend" : "L’écusson d’une région prend"} votre couleur quand son bonus est actif.</p>
     <h3>2. Attaque</h3><p>Depuis une province d’au moins 2 armées, attaquez une province voisine ou reliée par ${W.routes}.${W.walls} L’attaquant lance jusqu’à 3 dés, le défenseur jusqu’à 2. On compare les plus hauts dés par paires, et le défenseur gagne les égalités. Après une conquête, avancez au moins autant d’armées que de dés lancés. Quand vous attaquez les Neutres, un autre joueur lance pour eux. Qui élimine un joueur prend ses cartes. « Jusqu’au bout » relance les dés jusqu’à la conquête. Avec « garder au moins 5 », l’attaque s’arrête avant un lancer qui pourrait vous laisser moins de 5 armées. « Campagne » enchaîne les attaques : touchez les provinces à conquérir dans l’ordre, choisissez combien d’armées laisser derrière, puis lancez.</p>
     <h3>3. Fortification</h3><p>Un seul déplacement entre deux de vos provinces reliées, puis votre tour se termine.</p>
@@ -1458,7 +1475,7 @@ function showOut() {
   sound('defeat');
   if (net) {
     const on = people().some(side => s.owner.includes(side));
-    return open(`<h2>${isBoard() ? 'Partie terminée' : 'Défaite'}</h2><p>${isBoard() ? '' : s.quit?.includes(net.side) ? 'Vous avez déposé les armes. ' : 'Vous n’avez plus de province. '}${on ? 'Vous pouvez regarder la suite.' : [0, 1, 2].filter(side => G.isPlaying(s, side)).length > 1 ? 'Les robots ont gagné.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
+    return open(`<h2>${isBoard() ? 'Partie terminée' : 'Défaite'}</h2><p>${isBoard() ? '' : s.quit?.includes(net.side) ? 'Vous avez déposé les armes. ' : 'Vous n’avez plus de province. '}${on ? 'Vous pouvez regarder la suite.' : sides().filter(side => G.isPlaying(s, side)).length > 1 ? 'Les robots ont gagné.' : 'Le robot a gagné.'}</p><div class="row">${on ? '' : '<button class="gold" data-do="again">Rejouer ensemble</button>'}<button data-do="close">Voir la carte</button><button data-do="quit">Quitter</button></div>`, d => d.do === 'again' ? net.again() : d.do === 'quit' && quitOnline());
   }
   open(`<h2>Défaite</h2><p>Vous n’avez plus de province. Les robots continuent sans vous.</p><div class="row"><button class="gold" data-do="new">Nouvelle partie</button><button data-do="watch">Regarder la fin</button></div>`, d => {
     if (d.do === 'new') return showStart();
@@ -1485,13 +1502,13 @@ const PLUM = (() => {
   return `<circle r="40" fill="none" stroke="#5b3326" stroke-width="3" stroke-dasharray="218 33.3" transform="rotate(-66)"/>${half}<g transform="scale(-1 1)">${half}</g><g fill="var(--wine)" stroke="#4a1029" stroke-width=".8" stroke-linejoin="round"><path d="M-2 40-19 60l7-.5 3 6.500L3 43zM2 40 19 60l-7-.5-3 6.500L-3 43z"/><path d="M0 41Q-11 32-14 40T0 41Q11 32 14 40T0 41z"/><circle cy="40.5" r="3.2" fill="url(#gold)"/></g>`;
 })();
 function showWin() {
-  const w = s.winner, sides = [0, 1, 2].filter(side => s.sides[side] !== 'neutral' || s.quit?.includes(side));
-  const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${sides.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
+  const w = s.winner, shown = sides().filter(side => s.sides[side] !== 'neutral' || s.quit?.includes(side));
+  const row = (title, cell, help = '') => `<tr><th scope="row">${title}${help && `<small>${help}</small>`}</th>${shown.map(side => `<td class="${side === w ? 'w' : ''}">${cell(side)}</td>`).join('')}</tr>`;
   const dice = side => { const l = luck(stats, side); return l.average === null ? '–' : `${l.average.toFixed(2).replace('.', ',')}<small>${['malchance', 'normale', 'chance'][l.sign + 1]}</small>`; };
   // Around a table the leaves and the wreath are for the map; a phone gives the result, still.
   const petals = motion && !isPhone() ? Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;animation-delay:${(i * .43 % 4).toFixed(2)}s;animation-duration:${(3.8 + i % 5 * .5).toFixed(1)}s"><svg viewBox="-1 -6 16 12">${W.plum ? `<path d="${PETAL}" fill="#f7a9bf" stroke="#c75f82" stroke-width=".7"/>` : leafAt(0, 0, 0)}</svg></i>`).join('') : '';
   open(`<div class="triumph">${petals}${isPhone() ? '' : `<svg class="wreath" viewBox="-60 -56 120 124" aria-hidden="true"><defs>${GOLD}</defs>${W.plum ? PLUM : LAUREL}<g transform="scale(2.3)">${token(w)}</g></svg>`}<h2>${beaten() ? 'Défaite' : isPhone() && here(w) && !net.held.length ? 'Victoire !' : `Victoire de ${esc(who(w))} !`}</h2><p>${beaten() ? `${esc(who(w))} domine` : s.quit?.length && new Set(s.owner).size > 1 ? 'Le dernier adversaire s’est rendu' : W.won} après ${many(s.round, 'tour')} de jeu.</p></div><div class="meander"></div>
-    <table class="recap"><thead><tr><td></td>${sides.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(names[side])}</th>`).join('')}</tr></thead><tbody>
+    <table class="recap"><thead><tr><td></td>${shown.map(side => `<th scope="col" class="${side === w ? 'w' : ''}">${badge(side)}${esc(names[side])}</th>`).join('')}</tr></thead><tbody>
     ${row('Provinces conquises', side => stats.conquests[side])}
     ${row('Batailles gagnées', side => `${stats.wins[side]}<small>sur ${stats.fights[side]}</small>`, 'en attaque et en défense')}
     ${row('Armées détruites', side => stats.killed[side])}
@@ -1505,9 +1522,9 @@ setLoud(loud); zoom.start(map, $('zoom'), () => motion);
 const kept = load(); if (kept) { names = kept.names; wish.sides = kept.s.sides ?? wish.sides; typed = names.map((n, i) => wish.sides[i] === 'human' && n !== MAPS[kept.s.map].plain[i] ? n : ''); }
 if (kept) wish.map = kept.s.map;
 if (kept?.s.cards) wish.cards = kept.s.cards;
-if (kept?.s.levels) wish.levels = kept.s.levels.map(l => l ?? 'normal');
+if (kept?.s.levels) wish.levels = wish.levels.map((l, i) => kept.s.levels[i] ?? l);
 // The last choices made on this screen, even after a game is over.
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if (o?.wish?.sides?.length === 3 && o.wish.levels?.length === 3) wish = { ...wish, cards: 'soldiers', ...o.wish }; if (o?.typed?.length === 3) typed = o.typed.map(String); } catch {}
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); if ([3, 4].includes(o?.wish?.sides?.length) && o.wish.levels?.length >= 3) wish = { ...wish, cards: 'soldiers', ...o.wish, levels: wish.levels.map((l, i) => o.wish.levels[i] ?? l) }; if (o?.typed?.length >= 3) typed = typed.map((t, i) => String(o.typed[i] ?? t)); } catch {}
 s = kept ? kept.s : G.newGame(random, { map: wish.map }); draw();
 // An invitation link goes straight to its game.
 const invited = /(partie|retour)=/.test(location.hash + location.search);

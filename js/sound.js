@@ -93,7 +93,7 @@ const drum = (c, to, t, level = .6, f = 95) => { tone(c, to, t, { f: f * 1.5, en
 const gong = (c, to, t, level = .1) => [1, 1.48, 2.03, 2.71, 3.4].forEach((k, i) => tone(c, to, t, { f: 118 * k * 1.03, end: 118 * k, length: 2.2 / (1 + i * .3), level: level / (1 + i * .35), attack: .02 }));
 // Notes of a scale of five: do ré mi sol la, 0 being the do of the middle.
 const five = n => 261.6 * 2 ** (([0, 2, 4, 7, 9][((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
-// The victory of each of the Three Kingdoms: a flute over the river for Wu, drums and horns for Wei, a zither for Shu.
+// The victory of each of the Three Kingdoms: a flute over the river for Wu, drums and horns for Wei, a zither for Shu, and all of them together for Jin.
 const KINGDOMS = [
   (c, to, t) => {
     [[0, 7, .3], [.32, 8, .3], [.64, 10, .62], [1.3, 8, .2], [1.52, 7, .2], [1.74, 5, .5], [2.28, 7, .24], [2.54, 8, .24], [2.8, 10, 1.25]].forEach(([at, n, length]) => flute(c, to, t + at, five(n), length));
@@ -106,6 +106,10 @@ const KINGDOMS = [
   (c, to, t) => {
     [0, 2, 3, 5, 7, 8, 7, 5, 6, 8, 10].forEach((n, i) => pluck(c, to, t + i * .19, five(n), 1, .24)); [[0, -5], [.76, -2], [1.52, -1], [2.2, -5]].forEach(([at, n]) => pluck(c, to, t + at, five(n), 1.5, .26));
     [5, 7, 8, 10, 12, 13, 15].forEach((n, i) => pluck(c, to, t + 2.2 + i * .07, five(n), 1.5, .17)); [0, 2.2].forEach(at => drum(c, to, t + at, .45)); flute(c, to, t + 2.7, five(10), 1.1, .12); gong(c, to, t + 2.2, .07);
+  },
+  (c, to, t) => {
+    [0, .36, .54, .72, 1.44, 1.8, 1.98, 2.16].forEach((at, i) => drum(c, to, t + at, i % 4 ? .4 : .7)); [0, 3, 5, 7, 8, 10].forEach((n, i) => pluck(c, to, t + .72 + i * .12, five(n), 1, .2));
+    [[0, 5, .34], [.36, 6, .34], [.72, 8, .7], [1.44, 7, .34], [1.8, 8, .34], [2.16, 10, 1.5]].forEach(([at, n, length]) => flute(c, to, t + at, five(n), length)); tune(c, to, t, [[0, five(-5), .6], [.72, five(-2), .6], [1.44, five(-4), .6], [2.16, five(0), 1.5], [2.16, five(3), 1.5]], .1); gong(c, to, t + 2.16, .12);
   }];
 const band = musician();
 const C4 = 261.6, G4 = 392, C5 = 523.3, E5 = 659.3, G5 = 784, vary = (f, k = .1) => f * (1 - k + Math.random() * 2 * k);

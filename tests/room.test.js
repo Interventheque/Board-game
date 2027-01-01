@@ -89,14 +89,14 @@ test('the robot plays at the chosen level, never the hard one', () => {
 
 test('around a table the board has a key, holds no seat, cannot play and sees no cards', () => {
   const room = R.createRoom('ABCDEFGH', { third: 'neutral', table: true });
-  assert.equal(R.sideOf(room, room.board), R.BOARD);
+  assert.equal(R.sideOf(room, room.board), R.boardOf(room));
   assert.deepEqual([R.join(room, 'A').side, R.join(room, 'B').side], [0, 1]);
   R.start(room, seeded(1)); R.deal(room, seeded(2));
   room.state.hands = [[1, 2], [3], []];
-  const seen = R.snapshot(room, R.BOARD);
+  const seen = R.snapshot(room, R.boardOf(room));
   assert.deepEqual(seen.state.hands, [[null, null], [null], []]);
   assert.ok(!JSON.stringify(seen).includes(room.board) && !JSON.stringify(seen).includes(room.seats[0].token));
-  assert.throws(() => R.act(room, R.BOARD, { type: 'place', p: 0 }), code('notYourTurn'));
+  assert.throws(() => R.act(room, R.boardOf(room), { type: 'place', p: 0 }), code('notYourTurn'));
   assert.equal(R.sideOf(R.createRoom('ABCDEFGH', {}), null), -1, 'an ordinary game has no board');
 });
 
@@ -194,4 +194,17 @@ test('around a table a robot may be hard, and only a robot', () => {
   assert.deepEqual(room.levels, ['normal', 'easy', 'hard']); assert.ok(R.thinks(room));
   const rng = seeded(7); R.join(room, 'Jay'); R.start(room, rng); R.deal(room, rng); assert.deepEqual(room.state.levels, [null, 'easy', 'hard']);
   R.soften(room); assert.deepEqual([room.levels, room.state.levels], [['normal', 'easy', 'normal'], [null, 'easy', 'normal']]); assert.ok(!R.thinks(room));
+});
+
+test('four sides: online and around a table, where the board comes after the four seats', () => {
+  const online = R.createRoom('ABCDEFGH', { third: 'neutral', fourth: 'bot' });
+  assert.deepEqual(online.seats.map(x => x.kind), ['human', 'human', 'human', 'bot']);
+  assert.equal(R.createRoom('ABCDEFGH', { fourth: 'neutral' }).seats.length, 3);
+  const made = sides => R.createRoom('ABCDEFGH', { table: true, sides }).seats.map(x => x.kind);
+  assert.deepEqual(made(['human', 'bot', 'human', 'human']), ['human', 'bot', 'human', 'human']);
+  assert.deepEqual(made(['human', 'human', 'neutral', 'human']), ['human', 'human', 'neutral'], 'nobody is neutral with four sides');
+  const room = R.createRoom('ABCDEFGH', { table: true, sides: ['human', 'human', 'human', 'human'] }), seats = ['A', 'B', 'C', 'D'].map(n => R.join(room, n));
+  assert.equal(R.sideOf(room, room.board), 4); assert.equal(R.sideOf(room, seats[3].token), 3); assert.equal(R.join(room, 'E'), null); assert.ok(R.ready(room));
+  R.start(room); R.deal(room); const seen = R.snapshot(room, 4); assert.equal(seen.seats.length, 4); assert.equal(room.gone.length, 4);
+  const key = R.ticket(room, 3); assert.deepEqual(R.redeem(room, key), { side: 3, token: seats[3].token });
 });
