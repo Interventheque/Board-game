@@ -13,7 +13,7 @@ window.connect = (ws, id) => { all.push(ws); ws.id = id; ws.serializeAttachment 
 window.hear = (ws, m) => { ws.down = true; for (const x of all) x.down = true; try { Relay.message(p, ws, m); } finally { for (const x of all) x.down = false; } };
 window.gone = ws => { const i = all.indexOf(ws); if (i >= 0) all.splice(i, 1); for (const x of all) x.down = true; Relay.presence(p); for (const x of all) x.down = false; };
 const frame = (id, src, x, y, w, h, k) => { const f = document.createElement('iframe'); f.id = id; f.setAttribute('aria-hidden', 'true'); f.width = w; f.height = h; f.style.cssText = `left:${x}px;top:${y}px;transform:scale(${k})`; f.src = src; document.body.append(f); return f; };
-localStorage.removeItem('menteur-partie'); localStorage.removeItem('menteur-salle');
+await nap(1200); localStorage.removeItem('menteur-partie'); localStorage.removeItem('menteur-salle');
 localStorage.setItem('menteur-options', JSON.stringify({ seats: [0, 1, 2, 3, 4, 5].map(i => i >= n ? 'none' : i >= n - bots ? 'bot' : 'human'), names: ['Jay', 'Marie', 'Alex', 'Zoé', 'Luc', 'Inès'], exact: q.has('exact'), reroll: q.has('reroll'), phones: mode === 'phones', first: +q.get('first') || 0, level: q.get('level') ?? 'normal' }));
 const H = innerHeight - 40, k = Math.min(+q.get('k') || 1, (H - 24) / h, (innerWidth - (mode === 'phones' ? 480 : 24)) / w), ipad = frame('ipad', 'banc-page.html', 14, 14, w, h, k);
 let played = 0, note = '', secrets = 0; window.out = () => { if ($('out')) $('out').textContent = `${note} · ${played} gestes · ${issues.length ? 'ERREURS\n' + issues.slice(0, 6).join('\n') : 'aucune erreur'}`; };
@@ -59,8 +59,8 @@ async function go() {
     note = `perte vérifiée : « ${t0} »`; return out();
   }
   // Each phone received its own dice only: what it got names its own player, never another.
-  for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (`tel${s.players.find(x => x.name === m.m.name).slot}` !== ws.id) trouble(`${ws.id} a reçu les dés de ${m.m.name}`); if (Object.keys(m.m).some(x => !['n', 'name', 'colour', 'dice', 'shown', 'roll', 'on', 'say', 'good', 'bid', 'by', 'have', 'may', 'keep'].includes(x))) trouble('champ inconnu ' + Object.keys(m.m)); }
-  await nap(900); if (q.has('propre')) $('out').remove(); note = `${note} ${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; out();
+  for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (`tel${s.players.find(x => x.name === m.m.name).slot}` !== ws.id) trouble(`${ws.id} a reçu les dés de ${m.m.name}`); if (Object.keys(m.m).some(x => !['n', 'name', 'colour', 'dice', 'shown', 'roll', 'on', 'say', 'good', 'bid', 'by', 'have', 'may', 'keep', 'all'].includes(x))) trouble('champ inconnu ' + Object.keys(m.m)); }
+  await nap(900); if (q.has('propre')) $('out').remove(); note = `${note} ${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; if (q.has('vide')) for (const f of [...document.querySelectorAll('iframe')]) f.remove(); out();
 }
-go().catch(e => { trouble(String(e)); });
+go().catch(e => { trouble(String(e)); $('out').textContent += ' FIN SUR ERREUR'; });
 </script></html>

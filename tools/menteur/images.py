@@ -66,4 +66,14 @@ if __name__ == '__main__':
     for i, (c, p) in enumerate(COULEURS):
         for n in range(1, 7): f.paste(de(c, p, n, S), ((n - 1) * S, i * S))
     f.save(SORTIE + 'des.webp', quality=90, method=6)
-    vue = Image.open(SORTIE + 'table.webp').convert('RGBA'); vue.alpha_composite(f.resize((720, 720), Image.LANCZOS), (40, 40)); g = Image.open(SORTIE + 'gobelet.webp'); vue.alpha_composite(g, (900, 100)); vue.alpha_composite(g.resize((110, 110), Image.LANCZOS), (1300, 200)); vue.convert('RGB').save('/tmp/apercu.png')
+    # La carte de l'accueil et l'icône : un gobelet et des dés sur la table.
+    bois, coupe = Image.open(SORTIE + 'table.webp').convert('RGBA'), gobelet(900)
+    def pose(fond, piece, x, y, taille, angle=0, ombre=.045):
+        p = piece.resize((taille, taille), Image.LANCZOS).rotate(angle, Image.BICUBIC, expand=True); l, h = p.size; m = Image.new('L', fond.size); d = int(taille * ombre); m.paste(p.getchannel('A'), (x - l // 2 + d, y - h // 2 + int(d * 1.3)))
+        noir = Image.new('RGBA', fond.size, (10, 5, 2, 255)); noir.putalpha(m.filter(ImageFilter.GaussianBlur(taille * ombre * 1.1)).point(lambda v: int(v * .72))); fond.alpha_composite(noir); fond.alpha_composite(p, (x - l // 2, y - h // 2))
+    tire = lambda k, n: de(*COULEURS[k], n, 260)
+    carte = bois.crop((120, 60, 1480, 1080)).resize((1200, 900), Image.LANCZOS); pose(carte, coupe, 395, 450, 560, 8, .04)
+    for k, n, x, y, a in ((0, 1, 815, 345, 14), (1, 5, 1020, 300, -18), (2, 4, 905, 545, -9), (3, 1, 1095, 505, 24), (4, 6, 730, 660, 31), (5, 3, 1000, 735, 8), (1, 2, 790, 130, -26), (2, 6, 1120, 110, 12)): pose(carte, tire(k, n), x, y, 168, a)
+    carte.convert('RGB').save(SORTIE + 'carte.webp', quality=84, method=6)
+    icone = bois.crop((300, 200, 1000, 900)).resize((512, 512), Image.LANCZOS); pose(icone, coupe, 205, 205, 356, 8, .04); pose(icone, tire(0, 1), 372, 352, 190, 12); pose(icone, tire(2, 5), 168, 408, 138, -14); icone.convert('RGB').save(SORTIE + 'icone.png', optimize=True)
+    icone.convert('RGB').save('/tmp/icone.png'); carte.convert('RGB').save('/tmp/carte.png')

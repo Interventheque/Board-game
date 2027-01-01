@@ -50,6 +50,7 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `fonts/`, `css/fonts.css` : les polices, sous licence SIL OFL.
 - `bataille-navale/` : Bataille navale. Sons mixés par `tools/bataille-navale/sons.py` à partir d'enregistrements CC0 de Kenney, d'OpenGameArt (paquet npm `game-sound-effects`) et du SFX Kit de Wyzowl ; les vagues sont celles de Conquête.
 - `douze/` : Douze, quatre piles communes à monter de 1 à 12 et une pile à vider, de 1 à 4 avec ou sans robots (`rules.js`, `bot.js`, `layout.js` : les places à l'écran, `app.js`, `sound.js`). Chaque main est sur le téléphone de la personne (`table.js`, `phone.js`), ou sur l'iPad à son tour quand on joue sans téléphone. `server/relay.js` ne remet une main qu'au téléphone de sa joueuse ou de son joueur. Le bruit de carte est celui de Mémoire.
+- `menteur/` : Menteur, des dés cachés et des mises à croire ou non, de 1 à 6 avec ou sans robots (`rules.js`, `bot.js`, `layout.js` : les places à l'écran, `app.js`, `throw.js` : les dés de `js/dice.js` qui roulent, vus de dessus, `sound.js`). Les dés sont sur le téléphone de chaque personne (`table.js`, `phone.js`), ou sur l'iPad à son tour quand on joue sans téléphone. Table, gobelet et dés : `tools/menteur/images.py`. Sons : `tools/menteur/sons.py`, à partir de ceux de Block-S et de Corridor ([Kenney](https://kenney.nl), CC0), et le piano de 4 en ligne.
 - `js/cards.js`, `css/cards.css` : les cartes de papier de Douze et de Sept.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 

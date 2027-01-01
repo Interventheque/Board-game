@@ -201,7 +201,7 @@ function publish() {
   if (!table || !s) return; const views = {};
   s.players.forEach((p, who) => {
     if (!away(who)) return; const on = human() && who === s.turn && !busy, b = s.phase === 'over' ? null : s.bid, good = b ? p.dice.flatMap((d, i) => R.counts(s, d) ? [i] : []) : [];
-    views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, have: good.length }, ...on && s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true, keep } };
+    views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, have: good.length, ...count?.told && { all: s.result.count } }, ...on && s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true, keep } };
   });
   table.tell(views); watch();
 }

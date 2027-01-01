@@ -22,7 +22,7 @@ function draw() {
   if (html !== shown) { for (const b of lot.querySelectorAll('button')) b.remove(); lot.insertAdjacentHTML('beforeend', shown = html); }
   const hid = v.shown.filter(x => !x).length, much = n => n > 1 ? `${n} dés` : 'un dé';
   note.innerHTML = trouble || rolling ? '' : may && some ? `Vous montrez ${much(held.length)}. ${hid - held.length > 1 ? `Les ${hid - held.length} autres seront relancés` : 'L’autre sera relancé'} quand vous miserez.`
-    : `${v.bid ? `<span class="has">${bid(v.bid, v.by)} demandés, vous en avez ${v.have}</span>` : ''}${may ? '<span>Touchez des dés pour les montrer et relancer les autres.</span>' : ''}`;
+    : `${v.bid ? `<span class="has">${bid(v.bid, v.by)} ${v.bid.q > 1 ? 'demandés' : 'demandé'}, ${v.all === undefined ? `vous en avez ${v.have}` : `il y en a ${v.all}`}</span>` : ''}${may ? '<span class="try">Touchez des dés pour les montrer et relancer les autres.</span>' : ''}`;
 }
 async function roll(v) {
   const mine = ++rolling, at = spots(v.dice.length), which = v.dice.flatMap((_, i) => v.shown[i] ? [] : [i]); draw();
