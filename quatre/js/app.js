@@ -49,9 +49,9 @@ const backs = (n, { w, wide }) => { const step = n > 1 ? Math.min(w * .5, (wide 
 const ARROW = '<path d="M14 128C44 92 44 48 20 16M18 46 18 13 50 20" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>';
 // Around the two piles, which way the game goes. The drawing is the arrow of the right side, going up.
 function ring(m) {
-  if (s.players.length < 3) return; const { x, y, w, h } = m.ring, way = s.dir > 0 ? -1 : 1, k = m.side ? Math.min(1.5, h / 160) : 1;
+  if (s.players.length < 3) return; const { x, y, w, h } = m.ring, way = s.dir > 0 ? -1 : 1, k = m.side ? Math.min(1.15, h / 160) : 1;
   const arrow = (i, at, sx, sy) => put(`arrow${i}`, at, `<svg viewBox="0 0 64 142" aria-hidden="true">${ARROW}</svg>`, 'arrow').firstChild.style.transform = `scale(${sx},${sy})`;
-  if (m.side) { arrow(0, { x: x + w / 2 - 28, y, scale: k }, 1, way); arrow(1, { x: x - w / 2 + 28, y, scale: k }, -1, -way); } else { arrow(0, { x, y: y - h / 2 + 30, angle: -90 }, 1, way); arrow(1, { x, y: y + h / 2 - 30, angle: 90 }, 1, way); }
+  if (m.side) { arrow(0, { x: x + w / 2 - 24, y, scale: k }, 1, way); arrow(1, { x: x - w / 2 + 24, y, scale: k }, -1, -way); } else { arrow(0, { x, y: y - h / 2 + 30, angle: -90 }, 1, way); arrow(1, { x, y: y + h / 2 - 30, angle: 90 }, 1, way); }
 }
 function draw() {
   if (!s) return; const { k, W, H } = sized(game.clientWidth, game.clientHeight); Object.assign(board.style, { width: `${W}px`, height: `${H}px`, transform: `scale(${k})` });

@@ -3,12 +3,12 @@
 .q .field > * { position: absolute; left: 50%; top: 50%; translate: -50% -50%; } .q .field b { font-size: .8em; line-height: 1; letter-spacing: -.045em; font-weight: 800; white-space: nowrap; }
 .q .field b.u::after { content: ''; position: absolute; left: 20%; right: 18%; bottom: -.01em; height: .07em; background: currentColor; }
 .q .field .sign { width: .68em; height: .68em; } .q .field .tiles { width: .7em; height: .7em; }
-.q.two .field .fan { width: .66em; height: auto; top: 35%; } .q.two .field b { font-size: .5em; top: 62%; }
+.q.two .field .fan { width: .84em; height: auto; top: 34%; } .q.two .field b { font-size: .47em; top: 61%; left: 47%; }
 .q.chosen .field .shape { width: .62em; height: .62em; } .q.chosen.two .field .shape { width: .44em; height: .44em; top: 35%; }
 .q .k { left: .1em; top: .085em; display: grid; justify-items: center; gap: .025em; color: var(--on); } .q .k + .k { left: auto; top: auto; right: .1em; bottom: .085em; rotate: 180deg; }
 .q .k i { font: 800 .25em/.82 "Alegreya Sans", sans-serif; display: block; min-width: .62em; text-align: center; position: relative; } .q.two .k i { letter-spacing: -.05em; } .q .k i.u::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: -.07em; height: .07em; background: currentColor; } .q .k i.u + .shape { margin-top: .025em; }
-.q .k svg { display: block; } .q .k .shape { width: .155em; height: .155em; } .q .k .sign, .q .k .tiles { width: .84em; height: .84em; }
-.q > small { left: .11em; bottom: .11em; width: .56em; font: 800 .088em/1.02 "Alegreya Sans", sans-serif; width: 6em; color: var(--on); text-align: left; }
+.q .k svg { display: block; } .q .k .shape { width: .155em; height: .155em; } .q.act .k .shape { width: .13em; height: .13em; } .q .k .sign, .q .k .tiles { width: .84em; height: .84em; }
+.q > small { left: 1.3em; bottom: 1.25em; font: 800 .088em/1.02 "Alegreya Sans", sans-serif; width: 6em; color: var(--on); text-align: left; }
 .q.back .field { background: var(--c); } .q.back .field svg { width: 100%; height: 100%; } .q.back .field::after { content: ''; position: absolute; inset: 0; left: 0; top: 0; translate: none; background: var(--grain); }
 
 /* Everything on the iPad is laid out in a space whose short side is 820 (layout.js), then scaled as a whole. Places are given by their middle. */

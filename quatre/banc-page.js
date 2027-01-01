@@ -1,5 +1,6 @@
 // TEMPORARY test bench: the page talks to a server held by its parent window instead of the real one.
 (() => {
+  addEventListener('DOMContentLoaded', () => document.body.setAttribute('aria-hidden', 'true'));
   const P = parent, F = P.FAST || 1, me = window.frameElement, log = e => P.trouble(`${me.id}: ${e}`);
   addEventListener('error', e => log(e.message + ' ' + (e.error?.stack ?? '').split('\n')[1])); addEventListener('unhandledrejection', e => log('promise ' + (e.reason?.stack ?? e.reason)));
   const st = window.setTimeout; window.setTimeout = (f, ms = 0, ...a) => st(f, ms / F, ...a); const an = Element.prototype.animate; Element.prototype.animate = function (k, o) { return an.call(this, k, { ...o, duration: (o.duration ?? 0) / F, delay: (o.delay ?? 0) / F }); };
