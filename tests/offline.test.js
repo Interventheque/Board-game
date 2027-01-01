@@ -45,3 +45,11 @@ test('the icon of each game opens that game, with its own name and picture', () 
     if (g.id !== 'trains') { assert.ok(path(from) in files && path(new URL(icon)) in files, g.id); }
   }
 });
+// Jay: the browser must not zoom in any game. Each page reaches js/no-zoom.js through its own code.
+test('every page keeps the browser from zooming', () => {
+  for (const page of ['index.html', ...ALL.map(g => g.page.endsWith('/') ? `${g.page}index.html` : g.page)]) {
+    const html = read(page), seen = new Set(), todo = [new URL(/type="module" src="([^"]+)"/.exec(html)[1], `https://x/${page}`).pathname.slice(1)];
+    while (todo.length) { const f = todo.pop(); if (seen.has(f)) continue; seen.add(f); for (const [, p] of read(f).matchAll(/(?:from |import |import\()'(\.[^']+)'/g)) todo.push(new URL(p, `https://x/${f}`).pathname.slice(1)); }
+    assert.ok(seen.has('js/no-zoom.js') && /user-scalable=no/.test(html), page);
+  }
+});

@@ -3,8 +3,9 @@
 // Chaque fichier a son empreinte : une copie contient donc une seule version du jeu, au complet, ou elle n'entre pas en service.
 /* liste */
 const FICHIERS = {
- "../js/fullscreen.js": "8417a7147df3cecd",
+ "../js/fullscreen.js": "7ad8dc6e432f8101",
  "../js/music.js": "1a5368a91a6e77a4",
+ "../js/no-zoom.js": "5820b84cfc924ad4",
  "../js/qr.js": "6e10fa8451a5ce80",
  "../js/volume.js": "95939fc2b6644697",
  "css/trains.css": "ff7a48d257b745e2",
@@ -53,7 +54,7 @@ const FICHIERS = {
  "img/wagon-rose.webp": "39eeef27b34c8f6e",
  "img/wagon-turquoise.webp": "9a923710fa2519cd",
  "img/wagon-vert.webp": "cc8757f1900c6684",
- "./": "fa6e717abe5c232b",
+ "./": "2383b702c812d832",
  "js/aide.js": "5777d93b1ab59c6d",
  "js/anciens.js": "a72c19b37c59883d",
  "js/app.js": "c3368b4448be2673",
@@ -81,7 +82,7 @@ const FICHIERS = {
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "860ee2d9a4afbce9"
 };
-const VERSION = '14f75f34c0d4fd87';
+const VERSION = '59cbd8f831751dbd';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

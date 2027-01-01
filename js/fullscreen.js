@@ -1,10 +1,11 @@
-// Full screen, for every game. Imports nothing.
+// Full screen, for every game. Also brings no-zoom.js, which every page needs.
 // On an iPad, a quick slide of the finger downward leaves it, and a page cannot prevent that (bugs.webkit.org/show_bug.cgi?id=264215; not from the
 // Home Screen icon). So when it happens under a finger that was moving a thing of the game, the next touch fills the screen again. Three ways to use it:
 //   BUTTON       ready-made HTML. Any button with data-full is shown only when it is of use, and works by itself.
 //   offered()    should a button be offered? Yes when the browser can fill the screen with a page and it is not filled yet
 //                (so not from the Home Screen icon, nor where only videos may fill the screen).
 //   enter()      fills the screen. Call it from a touch: browsers refuse otherwise.   onChange(f): f() runs when the answer of offered() may have changed.
+import './no-zoom.js';
 const page = document.documentElement, ask = page.requestFullscreen ?? page.webkitRequestFullscreen, allowed = document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false;
 export const PATH = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5';   // in a square of 24
 export const ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATH}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

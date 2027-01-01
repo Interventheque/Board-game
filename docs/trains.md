@@ -50,9 +50,9 @@ Versions les plus anciennes prévues, d'après la syntaxe du code : Safari 14.1,
 
 ## Hors ligne
 
-`trains/sw.js` garde tout le jeu sur l'iPad, polices, `js/fullscreen.js`, `js/qr.js` et `js/music.js` compris. Sa portée est `/trains/` et ses caches s'appellent `trains-…` : il ne touche à rien d'autre, et les autres jeux ne doivent pas effacer ces caches. L'adresse `/api/` passe toujours tout droit.
+`trains/sw.js` garde tout le jeu sur l'iPad, polices, `js/fullscreen.js`, `js/no-zoom.js`, `js/qr.js` et `js/music.js` compris. Sa portée est `/trains/` et ses caches s'appellent `trains-…` : il ne touche à rien d'autre, et les autres jeux ne doivent pas effacer ces caches. L'adresse `/api/` passe toujours tout droit.
 
-**Après chaque changement dans `trains/`, `js/fullscreen.js`, `js/qr.js` ou `js/music.js` : `node tools/trains-horsligne.mjs`.** Cette commande met à jour la liste et les empreintes dans `trains/sw.js`; `npm test` échoue si on l'oublie, et Wrangler la lance aussi avant chaque envoi. Une nouvelle version se télécharge à part, au complet, puis prend la place de l'ancienne quand l'iPad est sur l'accueil du jeu, jamais pendant une partie.
+**Après chaque changement dans `trains/`, `js/fullscreen.js`, `js/no-zoom.js`, `js/qr.js` ou `js/music.js` : `node tools/trains-horsligne.mjs`.** Cette commande met à jour la liste et les empreintes dans `trains/sw.js`; `npm test` échoue si on l'oublie, et Wrangler la lance aussi avant chaque envoi. Une nouvelle version se télécharge à part, au complet, puis prend la place de l'ancienne quand l'iPad est sur l'accueil du jeu, jamais pendant une partie.
 
 Sur iPad, une icône de l'écran d'accueil a son propre stockage : il faut l'ouvrir une fois avec Internet, jusqu'à « Prêt hors ligne ».
 
