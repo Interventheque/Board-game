@@ -4,7 +4,14 @@
 <script type="module">
 import { decider } from './js/robots.js'; import * as G from './js/regles.js'; import * as P from './js/plateau.js';
 const q = new URLSearchParams(location.search), z = document.getElementById('z'), W = +(q.get('w') ?? 1366), H = +(q.get('h') ?? 1024), TW = 390, TH = +(q.get('th') ?? 664), F = []; let vue = 'tout', auto = false;
-const ajouter = (src, w, h) => { const f = document.createElement('iframe'); f.src = src; f.width = w; f.height = h; f.allow = 'autoplay'; z.append(f); F.push(f); placer(); return f; };
+const pont = w => { const WS = class { constructor(u) { this.url = String(u).replace(/^ws/, 'http').replace(/ws$/, 'pont'); this.readyState = 0; this.go(); }
+  async demander(b) { const r = await fetch(this.url, { method: 'POST', body: JSON.stringify(b) }); return r.json(); }
+  async go() { try { this.id = (await this.demander({})).id; if (this.readyState > 1) return this.demander({ id: this.id, fin: 1 }); this.readyState = 1; this.onopen?.({});
+    while (this.readyState === 1) { const r = await this.demander({ id: this.id }); for (const m of r.lus ?? []) if (this.readyState === 1) this.onmessage?.({ data: m }); if (r.ferme) { this.readyState = 3; this.onclose?.({ code: r.ferme[0], reason: r.ferme[1] }); } } } catch { this.readyState = 3; this.onclose?.({ code: 1006, reason: '' }); } }
+  send(m) { this.file = (this.file ?? Promise.resolve()).then(async () => { const r = await this.demander({ id: this.id, dire: [m] }); for (const x of r.lus ?? []) this.onmessage?.({ data: x }); }).catch(() => {}); }
+  close() { if (this.readyState > 1) return; this.readyState = 3; if (this.id) this.demander({ id: this.id, fin: 1 }); setTimeout(() => this.onclose?.({ code: 1000, reason: '' })); } };
+  WS.OPEN = 1; w.WebSocket = WS; };
+const ajouter = (src, w, h) => { const f = document.createElement('iframe'); f.src = src; f.width = w; f.height = h; f.allow = 'autoplay'; f.onload = () => pont(f.contentWindow); z.append(f); F.push(f); placer(); return f; };
 const poser = (f, x, y, k, on = true) => { f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.transform = `scale(${k})`; f.style.visibility = on ? '' : 'hidden'; };
 function placer() { const h = innerHeight - 36, w = innerWidth; F.forEach((f, i) => { if (vue === 'ipad') return poser(f, 0, 0, Math.min(1, h / H, w / W), !i); if (vue === 'tel') return poser(f, (i - 1) * 400, 0, 1, !!i); const k = Math.min(.62, h / H); i ? poser(f, W * k + 10 + (i - 1) % 2 * TW * .72 + ((i - 1) % 2) * 8, Math.floor((i - 1) / 2) * (TH * .72 + 6), .72) : poser(f, 0, 0, k); }); }
 addEventListener('resize', placer); ajouter('./?essai=ipad', W, H);
