@@ -654,7 +654,7 @@ function padView() {
       foot: small(['data-pad="least"', 'Le minimum'], ['data-pad="most"', 'Toutes']) + large('data-pad="go"', 'Avancer') };
   }
   if (s.phase === 'attack') {
-    const last = battle ? `<p class="last">${lossText(battle)}.</p>${throws(battle)}` : '', done = 'Finir les attaques';
+    const last = battle ? `<p class="last">${lossText(battle)}.</p>${throws(battle)}` : '', done = 'Passer au déplacement';
     if (from === null) return { body: `<h2>À l’attaque !</h2>${last}${say || '<p class="do">Touchez la province qui attaque, puis sa cible.</p>'}`, foot: (G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts']) : '') + large('data-pad="next"', done) };
     if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p class="do">Touchez la cible sur la carte.</p>'}`, foot: (campaign() ? small(['data-plan="1"', 'Campagne']) : '') + large('data-pad="next"', done) };
     if (more) return { body: `<p>Nombre de dés pour « Attaquer »</p><div class="small">${[1, 2, 3].map(n => `<button data-want="${n}" aria-pressed="${n === diceNow()}" ${n > mostDice() ? 'disabled' : ''}>${n}</button>`).join('')}</div><p>« Jusqu’au bout », en gardant au moins</p>${count1('keep', keeping())}`, foot: '<button class="link" data-pad="more">Retour</button>' };
@@ -676,7 +676,7 @@ function hintNow() {
     : ['ipad', 'Touchez sur l’iPad la province qui attaque.'];
   if (plan) return plan.running ? null : plan.path.length ? ['phone', 'Touchez « Lancer la campagne », ici, ou ajoutez une province sur l’iPad.'] : ['ipad', 'Touchez sur l’iPad les provinces à prendre, dans l’ordre.'];
   if (s.phase === 'occupy') return ['phone', 'Touchez « Avancer », ici, ou la prochaine province sur l’iPad.'];
-  if (s.phase === 'attack') return from === null ? ['ipad', 'Touchez sur l’iPad une de vos provinces d’au moins 2 armées. Pour arrêter : « Finir les attaques », ici.']
+  if (s.phase === 'attack') return from === null ? ['ipad', 'Touchez sur l’iPad une de vos provinces d’au moins 2 armées. Fini d’attaquer ? « Passer au déplacement », ici.']
     : to === null ? ['ipad', 'Touchez sur l’iPad une province ennemie voisine.'] : ['phone', 'Touchez « Attaquer », ici, ou la province suivante sur l’iPad pour enchaîner.'];
   return from === null ? ['phone', 'Rien à déplacer ? Touchez « Finir mon tour », ici. Sinon, touchez sur l’iPad la province de départ.']
     : to === null ? ['ipad', 'Touchez sur l’iPad la province d’arrivée.'] : ['phone', 'Choisissez le nombre, puis touchez « Déplacer et finir », ici.'];
@@ -941,7 +941,7 @@ function draw(wake = true) {
   $('hud').style.setProperty('--side', FRAME[side]); document.body.style.setProperty('--band', TINT[side]);
   $('msg').textContent = message();
   const m = $('main'), hand = s.hands[me()].length - (inAir === me() ? 1 : 0), forced = G.mustTrade(s), early = s.phase === 'deal' || s.phase === 'setup', bot = away(s.turn) && s.phase !== 'over' && s.phase !== 'deal';
-  m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Finir les attaques', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
+  m.textContent = { deal: 'Distribuer les provinces', setup: 'Placement rapide', reinforce: forced ? 'Échanger des cartes' : 'Passer à l’attaque', attack: 'Passer au déplacement', occupy: 'Valider', fortify: to !== null ? 'Déplacer et finir' : 'Finir le tour', over: net ? 'Résumé' : 'Nouvelle partie' }[s.phase];
   m.className = s.phase === 'setup' || s.phase === 'reinforce' && s.reinforcements && !forced ? '' : 'gold';
   if (bot) { m.textContent = fast ? 'Ralentir' : 'Accélérer'; m.className = ''; }
   const offer = waitingFor() && net.canReplace(s.turn);

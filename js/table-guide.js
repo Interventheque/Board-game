@@ -40,7 +40,7 @@ export function tablePages({ token }) {
       'Sur votre téléphone, choisissez combien d’armées avancent, puis touchez « Avancer ».',
       '<b>Plus rapide :</b> touchez tout de suite la prochaine province sur l’iPad. Toutes les armées avancent, et l’attaque suivante est déjà choisie.'],
     ['Votre tour : finir', scene(token, { lit: 'both', map: box, armies: { ...near, [friend]: [0, 6], [me]: [0, 1] }, marks: { lit: [friend, me], over: arrow(friend, me, 5) }, screen: title('Un dernier', '') + label(50, 69, 'déplacement ?', 11, GOLD, 800) + key(136, 'Déplacer et finir', { gold: true, h: 24 }), onMap: [on(1, friend), on(2, me)], onPhone: [[3, 50, 168]] }),
-      'Sur votre téléphone, touchez « Finir les attaques ». Vous pouvez ensuite faire un seul déplacement.',
+      'Fini d’attaquer ? Sur votre téléphone, touchez « Passer au déplacement ». Vous pouvez en faire un seul.',
       '<b>1.</b> et <b>2.</b> Sur l’iPad, touchez la province de départ, puis celle d’arrivée. <b>3.</b> Sur le téléphone, touchez « Déplacer et finir ». Rien à déplacer ? Touchez « Finir mon tour ».'],
     ['Vos cartes', scene(token, { lit: 'phone', map: box, armies: near, screen: label(50, 46, '3 armées à placer', 10, GOLD, 800) + `<path d="M9 62H91" stroke="#fff" opacity=".25"/>` + `<g transform="translate(20 -72)">${cards}</g>` + key(104, 'Maintenir pour voir', { h: 22 }) + key(134, 'Échanger', { gold: true, h: 22 }), onPhone: [[1, 88, 98]] }),
       'Vos cartes restent cachées. <b>1.</b> Gardez le doigt sur « Maintenir pour voir » pour les regarder à l’abri des autres.',
