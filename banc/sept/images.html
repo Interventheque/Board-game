@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Sept : images</title>
 <!-- La carte de l'accueil (fenêtre de 1200 × 900) et l'icône (?icone, les 512 premiers pixels). Le dossier tools/ n'est pas en ligne : copier cette page dans banc/sept/ sur une branche, photographier l'écran, puis enregistrer carte.webp (qualité 84) et icone.png. Un iPhone ne montre que la bande du milieu, de 315 à 585. -->
-<link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/cards.css"><style>body { margin: 0; overflow: hidden; } #a { position: relative; overflow: hidden; } #a > div { position: absolute; } .coin .i { font-size: .33em; left: .17em; top: .2em; } .coin .i + .i { left: auto; top: auto; right: .17em; bottom: .2em; } .dessous .n { opacity: 0; }</style><div id="a" class="felt"></div>
+<link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/cards.css"><style>body { margin: 0; overflow: hidden; } #a { position: relative; overflow: hidden; } #a > div { position: absolute; } .coin .i { font-size: .42em; left: .23em; top: .2em; } .coin .n, .coin .i + .i { display: none; }</style><div id="a" class="felt"></div>
 <script type="module">
 import { back, number } from '../../js/cards.js';
 const icone = location.search === '?icone', a = document.getElementById('a'), met = (x, y, html) => { const d = document.createElement('div'); d.style.cssText = `left:${x}px;top:${y}px`; d.innerHTML = html; a.append(d); return d.firstChild; };
@@ -9,6 +9,6 @@ if (icone) met(98, 35, number(7, { w: 316 }));
 else {   // le paquet et son épaisseur, puis une rangée de sept nombres différents, comme dans une partie réussie
   const w = 180, y = 318, suite = [2, 9, 4, 11, 5, 12, 7], pas = 114, paquet = met(46, y + 2, back('sept', { w })), l = 8;
   paquet.style.boxShadow = [...Array.from({ length: l }, (_, i) => `0 ${(i + 1) * 1.5}px 0 ${i % 2 ? '#a99d82' : '#e9dfc9'}`), '0 19px 9px #000a', '5px 28px 29px #0009'].join(',');
-  suite.forEach((n, i) => met(290 + i * pas, y + 6, number(n, { w, k: `coin ${i < 6 ? 'dessous' : ''}` })));
+  suite.forEach((n, i) => met(290 + i * pas, y + 6, number(n, { w, k: i < 6 ? 'coin' : '' })));
 }
 </script>

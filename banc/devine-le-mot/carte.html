@@ -20,10 +20,10 @@ const sound = () => { g.beginPath(); g.moveTo(-44, -16); g.lineTo(-24, -16); g.l
 const mime = fond => {
   const main = s => { g.lineWidth = 13; line([s * 24, 22], [s * 47, 30], [s * 50, -4]); g.beginPath(); g.ellipse(s * 50, -18, 10.500, 11, 0, 0, 7); g.fill(); g.lineWidth = 5.600; for (const [x, y, X, Y] of [[43, -24, 39.500, -38], [48, -27, 47, -44], [53, -27, 54.500, -43], [57.500, -23, 62, -35]]) line([s * x, y], [s * X, Y]); g.lineWidth = 6; line([s * 42, -14], [s * 33.500, -21]); };
   main(-1); main(1);
-  g.beginPath(); g.moveTo(-31, 62); g.lineTo(-31, 30); g.quadraticCurveTo(-31, 11, -12, 11); g.lineTo(12, 11); g.quadraticCurveTo(31, 11, 31, 30); g.lineTo(31, 62); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(-31, 56); g.lineTo(-31, 30); g.quadraticCurveTo(-31, 11, -12, 11); g.lineTo(12, 11); g.quadraticCurveTo(31, 11, 31, 30); g.lineTo(31, 56); g.quadraticCurveTo(31, 64, 23, 64); g.lineTo(-23, 64); g.quadraticCurveTo(-31, 64, -31, 56); g.fill();
   g.strokeStyle = fond; g.lineWidth = 6; g.lineCap = 'butt'; for (const y of [27, 40, 53]) line([-21, y], [21, y]); g.lineCap = 'round';
   g.fillStyle = fond; g.beginPath(); g.arc(0, -15, 25, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -15, 20.500, 0, 7); g.fill();
-  g.beginPath(); g.moveTo(-27, -33); g.bezierCurveTo(-32, -54, -8, -60, 8, -57); g.bezierCurveTo(28, -54, 34, -42, 25, -33); g.quadraticCurveTo(0, -42, -27, -33); g.closePath(); g.lineWidth = 10; g.strokeStyle = fond; g.stroke(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke();
+  g.beginPath(); g.moveTo(-24, -31); g.bezierCurveTo(-31, -45, -14, -53, 4, -51); g.bezierCurveTo(26, -50, 40, -39, 29, -30); g.quadraticCurveTo(2, -39, -24, -31); g.closePath(); g.lineWidth = 10; g.strokeStyle = fond; g.stroke(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); line([5, -51], [8, -58]);
   g.fillStyle = fond; for (const x of [-7.500, 7.500]) { g.beginPath(); g.ellipse(x, -17, 2.900, 4.300, 0, 0, 7); g.fill(); } g.strokeStyle = fond; g.lineWidth = 3.200; g.beginPath(); g.arc(0, -11, 8, .45, 2.690); g.stroke();
 };
 const dots = () => { for (const x of [-38, 0, 38]) { g.beginPath(); g.arc(x, 0, 12.500, 0, 7); g.fill(); } };
@@ -35,7 +35,7 @@ put(-70, 712, 430, 190, '#8a4fd0', { side: 1, up: true }, dots, 1.500);
 put(440, 734, 330, 200, '#1fa574', { side: 1, up: true }, null);
 put(850, 712, 430, 190, '#e0529c', { side: -1, up: true }, dots, 1.500);
 put(70, 338, 262, 180, '#ffb01f', { side: 1 }, sound, 1.270, '#1b232c');
-put(868, 338, 262, 180, '#e8352c', { side: -1 }, () => mime('#d5332a'), 1.230);
+put(868, 338, 262, 180, '#e8352c', { side: -1 }, () => mime('#d5332a'), 1.160);
 put(405, 326, 390, 204, '#2266cf', { side: -1 }, null);
 await document.fonts.load('800 90px "Alegreya Sans"'); g.font = '800 208px "Alegreya Sans"'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('?', 600, 497);
-</script><link rel="stylesheet" href="../css/fonts.css">
+</script><link rel="stylesheet" href="../../css/fonts.css">
