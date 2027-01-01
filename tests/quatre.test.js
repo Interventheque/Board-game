@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../quatre/js/rules.js';
+import { botMove, botJump } from '../quatre/js/bot.js';
+const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const all = s => [...s.deck, ...s.pile, ...s.players.flatMap(p => p.hand)];
+const id = (c, v, nth = 0) => R.CARDS.map((x, i) => [x, i]).filter(([x]) => x.c === c && x.v === v)[nth][1];
+// A game whose hands and top card are chosen.
+function game(hands, top, o = {}) { const s = R.newGame(hands.map(() => ({})), { version: o.rules ? 'maison' : 'classique', ...o }, seeded(1)); hands.forEach((h, i) => { s.players[i].hand = [...h]; }); s.pile = [top]; s.colour = R.CARDS[top].c; s.turn = 0; const used = new Set([top, ...hands.flat()]); s.deck = R.DECKS.classique.filter(x => !used.has(x)); return s; }
+const [ROUGE, JAUNE, VERT, BLEU] = [0, 1, 2, 3], J = (n = 0) => id(null, 'joker', n), F = (n = 0) => id(null, 'plus4', n);
+
+test('the deck: 108 cards, as in the classic game', () => {
+  const d = R.DECKS.classique.map(i => R.CARDS[i]); assert.equal(d.length, 108);
+  for (let c = 0; c < 4; c++) { assert.equal(d.filter(x => x.c === c).length, 25); assert.equal(d.filter(x => x.c === c && x.v === 0).length, 1); for (const v of [1, 9, 'passe', 'tour', 'plus2']) assert.equal(d.filter(x => x.c === c && x.v === v).length, 2); }
+  assert.equal(d.filter(x => x.v === 'joker').length, 4); assert.equal(d.filter(x => x.v === 'plus4').length, 4);
+});
+test('seven cards each, and the round begins on a number', () => { for (let i = 0; i < 60; i++) { const s = R.newGame([{}, {}, {}], {}, seeded(i)); assert.deepEqual(s.players.map(p => p.hand.length), [7, 7, 7]); assert.equal(typeof R.CARDS[s.pile[0]].v, 'number'); assert.equal(new Set(all(s)).size, 108); } });
+test('colour, number or symbol; the joker on anything; the +4 only without the current colour', () => {
+  const s = game([[id(ROUGE, 3), id(BLEU, 5), id(VERT, 8), J(), F()], [1], [2]], id(ROUGE, 5)), h = s.players[0].hand;
+  assert.deepEqual(h.map(x => R.may(s, 0, x)), [true, true, false, true, false]); s.players[0].hand = h.slice(1); assert.ok(R.may(s, 0, F())); assert.ok(!R.may(s, 1, 1));
+  assert.equal(R.play(s, 0, J()), null, 'a joker needs a colour'); assert.ok(R.play(s, 0, J(), { colour: VERT })); assert.equal(s.colour, VERT); assert.equal(s.turn, 1);
+});
+test('a card drawn may be played at once, or kept; another may not', () => {
+  const s = game([[id(ROUGE, 3), id(BLEU, 1)], [id(VERT, 1), id(VERT, 2)]], id(ROUGE, 5)); s.deck.push(id(ROUGE, 9)); const r = R.draw(s); assert.ok(r.may); assert.equal(s.turn, 0); assert.ok(!R.may(s, 0, id(ROUGE, 3))); assert.ok(R.may(s, 0, id(ROUGE, 9))); assert.ok(R.keep(s)); assert.equal(s.turn, 1);
+  s.deck.push(id(BLEU, 8)); assert.equal(R.draw(s).may, false); assert.equal(s.turn, 0);
+});
+test('skip, turn around and draw two, with three players and with two', () => {
+  let s = game([[id(ROUGE, 'passe'), 1, 2], [id(ROUGE, 1), id(ROUGE, 2)], [id(ROUGE, 'tour'), id(BLEU, 1), id(BLEU, 2)]], id(ROUGE, 5)); assert.equal(R.play(s, 0, id(ROUGE, 'passe')).skipped, 1); assert.equal(s.turn, 2);
+  assert.ok(R.play(s, 2, id(ROUGE, 'tour')).turned); assert.equal(s.turn, 1); R.play(s, 1, id(ROUGE, 1)); assert.equal(s.turn, 0);
+  s = game([[id(ROUGE, 'tour'), id(ROUGE, 'plus2'), id(ROUGE, 1), id(ROUGE, 2)], [id(BLEU, 1), id(BLEU, 2)]], id(ROUGE, 5)); assert.equal(R.play(s, 0, id(ROUGE, 'tour')).skipped, 1); assert.equal(s.turn, 0);
+  R.play(s, 0, id(ROUGE, 'plus2')); assert.ok(!R.mayAnswer(s)); assert.deepEqual([s.turn, s.due.n], [1, 2]); assert.equal(R.settle(s).got.length, 2); assert.equal(s.turn, 0); assert.equal(s.players[1].hand.length, 4);
+});
+test('the classic game refuses a +2 in answer to a +2; the house rule adds them up', () => {
+  const hands = [[id(ROUGE, 'plus2'), 1, 2], [id(BLEU, 'plus2'), id(BLEU, 1), id(BLEU, 2), F()], [id(VERT, 1), id(VERT, 2)]]; let s = game(hands, id(ROUGE, 5)); R.play(s, 0, id(ROUGE, 'plus2')); assert.ok(!R.may(s, 1, id(BLEU, 'plus2')));
+  s = game(hands, id(ROUGE, 5), { rules: { stack: true } }); R.play(s, 0, id(ROUGE, 'plus2')); assert.ok(R.mayAnswer(s)); assert.ok(!R.may(s, 1, F()), 'a +4 does not answer a +2'); R.play(s, 1, id(BLEU, 'plus2')); assert.equal(s.due.n, 4); assert.equal(R.settle(s).who, 2); assert.equal(s.players[2].hand.length, 6); assert.equal(s.turn, 0);
+});
+test('house rule: 7 swaps two hands, 0 passes them all along', () => {
+  let s = game([[id(ROUGE, 7), id(BLEU, 1), id(BLEU, 2)], [id(VERT, 1), id(VERT, 2), id(VERT, 3)], [id(JAUNE, 1)]], id(ROUGE, 5), { rules: { swap: true } });
+  assert.equal(R.play(s, 0, id(ROUGE, 7)), null); R.play(s, 0, id(ROUGE, 7), { other: 2 }); assert.deepEqual(s.players.map(p => p.hand.length), [1, 3, 2]); assert.equal(s.last, null);
+  s = game([[id(ROUGE, 0), id(BLEU, 1), id(BLEU, 2)], [id(VERT, 1)], [id(JAUNE, 1), id(JAUNE, 2), id(JAUNE, 3)]], id(ROUGE, 5), { rules: { swap: true } }); assert.ok(R.play(s, 0, id(ROUGE, 0)).passed); assert.deepEqual(s.players.map(p => p.hand.length), [3, 2, 1]);
+  s = game([[id(ROUGE, 7)], [1]], id(ROUGE, 5), { rules: { swap: true } }); assert.ok(R.play(s, 0, id(ROUGE, 7)).won, 'the last card wins, without a swap');
+});
+test('house rule: the same card out of turn, until somebody moves', () => {
+  const hands = [[id(ROUGE, 3), id(BLEU, 1), id(BLEU, 2)], [id(ROUGE, 8), id(VERT, 2), id(VERT, 3)], [id(ROUGE, 3, 1), id(JAUNE, 2), id(JAUNE, 3)]]; let s = game(hands, id(ROUGE, 5)); R.play(s, 0, id(ROUGE, 3)); assert.ok(!R.may(s, 2, id(ROUGE, 3, 1)));
+  s = game(hands, id(ROUGE, 5), { rules: { jump: true } }); R.play(s, 0, id(ROUGE, 3)); assert.ok(R.play(s, 2, id(ROUGE, 3, 1))); assert.equal(s.turn, 0);
+  s = game(hands, id(ROUGE, 5), { rules: { jump: true } }); R.play(s, 0, id(ROUGE, 3)); s.deck.push(id(ROUGE, 9)); R.draw(s); assert.ok(!R.may(s, 2, id(ROUGE, 3, 1)));
+});
+test('one card left: said in time, said ahead, or forgotten', () => {
+  const hands = [[id(ROUGE, 3), id(BLEU, 1)], [id(ROUGE, 8), id(VERT, 2)]]; let s = game(hands, id(ROUGE, 5)); R.play(s, 0, id(ROUGE, 3)); assert.ok(R.mayCatch(s, 1)); assert.ok(R.say(s, 0)); assert.ok(!R.mayCatch(s, 1));
+  s = game(hands, id(ROUGE, 5)); assert.ok(R.say(s, 0)); R.play(s, 0, id(ROUGE, 3)); assert.ok(s.last.said);
+  s = game(hands, id(ROUGE, 5)); R.play(s, 0, id(ROUGE, 3)); assert.equal(R.notice(s, 0), null); assert.equal(R.notice(s, 1).who, 0); assert.equal(s.players[0].hand.length, 3);
+  s = game(hands, id(ROUGE, 5)); R.play(s, 0, id(ROUGE, 3)); R.play(s, 1, id(ROUGE, 8)); assert.ok(!R.mayCatch(s, 1) && s.last.who === 1, 'too late once the next player has moved');
+});
+test('points: the round winner takes what the others hold, and a last +2 still counts', () => {
+  const s = game([[id(ROUGE, 'plus2')], [id(VERT, 9), J()]], id(ROUGE, 5), { target: 500 }); s.deck = [id(VERT, 1), id(VERT, 2)]; R.play(s, 0, id(ROUGE, 'plus2')); assert.ok(s.over); assert.equal(s.gain, 62); assert.equal(s.match, null); R.deal(s, seeded(4)); assert.equal(s.players[0].score, 62); assert.equal(s.players[1].hand.length, 7); assert.ok(!s.over);
+});
+function whole(seed, players, o) {
+  const rnd = seeded(seed), s = R.newGame(players.map(l => ({ l })), { ...o, first: seed % players.length }, rnd); let moves = 0, rounds = 1; s.stats = { jumps: 0, stacks: 0, most: 0 };
+  while (s.match === null) {
+    assert.ok(moves++ < 20000); if (s.over) { R.deal(s, rnd); rounds++; continue; }
+    const j = s.players.map((p, i) => botJump(s, i, p.l, rnd)).findIndex(Boolean); if (j >= 0) { const m = botJump(s, j, 'normal', rnd); assert.ok(R.play(s, j, m.play, m, rnd)); s.stats.jumps++; continue; }
+    const m = botMove(s, s.players[s.turn].l, rnd); if (m.play !== undefined) { if (s.due) s.stats.stacks++; assert.ok(R.play(s, s.turn, m.play, m, rnd), JSON.stringify(m)); } else if (m.draw) assert.ok(R.draw(s, rnd)); else if (m.keep) assert.ok(R.keep(s)); else assert.ok(R.settle(s, rnd));
+    s.stats.most = Math.max(s.stats.most, ...s.players.map(p => p.hand.length)); assert.equal(new Set(all(s)).size, 108);
+  }
+  return Object.assign(s, { moves, rounds });
+}
+test('robots finish whole games in both versions, no card is lost, and the normal one is the better', () => {
+  for (const [version, rules] of [['classique', {}], ['maison', { stack: true, swap: true, jump: true }]]) {
+    let won = 0, moves = 0, most = 0, jumps = 0, stacks = 0; const games = 300;
+    for (let g = 0; g < games; g++) { const s = whole(g, ['normal', 'easy', 'easy'], { version, rules }); won += s.winner === 0; moves += s.moves; most = Math.max(most, s.stats.most); jumps += s.stats.jumps; stacks += s.stats.stacks; }
+    assert.ok(won > games * .38, `${version} ${won}`); console.log(version, 'normal wins', won, 'of', games, 'against two easy · moves', Math.round(moves / games), '· largest hand', most, '· out of turn', jumps, '· stacked', stacks);
+  }
+  const s = whole(5, ['normal', 'normal', 'normal', 'normal'], { version: 'classique', target: 500 }); assert.ok(s.players[s.match].score >= 500 && s.rounds > 1);
+});
