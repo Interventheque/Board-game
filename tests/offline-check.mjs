@@ -10,7 +10,7 @@ import { extname, join } from 'node:path';
 import { GAMES } from '../js/games.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2], repo = new URL('../', import.meta.url).pathname, site = mkdtempSync(join(tmpdir(), 'conquete-'));
-for (const f of ['index.html', 'conquete.html', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
+for (const f of ['index.html', 'conquete.html', 'conquete.json', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
 const publish = () => execFileSync('node', [join(site, 'tools/offline/build.mjs')]);
 publish();
 

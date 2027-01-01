@@ -31,10 +31,16 @@ test('one Home Screen icon covers the home page and every game', () => {
   const m = JSON.parse(read('manifest.json')), at = 'https://x/manifest.json', start = new URL(m.start_url, at), scope = new URL(m.scope ?? '.', start).href;
   assert.equal(start.href, 'https://x/'); assert.ok(['fullscreen', 'standalone'].includes(m.display));
   for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
-  for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
 });
-// Bataille navale can also have an icon of its own: it opens on the game, and the way back to the home page stays full screen.
-test('the icon of Bataille navale opens the game and still covers the home page', () => {
-  assert.ok(read('bataille-navale/index.html').includes('rel="manifest" href="manifest.json"')); const m = JSON.parse(read('bataille-navale/manifest.json')), at = 'https://x/bataille-navale/manifest.json';
-  assert.equal(new URL(m.start_url, at).href, 'https://x/bataille-navale/'); assert.equal(new URL(m.scope, at).href, 'https://x/'); assert.ok('bataille-navale/img/icone.png' in files && 'bataille-navale/manifest.json' in files);
+// Each game can also have an icon of its own: it opens on the menu of the game, and the way back to the home page stays full screen.
+test('the icon of each game opens that game, with its own name and picture', () => {
+  const seen = new Set();
+  for (const g of ALL) {
+    const html = read(g.page.endsWith('/') ? `${g.page}index.html` : g.page), at = new URL(g.page, 'https://x/'), link = rel => new URL(new RegExp(`rel="${rel}" href="([^"]+)"`).exec(html)[1], at), path = u => u.pathname.slice(1), from = link('manifest');
+    const m = JSON.parse(read(path(from))), icon = new URL(m.icons[0].src, from).href;
+    assert.equal(new URL(m.start_url, from).href, at.href, g.id); assert.ok(['fullscreen', 'standalone'].includes(m.display), g.id);
+    assert.equal(link('apple-touch-icon').href, icon, g.id); assert.ok(html.includes(`name="apple-mobile-web-app-title" content="${g.name}"`) && html.includes('name="apple-mobile-web-app-capable" content="yes"'), g.id);
+    assert.ok(!seen.has(icon) && !seen.has(m.name), g.id); seen.add(icon); seen.add(m.name);
+    if (g.id !== 'trains') { assert.equal(new URL(m.scope, from).href, 'https://x/', g.id); assert.ok(path(from) in files && path(new URL(icon)) in files, g.id); }
+  }
 });
