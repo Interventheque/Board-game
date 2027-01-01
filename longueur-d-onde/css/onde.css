@@ -1,0 +1,13 @@
+/* Longueur d'onde : le style de Block-S et les pièces de Devine le mot (devine.css). Ici, la ligne de cases, ses deux bouts et l'aiguille. */
+#scene { gap: 16px; } .deviner, .indice, .cote, .montre { justify-content: center; }
+.dit { text-align: center; } .dit h1 { font: 800 31px/1.1 "Alegreya Sans", Optima, sans-serif; } .dit p { font-size: 20px; color: #c6d0da; margin-top: 6px; line-height: 1.25; }
+.bouts { display: flex; justify-content: space-between; gap: 18px; margin-top: auto; } .bouts > div { flex: 0 1 auto; max-width: 48%; display: flex; align-items: center; gap: 12px; padding: 13px 20px; border-radius: 14px; background: #f2f6fa; color: var(--dark); font-size: 31px; font-weight: 800; line-height: 1.05; text-wrap: balance; } .bouts > :last-child { text-align: right; } .bouts svg { flex: none; width: 28px; height: 28px; }
+#ligne { flex: 1 1 0; min-height: 120px; max-height: 520px; display: grid; place-items: center; margin-bottom: auto; }
+#plateau { position: relative; touch-action: none; } #plateau canvas { position: absolute; pointer-events: none; } .deviner #plateau { cursor: ew-resize; }
+.zone { position: absolute; top: 0; pointer-events: none; } .zone b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 800; text-shadow: 0 2px 4px #0009; }
+.montre .zone { animation: sortir .45s calc(var(--k) * 70ms + .1s) cubic-bezier(.2,1.3,.4,1) both; } @keyframes sortir { from { transform: scaleY(0); opacity: 0; } }
+.aiguille { position: absolute; top: 0; left: 0; pointer-events: none; transition: transform .09s ease-out; } .aiguille.attend { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .montre .zone { animation: none; } .aiguille { transition: none; } }
+@media (max-width: 560px) { .dit h1 { font-size: 25px; } .dit p { font-size: 17px; } .bouts { gap: 10px; } .bouts > div { font-size: 20px; padding: 10px 12px; gap: 7px; } .bouts svg { width: 20px; height: 20px; } }
+@media (max-height: 500px) and (orientation: landscape) { #scene { gap: 7px; } .dit h1 { font-size: 21px; } .dit p { font-size: 15px; margin-top: 1px; } .bouts > div { font-size: 20px; padding: 6px 12px; } #ligne { min-height: 80px; } }
+@media (max-width: 560px) and (orientation: portrait) { #ligne { max-height: 250px; } }
