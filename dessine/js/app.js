@@ -6,6 +6,7 @@ import { regler, seconde, termine, trouve } from './son.js';
 import { STEPS, level } from '../../js/volume.js';
 import { piece } from '../../js/glass.js';
 import * as offline from '../../js/offline.js';
+import { taps } from '../../js/tap.js';
 import { BUTTON as PLEIN } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), fen = $('fenetre'), pan = $('panneau'), CLE = 'dessine-et-devine';
 const COULEURS = ['#e4483d', '#2f7fe0', '#f0b323', '#27a567', '#e5762a', '#8a55d0'], NOMS = ['Rouge', 'Bleu', 'Jaune', 'Vert', 'Orange', 'Mauve'], EQUIPES = ['rouge', 'bleue', 'jaune', 'verte'], SOMBRES = [2];
@@ -43,6 +44,8 @@ pan.addEventListener('click', e => {
 // Le mot ne se voit que tant que le doigt reste sur le bouton.
 const revoir = $('revoir'), cacher = () => { revoir.textContent = 'Maintenir pour revoir le mot'; revoir.classList.remove('vu'); };
 revoir.addEventListener('pointerdown', () => { if (!enCours) return; revoir.textContent = mot; revoir.classList.add('vu'); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) revoir.addEventListener(n, cacher); revoir.addEventListener('contextmenu', e => e.preventDefault());
+// Les boutons répondent au doigt et au Pencil, même si la main est posée sur la feuille.
+taps(pan); taps(fen, 16);
 // Un doigt qui glisse vers le bas ferait sortir Safari du plein écran.
 $('jeu').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
