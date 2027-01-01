@@ -13,6 +13,7 @@ import { tableGuide } from './table-guide.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
 import * as offline from './offline.js';
+import { GAMES } from './games.js';
 import { throwDice } from './flat-dice.js';
 import { sendDice } from './dice.js';
 import { diceTable, spots, seatPoint, edgeNear } from './dice-table.js';
@@ -1202,7 +1203,7 @@ function showStart() {
   const noOne = !wish.sides.includes('human');
   const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2>${trains() ? '<a class="other" href="trains/"><i></i><span><b>Trains du Canada</b>Autre jeu · solo ou mode table · 1 à 4 joueurs</span></a>' : ''}<div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2><div class="others">${[...trains() ? [{ id: 'trains', name: 'Trains du Canada', text: 'Solo ou mode table · 1 à 4 joueurs' }] : [], ...GAMES].map(g => `<a class="other" href="${g.id}/"><i style="background-image:url(${g.id === 'trains' ? 'trains/img/carte-locomotive' : `${g.id}/img/carte`}.webp)"></i><span><b>${g.name}</b>${g.text}</span></a>`).join('')}</div><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <div class="starts"><button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}${noOne || !online.available() && !online.unreachable() ? '' : '<small>Tout le monde sur cet appareil</small>'}</button>${
       online.available() && !noOne ? `<button class="gold start" data-do="table">Commencer en mode table<small>La carte ici, un téléphone par joueur</small></button>` : online.unreachable() && !noOne ? '<button class="gold start" disabled>Commencer en mode table<small>Demande Internet</small></button>' : ''}</div>${
       online.unreachable() ? '<p class="fine">Pas de connexion. La partie sur cet appareil se joue quand même, avec ou sans robots.</p>' : ''}

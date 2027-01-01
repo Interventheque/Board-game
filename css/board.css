@@ -1,0 +1,49 @@
+/* Shared by the games with a square board: the board, a side panel, a drawer of pieces, big buttons and dialogs.
+   iPad or phone sideways: board left, panel right. Upright: board on top. */
+* { box-sizing: border-box; min-width: 0; }
+:root { --bg: #1b232c; --ink: #f2f6fa; --chip: #ffffff14; --me: #e4483d; --paper: #f4f6f8; --dark: #1b232c; --line: #c3ccd5;
+  --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); background: var(--bg); }
+html, body { height: 100%; } @media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+body { margin: 0; overflow: hidden; color-scheme: dark; background: var(--bg); color: var(--ink); font: 700 18px/1.2 "Alegreya Sans", Optima, sans-serif; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+h1, h2 { font: 700 26px/1 Cinzel, Georgia, serif; margin: 0; } p { margin: 0; }
+button, .button { font: 800 19px/1.1 "Alegreya Sans", Optima, sans-serif; color: inherit; background: var(--chip); border: 0; border-radius: 12px; min-height: 48px; padding: 8px 14px; display: flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; touch-action: manipulation; text-decoration: none; }
+button:disabled { opacity: .38; cursor: default; } button svg { width: 28px; height: 28px; flex: none; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.game { --S: min(100vh - var(--t) - var(--b), 100vw - var(--l) - var(--r) - 300px); position: fixed; inset: 0; padding: var(--t) var(--r) var(--b) var(--l); display: grid; grid-template: minmax(0, 1fr) / var(--S) minmax(0, 1fr); align-items: center; }
+.board { position: relative; width: var(--S); height: var(--S); touch-action: none; } .board > * { position: absolute; left: 0; top: 0; }
+.board > svg { width: 100%; height: 100%; pointer-events: none; }
+.panel { align-self: stretch; display: flex; flex-direction: column; gap: 11px; padding: 16px; box-shadow: inset 9px 0 14px -6px #000a; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .top button { width: 48px; padding: 0; }
+.chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chip { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 11px; border-radius: 10px; background: var(--chip); transition: background .25s; } .chip i { width: 20px; height: 20px; border-radius: 5px; flex: none; background: var(--c); } .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chip b { margin-left: auto; font-size: 20px; font-weight: 800; }
+.chip.on { background: var(--c); color: var(--on, #fff); box-shadow: 0 0 0 2px var(--ink); } .chip.on i { background: currentColor; } .chip.out:not(.on) { opacity: .5; }
+.say { min-height: 44px; display: flex; align-items: center; font-size: 19px; }
+.drawer { flex: 1 1 0; min-height: 0; display: flex; flex-wrap: wrap; align-content: space-evenly; justify-content: space-evenly; align-items: center; border-radius: 12px; background: #0005; touch-action: none; overflow: hidden; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .actions button { height: 64px; } .actions .go { grid-column: 1 / 3; height: 76px; font-size: 26px; background: #fff; color: var(--dark); }
+dialog { color: var(--dark); color-scheme: light; background: var(--paper); border: 0; border-radius: 18px; padding: 24px; width: min(620px, 94vw); max-height: 94vh; overflow: auto; box-shadow: 0 20px 60px #000a; } dialog::backdrop { background: #0c1218c0; }
+dialog h2 { margin-bottom: 14px; } dialog p { font-weight: 500; line-height: 1.3; } dialog p + p { margin-top: 9px; }
+dialog button, dialog .button { background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); } dialog .go { background: var(--dark); color: #fff; box-shadow: none; min-height: 62px; font-size: 22px; }
+dialog input { font: 700 18px "Alegreya Sans", sans-serif; width: 100%; min-height: 46px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 12px; background: #fff; color: var(--dark); -webkit-user-select: text; user-select: text; }
+.stack { display: grid; gap: 10px; } .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .row > * { flex: 1 1 0; white-space: nowrap; }
+.seg { display: flex; } dialog .seg button { flex: 1 1 0; border-radius: 0; margin-left: -1.5px; padding: 6px 8px; font-size: 16px; min-height: 46px; } dialog .seg button:first-child { border-radius: 10px 0 0 10px; margin-left: 0; } dialog .seg button:last-child { border-radius: 0 10px 10px 0; } dialog .seg [aria-pressed=true] { background: var(--dark); color: #fff; box-shadow: none; }
+.fine { font-size: 15px; color: #5b6875; text-align: center; margin-top: 12px; }
+@media (orientation: portrait) {
+  .game { --S: min(100vw, 100vh - var(--t) - var(--b) - 350px); grid-template: var(--S) minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; }
+  .panel { width: 100%; max-width: 860px; justify-self: center; box-shadow: none; gap: 9px; padding: 12px; } .top h1 { display: none; } .top { order: 1; position: absolute; visibility: hidden; }
+  .chips { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)) 48px; } .chips .menu { display: flex; } .say { min-height: 24px; }
+  .actions { grid-template-columns: 1fr 1fr 1.4fr; } .actions .go { grid-column: auto; height: 64px; }
+}
+.chips .menu { display: none; padding: 0; } @media (orientation: portrait) { .chips .menu { display: flex; min-height: 46px; } }
+@media (max-width: 560px) { .chip { padding: 0 6px; gap: 4px; font-size: 14px; height: 46px; } .chip i { width: 9px; height: 18px; border-radius: 3px; } .chip b { font-size: 17px; } .chips { gap: 5px; } .actions button { font-size: 15px; padding: 4px; gap: 5px; height: 54px; } .actions .go { height: 54px; font-size: 20px; } .actions svg { width: 22px; height: 22px; } .say { font-size: 17px; } dialog { padding: 18px 16px; } }
+@media (max-height: 500px) and (orientation: landscape) { .panel { gap: 6px; padding: 8px 12px; } .top h1 { display: none; } .top { position: absolute; visibility: hidden; } .chips { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)) 44px; gap: 5px; } .chips .menu { display: flex; min-height: 38px; height: 38px; } .chip { height: 38px; padding: 0 7px; gap: 5px; font-size: 15px; } .chip i { width: 12px; height: 12px; } .chip b { font-size: 16px; } .say { min-height: 22px; font-size: 16px; } .actions { grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; } .actions button, .actions .go { grid-column: auto; height: 46px; min-height: 44px; font-size: 16px; padding: 2px 6px; } .actions .go { font-size: 19px; } .actions svg { width: 20px; height: 20px; } }
+/* Around the tablet, see js/seats.js. The panel is a strip: upright, or lying along the board. */
+.other { display: none; } .around .other { display: flex; }
+.around .panel, .around .other { align-self: auto; max-width: none; box-shadow: none; padding: 10px; gap: 8px; flex-direction: column; visibility: visible; }
+.around .panel::after { content: ''; position: absolute; inset: 3px; border: 3px solid var(--c); border-radius: 14px; pointer-events: none; } .around .panel { padding: 14px; }
+.around .top { display: none; } .around .say { font-size: 18px; line-height: 1.15; min-height: 88px; align-items: flex-start; }
+.around .other .chips { display: flex; flex-direction: column; gap: 8px; } .around .chips .menu { display: flex; min-height: 48px; flex: none; }
+.around .flat { flex-direction: row; align-items: stretch; } .around .flat .say { flex: 0 0 150px; align-items: center; min-height: 0; } .around .other.flat { align-items: center; } .around .other.flat .chips { flex: 1; flex-direction: row; } .around .flat .chips > * { flex: 1 1 0; } .around .flat .chips .menu { flex: 0 0 56px; }
+/* The buttons next to the piece in hand, turned toward the player. */
+.actions.near { position: absolute; z-index: 4; left: 0; top: 0; display: flex; gap: 10px; padding: 0; width: max-content; } .actions.near button { width: 62px; height: 62px; padding: 0; font-size: 0; gap: 0; border-radius: 50%; background: var(--dark); color: #fff; box-shadow: 0 0 0 3px #fff, 0 5px 14px #0009; } .actions.near .go { width: 62px; height: 62px; background: #157a5b; } .actions.near .go:disabled { opacity: 1; background: #8b96a1; color: #dfe4e9; } .actions.near svg { width: 32px; height: 32px; }
+.actions .tick { display: none; } .actions.near .tick { display: block; }
