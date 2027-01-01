@@ -21,9 +21,11 @@ main { position: fixed; inset: var(--t) var(--r) var(--b) var(--l); }
 .espace:not(.tour) .murs { cursor: default; }
 .cote .espace { flex-direction: column; justify-content: flex-start; gap: 22px; padding: 16px 12px; } .cote .mots { flex: none; width: 100%; min-height: 190px; } .cote .murs { flex-direction: column; } .cote .murs svg { width: calc(var(--u) * 174); height: calc(var(--u) * 20); }
 #jeu:not(.cote) #espace0 { padding-right: 74px; } #jeu:not(.cote).petit #espace0 { padding-right: 58px; }
-#menu { position: absolute; right: 16px; bottom: 16px; width: 48px; height: 48px; padding: 10px; border-radius: 50%; background: #4a2d1c; box-shadow: 0 0 0 2px #8a6038; }
-.petit #menu { right: 7px; bottom: 7px; width: 44px; height: 44px; min-height: 44px; }
-#menu svg, #boutons svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Le menu, et le plein écran à côté : l'un sur l'autre dans un espace en largeur, côte à côte dans un espace en hauteur. */
+#outils { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column-reverse; gap: 8px; } .cote #outils { flex-direction: row-reverse; }
+#outils button { width: 48px; height: 48px; padding: 10px; border-radius: 50%; background: #4a2d1c; box-shadow: 0 0 0 2px #8a6038; }
+.petit #outils { right: 7px; bottom: 7px; } .petit #outils button { width: 44px; height: 44px; min-height: 44px; }
+#outils svg, #boutons svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #boutons { position: absolute; display: flex; gap: 10px; transform: translate(-50%, -50%); } #boutons.envers { transform: translate(-50%, -50%) rotate(180deg); }
 #boutons button { width: 60px; height: 60px; padding: 13px; border-radius: 50%; background: #4a2d1c; box-shadow: 0 0 0 3px #fff, 0 5px 14px #0009; } #boutons #valider { background: #fff; color: #2f7a45; } #boutons #valider:disabled { opacity: 1; color: #2b1a1240; }
 #pions > g { transition: transform .35s ease; } @media (prefers-reduced-motion: reduce) { #pions > g, .espace { transition: none; } }
