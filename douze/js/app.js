@@ -40,7 +40,7 @@ const NAMES = c => c === R.JOKER ? 'Joker' : c;
 const chosen = (k, i = 0) => pick?.k === k && (k === 'stock' || pick.i === i);
 function stock(p, w, mine) {
   const top = p.stock.at(-1), hid = show?.hid === 'stock' && mine;
-  return slot(w, `${p.stock.length > 1 ? `<div class="card back" style="--w:${w}px;--c:#1f5a3c;left:${-w * .05}px;top:${w * .04}px"></div>` : ''}${top === undefined ? '' : card(top, w)}`, { t: mine && 'stock', cls: `stock${top === undefined ? ' empty' : ''}${mine && chosen('stock') ? ' picked' : ''}`, label: `Pile à vider, ${NAMES(top)}` });
+  return slot(w, `${p.stock.length > 1 ? `<div class="card back" style="--w:${w}px;left:${-w * .05}px;top:${w * .04}px"></div>` : ''}${top === undefined ? '' : card(top, w)}`, { t: mine && 'stock', cls: `stock${top === undefined ? ' empty' : ''}${mine && chosen('stock') ? ' picked' : ''}`, label: `Pile à vider, ${NAMES(top)}` });
 }
 // deep: also shows the cards under the top one, two at most.
 function row(p, i, w, mine, deep) {
@@ -67,7 +67,7 @@ function draw() {
     if (mine && !p.bot && !faces && !show) put('see', { x: W / 2, y: l.hand.y }, `<button type="button" class="see" data-t="see"><small>Passez l’iPad à ${esc(p.name)}</small>Voir mes cartes</button>`, '', 'z-index:4');
   }
   const piles = show?.piles ?? s.piles;
-  put('deck', mid.deck, slot(mid.w, s.deck.length ? `${s.deck.length > 1 ? `<div class="card back" style="--w:${mid.w}px;--c:#1f5a3c;left:${-mid.w * .04}px;top:${mid.w * .035}px"></div>` : ''}${reverse(mid.w)}` : '<span class="free"></span>'));
+  put('deck', mid.deck, slot(mid.w, s.deck.length ? `${s.deck.length > 1 ? `<div class="card back" style="--w:${mid.w}px;left:${-mid.w * .04}px;top:${mid.w * .035}px"></div>` : ''}${reverse(mid.w)}` : '<span class="free"></span>'));
   mid.piles.forEach((a, i) => {
     const l = piles[i], hid = show?.pile === i, as = n => card(l[n - 1], mid.w, n), n = l.length, under = hid ? n > 1 ? as(n - 1) : '' : '';
     put(`pile${i}`, a, slot(mid.w, `${n > (hid ? 1 : 0) ? '' : `<span class="free">${hid ? '' : 1}</span>`}${under}${n ? `<div class="${hid ? 'hid' : ''}" style="position:absolute;left:0;top:0">${as(n)}</div>` : ''}`, { t: 'pile', i, label: n ? `Pile commune ${i + 1}, ${n}` : `Pile commune ${i + 1}, vide` }));
