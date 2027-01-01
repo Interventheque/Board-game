@@ -23,7 +23,7 @@ if (valable(ancien.partie?.s) && ancien.partie.gens?.length === ancien.partie.s.
 // ---- Les cartes sur la table. Chacune a une pose { x, y, a, k } : son centre, son angle et sa grandeur.
 let pl = null, vedette = null, scores = [], dits = [], choix = [];   // vedette : la rangée en grand ; choix : les rangées qu'on peut toucher
 let vue = { nombres: [], bonus: [], coeur: [], defausse: null, jeu: null, attente: [] };
-const face = c => typeof c === 'number' ? number(c, { w: pl.D }) : c === 'coeur' ? special(ICONS.heart, '#c22a44', { w: pl.D, k: 'seul' }) : c === 'gel' ? special(ICONS.freeze, '#1878b4', { w: pl.D }, NOMS.gel) : c === 'trois' ? special(ICONS.three, '#6a3a9c', { w: pl.D }, NOMS.trois) : special(c === 'x2' ? '×2' : c, OR, { w: pl.D });
+const face = c => typeof c === 'number' ? number(c, { w: pl.D }) : c === 'coeur' ? special(ICONS.heart, '#c22a44', { w: pl.D, k: 'seul' }) : c === 'gel' ? special(ICONS.freeze, '#1878b4', { w: pl.D }, NOMS.gel) : c === 'trois' ? special(ICONS.three, '#6a3a9c', { w: pl.D }, NOMS.trois) : special(`<b${c === '+10' ? ' class="long"' : ''}>${c === 'x2' ? '×2' : c}</b>`, OR, { w: pl.D });
 const transforme = p => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%) rotate(${p.a}deg) scale(${p.k.toFixed(3)})`;
 function creer(c, p) { const el = document.createElement('div'); el.className = 'pose'; el.innerHTML = `<div class="corps">${face(c)}</div>`; tapis.append(el); const e = { c, el, p }; poser(e, p); return e; }
 function poser(e, p) { e.p = p; e.el.getAnimations().forEach(a => a.cancel()); e.el.style.transform = transforme(p); }
@@ -57,7 +57,7 @@ function panneaux() {
     const r = pl.t[j], b = rangees.children[j], [cl, mot] = etiquette(m), p = points(m), n = petites(j).length, dit = dits[j] ?? '', peut = choix.includes(j);
     b.className = `rangee ${r.grande ? 'grande' : ''} ${m.etat} ${peut ? 'peut' : ''}`;
     b.style.cssText = `width:${r.L}px;height:${r.T}px;transform:translate(${r.x}px,${r.y}px) translate(-50%,-50%) rotate(${r.a}deg)`;
-    const html = `<span class="tete"><span class="qui"><b>${esc(nom(j))}</b><small>${scores[j]} point${scores[j] > 1 ? 's' : ''}</small></span><span class="etat ${cl}">${mot}</span><span class="vide" style="--n:${n}"></span>${r.grande ? `<span class="dit">${dit}</span>` : ''}<b class="compte">${m.nombres.length + n || m.etat !== 'jeu' ? `+${p}` : ''}</b></span>`;
+    const html = `<span class="tete"><span class="qui"><b>${esc(nom(j))}</b><small>${scores[j]} point${scores[j] > 1 ? 's' : ''}</small></span><span class="etat ${cl}">${mot}</span><span class="vide" style="--n:${n}"></span>${r.grande ? `<span class="dit">${dit}</span>` : ''}<b class="compte">${m.nombres.length + n || m.etat !== 'jeu' ? p ? `+${p}` : '0' : ''}</b></span>`;
     if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
     b.setAttribute('aria-label', `${nom(j)}, ${scores[j]} points, ${mot}, ${p} points dans la manche. ${dit.replace(/<[^>]+>/g, ' ')}`);
   });
