@@ -22,7 +22,7 @@ if (valable(ancien.partie?.s) && ancien.partie.gens?.length === ancien.partie.s.
 
 // ---- Les cartes sur la table. Chacune a une pose { x, y, a, k } : son centre, son angle et sa grandeur.
 let pl = null, vedette = null, scores = [], dits = [], choix = [];   // vedette : la rangée en grand ; choix : les rangées qu'on peut toucher
-let vue = { nombres: [], bonus: [], coeur: [], defausse: null, jeu: null, attente: [] };
+let vue = { nombres: [], bonus: [], coeur: [], defausse: null, jeu: null, attente: [] }, vues = [];   // vues : les mains comme on les voit ; une carte ne compte qu'une fois posée, pour ne rien dévoiler d'avance
 const face = c => typeof c === 'number' ? number(c, { w: pl.D }) : c === 'coeur' ? special(ICONS.heart, '#c22a44', { w: pl.D, k: 'seul' }) : c === 'gel' ? special(ICONS.freeze, '#1878b4', { w: pl.D }, NOMS.gel) : c === 'trois' ? special(ICONS.three, '#6a3a9c', { w: pl.D }, NOMS.trois) : special(`<b${c === '+10' ? ' class="long"' : ''}>${c === 'x2' ? '×2' : c}</b>`, OR, { w: pl.D });
 const transforme = p => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%) rotate(${p.a}deg) scale(${p.k.toFixed(3)})`;
 function creer(c, p) { const el = document.createElement('div'); el.className = 'pose'; el.innerHTML = `<div class="corps">${face(c)}</div>`; tapis.append(el); const e = { c, el, p }; poser(e, p); return e; }
@@ -39,7 +39,7 @@ const poseNombre = (j, i) => tourne(pl.t[j], dansRangee(pl.t[j], pl.w, 'nombre',
 const aplat = (m, k = 1) => ({ ...m, a: 0, k });
 function toutes(f) { s.mains.forEach((_, j) => { vue.nombres[j].forEach((e, i) => f(e, poseNombre(j, i), j)); const l = petites(j); l.forEach((e, i) => f(e, poseBonus(j, i, l.length), j)); }); if (vue.defausse) f(vue.defausse, aplat(pl.defausse)); if (vue.jeu) f(vue.jeu, aplat(pl.jeu)); }
 function habiller() {   // ce qui dépend de la rangée : petite ou grande, éteinte ou non
-  s.mains.forEach((m, j) => { const l = vue.nombres[j], perdu = m.etat === 'saute', double = perdu ? m.nombres.at(-1) : null; l.forEach((e, i) => { e.el.classList.toggle('mini', j !== vedette); e.el.classList.toggle('dessous', j !== vedette && i < l.length - 1); e.el.firstChild.firstChild.classList.toggle('dim', perdu && e.c !== double); e.el.firstChild.firstChild.classList.toggle('twin', perdu && e.c === double || !!e.twin); e.el.style.zIndex = 10 + i; }); petites(j).forEach((e, i) => { e.el.style.zIndex = 20 + i; e.el.firstChild.firstChild.classList.toggle('dim', perdu); }); });
+  vues.forEach((m, j) => { const l = vue.nombres[j], perdu = m.etat === 'saute', double = perdu ? m.nombres.at(-1) : null; l.forEach((e, i) => { e.el.classList.toggle('mini', j !== vedette); e.el.classList.toggle('dessous', j !== vedette && i < l.length - 1); e.el.firstChild.firstChild.classList.toggle('dim', perdu && e.c !== double); e.el.firstChild.firstChild.classList.toggle('twin', perdu && e.c === double || !!e.twin); e.el.style.zIndex = 10 + i; }); petites(j).forEach((e, i) => { e.el.style.zIndex = 20 + i; e.el.firstChild.firstChild.classList.toggle('dim', perdu); }); });
 }
 function mesurer() { pl = places(jeu.clientWidth, jeu.clientHeight, s.scores.length, vedette, { solo: gens.every((g, j) => g.robot || bords(s.scores.length)[j] === 'bas') }); }
 // Change la rangée en vedette : tout glisse à sa nouvelle place.
@@ -53,7 +53,7 @@ const nom = j => gens[j].nom;
 function etiquette(m) { return { arret: ['arret', 'Arrêt'], gel: ['gel', 'Gel'], saute: ['saute', 'Double'], sept: ['sept', 'Sept !'] }[m.etat] ?? ['', `${m.nombres.length}/7`]; }
 function panneaux() {
   if (rangees.children.length !== s.scores.length) rangees.innerHTML = s.scores.map((_, j) => `<button type="button" class="rangee" data-j="${j}"></button>`).join('');
-  s.mains.forEach((m, j) => {
+  vues.forEach((m, j) => {
     const r = pl.t[j], b = rangees.children[j], [cl, mot] = etiquette(m), p = points(m), n = petites(j).length, dit = dits[j] ?? '', peut = choix.includes(j);
     b.className = `rangee ${r.grande ? 'grande' : ''} ${m.etat} ${peut ? 'peut' : ''}`;
     b.style.cssText = `width:${r.L}px;height:${r.T}px;transform:translate(${r.x}px,${r.y}px) translate(-50%,-50%) rotate(${r.a}deg)`;
@@ -76,7 +76,7 @@ function centre() {   // le paquet et son épaisseur ; le mot entre deux manches
 }
 function dresser() {   // toute la table d'un coup, à partir de l'état gardé
   tapis.querySelectorAll('.pose').forEach(e => e.remove()); vue = { nombres: s.mains.map(() => []), bonus: s.mains.map(() => []), coeur: s.mains.map(() => null), defausse: null, jeu: null, attente: [] };
-  scores = [...s.scores]; dits = []; choix = []; vedette = null; epais = -1; mesurer(); const ici = aplat(pl.jeu);
+  scores = [...s.scores]; vues = s.mains; dits = []; choix = []; vedette = null; epais = -1; mesurer(); const ici = aplat(pl.jeu);
   s.mains.forEach((m, j) => { vue.nombres[j] = m.nombres.map(c => creer(c, ici)); vue.bonus[j] = m.bonus.map(c => creer(c, ici)); if (m.coeur) vue.coeur[j] = creer('coeur', ici); });
   for (const t of s.taches) for (const c of t.type === 'donner' ? [t.carte] : t.cartes) vue.attente.push(Object.assign(creer(c, ici), { j: t.type === 'donner' ? t.par : t.j }));
   if (s.defausse.length) vue.defausse = creer(s.defausse.at(-1), aplat(pl.defausse)); cadrer(null, 0);
@@ -107,9 +107,9 @@ async function tirerCarte() {
   if (type === 'perdue') { dire(j, 'Tout le monde a déjà un cœur'); await defausser(e); await pause(500); }
   else if (type === 'special') { vue.jeu = e; }
   else if (type === 'attend') { e.j = j; vue.attente.push(e); habiller(); await aller(e, place(), 300); }
-  else if (type === 'bonus' || type === 'coeur') { if (type === 'coeur') vue.coeur[j] = e; else vue.bonus[j].push(e); habiller(); await aller(e, place(), 300); }
+  else if (type === 'bonus' || type === 'coeur') { if (type === 'coeur') vue.coeur[j] = e; else vue.bonus[j].push(e); habiller(); await aller(e, place(), 300); vues = s.mains; }
   else {
-    vue.nombres[j].push(e); const rang = vue.nombres[j].length - 1; e.el.style.zIndex = 60; if (j !== vedette) e.el.classList.add('mini'); await aller(e, poseNombre(j, rang), 300); if (moi !== partie) return;
+    vue.nombres[j].push(e); const rang = vue.nombres[j].length - 1; e.el.style.zIndex = 60; if (j !== vedette) e.el.classList.add('mini'); await aller(e, poseNombre(j, rang), 300); if (moi !== partie) return; vues = s.mains;
     if (type === 'sauve') await sauver(j, e); else habiller();
     if (type === 'double') { dire(j, `Deux fois le ${c}`); vibrer(j); await pause(1300); }
     if (type === 'sept') { dire(j, `Sept nombres : +${PRIME}`); piano(); feter(j); await pause(1900); }
@@ -128,23 +128,23 @@ function feter(j) { if (calme) return; vue.nombres[j].forEach((e, i) => e.el.fir
 async function donnerCarte(k) {
   const moi = partie, { carte: c } = attente(s), e = vue.jeu; occupe = true; attendu = false; choix = []; dits = []; vue.jeu = null; s = donner(s, k); garder();
   e.el.style.zIndex = 60; cadrer(k); const delai = bruit();
-  if (c === 'coeur') { vue.coeur[k] = e; const l = petites(k); l.forEach((x, i) => aller(x, poseBonus(k, i, l.length), 340, { delai })); await pause(700); if (moi !== partie) return; habiller(); panneaux(); }
+  if (c === 'coeur') { vue.coeur[k] = e; const l = petites(k); l.forEach((x, i) => aller(x, poseBonus(k, i, l.length), 340, { delai })); vues = s.mains; await pause(700); if (moi !== partie) return; habiller(); panneaux(); }
   else {
-    dire(k, c === 'gel' ? `Gel : ${points(s.mains[k])} point${points(s.mains[k]) > 1 ? 's' : ''} de côté` : 'Trois cartes !'); const r = pl.t[k]; await aller(e, { x: r.x, y: r.y, a: r.a, k: .95 }, 360, { delai }); if (moi !== partie) return;
+    dire(k, c === 'gel' ? `Gel : ${points(s.mains[k])} point${points(s.mains[k]) > 1 ? 's' : ''} de côté` : 'Trois cartes !'); const r = pl.t[k]; await aller(e, { x: r.x, y: r.y, a: r.a, k: .95 }, 360, { delai }); if (moi !== partie) return; vues = s.mains; panneaux();
     if (c === 'gel') rangees.children[k].classList.add('givre'); await pause(620); if (moi !== partie) return; await defausser(e); await pause(c === 'gel' ? 350 : 150);
   }
   if (moi !== partie) return; occupe = false; suivre();
 }
-async function arreterRangee() { const moi = partie, j = s.tour; occupe = true; attendu = false; const p = points(s.mains[j]); s = arreter(s); garder(); dire(j, `Arrêt avec ${p} point${p > 1 ? 's' : ''}`); centre(); await pause(750 * rythme()); if (moi !== partie) return; occupe = false; suivre(); }
+async function arreterRangee() { const moi = partie, j = s.tour; occupe = true; attendu = false; const p = points(s.mains[j]); s = arreter(s); vues = s.mains; garder(); dire(j, `Arrêt avec ${p} point${p > 1 ? 's' : ''}`); centre(); await pause(750 * rythme()); if (moi !== partie) return; occupe = false; suivre(); }
 async function commencerManche() {
-  const moi = partie; occupe = true; attendu = false; const l = [...vue.nombres.flat(), ...vue.bonus.flat(), ...vue.coeur.filter(Boolean), ...vue.attente]; s = mancheSuivante(s); garder();
+  const moi = partie; occupe = true; attendu = false; const l = [...vue.nombres.flat(), ...vue.bonus.flat(), ...vue.coeur.filter(Boolean), ...vue.attente]; s = mancheSuivante(s); vues = s.mains; garder();
   vue = { nombres: s.mains.map(() => []), bonus: s.mains.map(() => []), coeur: s.mains.map(() => null), defausse: vue.defausse, jeu: null, attente: [] }; dits = []; cadrer(null);
   if (l.length) { const delai = bruit(), haut = l.at(-1); await Promise.all(l.map(e => { e.el.style.zIndex = 50; e.el.classList.remove('mini', 'dessous'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); return aller(e, aplat(pl.defausse), 380, { delai }); })); l.forEach(e => e !== haut && e.el.remove()); vue.defausse?.el.remove(); vue.defausse = haut; haut.el.style.zIndex = 5; }
   await pause(200); if (moi !== partie) return; occupe = false; suivre();
 }
 // ---- Le fil de la partie : ce que le jeu attend, et de qui
 async function suivre() {
-  const moi = partie, a = attente(s); choix = []; occupe = true;
+  const moi = partie, a = attente(s); vues = s.mains; choix = []; occupe = true;
   if (vue.attente.length && !s.taches.length) { const l = vue.attente; vue.attente = []; for (const e of l) await defausser(e, 220); if (moi !== partie) return; }
   if (a.quoi === 'manche' || a.quoi === 'fin') {
     if (s.manche && scores.join() !== s.scores.join()) { await cadrer(null); await pause(700); if (moi !== partie) return; await compter(); if (moi !== partie) return; }
