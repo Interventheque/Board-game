@@ -50,7 +50,7 @@ async function go() {
     if (m.keep.length) await until(() => /relancer/.test(at(B('bid')).textContent), 'relance annoncée');
     press(at(B('face')(m.f))); await nap(5); for (let g = 0; g < 30; g++) { const now = +at('.count .q').textContent; if (now === m.q) break; press(at(B('more'))); await nap(5); }
     if (stop === 'bid' && played + 1 >= moves || stop === 'keep' && m.keep.length) break; press(at(B('bid'))); played++;
-    await until(() => state().n !== s.n, `mise ${JSON.stringify(m)}`); if (m.keep.length && !s.phones && n - bots > 1) press(await until(() => sel('[data-t=hide]') && !sel('[data-t=hide]').disabled && sel('[data-t=hide]'), 'cacher'));
+    await until(() => state().n !== s.n, `mise ${JSON.stringify(m)}`); if (m.keep.length && !s.phones && n - bots > 1) press(await until(() => sel('[data-t=hide]') && !sel('[data-t=hide]').disabled && sel('[data-t=hide]'), 'cacher')), await until(() => !sel('.mine'), 'dés cachés');
     out(); if (stop === 'rolled' && m.keep.length) { await nap(1700); break; }
   }
   if (q.has('perte')) {   // the phone of the player to move goes out, then comes back; then the iPad itself is opened again
