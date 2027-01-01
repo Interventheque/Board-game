@@ -1,0 +1,27 @@
+<!DOCTYPE html><meta charset=utf-8><title>Banc</title><body style="margin:0;background:#111;color:#eee;font:14px monospace"><div id=log></div><script type="module">
+import * as R from './js/regles.js';
+const q=new URLSearchParams(location.search),log=t=>{const d=document.createElement('div');d.textContent=t;document.getElementById('log').append(d)};
+const G=(n,h=1)=>['Jay','Léa','Tom','Zoé','Max','Ève'].slice(0,n).map((nom,i)=>({nom,robot:i>=h}));
+function etat(n,mains,o={}){const s=R.nouvelle(n,200,0);s.phase=o.phase??'jeu';s.manche=3;s.tour=o.tour??0;s.premier=0;s.scores=[86,64,112,97,45,130].slice(0,n);s.mains=s.mains=Array.from({length:n},(_,i)=>({nombres:[],bonus:[],coeur:false,etat:'jeu',...mains[i]}));s.taches=o.taches??[];
+ const reste=R.tout(),ote=c=>{const i=reste.indexOf(c);if(i<0)throw c;reste.splice(i,1)};for(const m of s.mains){m.nombres.forEach(ote);m.bonus.forEach(ote);if(m.coeur)ote('coeur')}for(const t of s.taches)(t.type==='donner'?[t.carte]:t.cartes).forEach(ote);
+ const suite=o.suite??[];suite.forEach(ote);s.defausse=reste.splice(0,20);const k=s.defausse.indexOf('trois');if(k>=0){s.defausse.splice(k,1);s.defausse.push('trois')}s.paquet=[...R.melanger(reste),...[...suite].reverse()];if(!R.valable(s))log('état invalide '+s.paquet.length);return s}
+const M=[{nombres:[12,8,5,3,10,7],bonus:['+6','+8']},{nombres:[10,4,9,12,9],etat:'saute'},{nombres:[11,2,7],bonus:['x2','+4'],coeur:true},{nombres:[9,12,6,1],bonus:['+2']},{nombres:[11,8],etat:'arret'},{nombres:[12,10,6,4],etat:'gel'}];
+const cas={tour:n=>etat(n,M,{suite:[2]}),gel:n=>etat(n,M,{taches:[{type:'donner',carte:'gel',par:0}]}),sept:n=>etat(n,M,{suite:[11]}),double:n=>etat(n,M,{suite:[12]}),casse:n=>etat(n,[{...M[0],coeur:true},M[1],{...M[2],coeur:false},...M.slice(3)],{suite:[12]}),trois:n=>etat(n,[{nombres:[12,8]},...M.slice(1)],{taches:[{type:'donner',carte:'trois',par:0}],suite:[6,'gel',11]}),robot:n=>etat(n,M,{tour:3})};
+if(q.has('cas')){const n=+(q.get('n')??4),h=+(q.get('h')??1);localStorage.setItem('sept',JSON.stringify({voeu:{n,robots:G(6,h).map(g=>g.robot),noms:G(6,h).map(g=>g.nom)},partie:{s:cas[q.get('cas')](n),gens:G(n,h),premier:0}}));location.replace('./')}
+if(q.has('auto')){
+ const n=+(q.get('n')??4),h=+(q.get('h')??1),v=+(q.get('v')??8),buts=+(q.get('but')??100),W=+(q.get('w')??1194),H=+(q.get('t')??834),parties=+(q.get('parties')??1);
+ localStorage.setItem('sept',JSON.stringify({voeu:{n,but:buts,robots:G(6,h).map(g=>g.robot),noms:G(6,h).map(g=>g.nom),son:100}}));
+ const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px;border:0;display:block`;f.src='./';document.body.append(f);let err=0,coups=0,finies=0,manches=0,max=0,stop=0,anims=[],sons=[];
+ f.onload=()=>{const w=f.contentWindow,d=f.contentDocument,st=w.setTimeout.bind(w),an=w.Element.prototype.animate,ss=w.AudioBufferSourceNode.prototype.start,pn=w.performance.now.bind(w.performance);
+  w.addEventListener('error',e=>{err++;log('ERREUR '+e.message+' '+e.lineno)});w.addEventListener('unhandledrejection',e=>{err++;log('REJET '+(e.reason?.stack??e.reason))});
+  w.setTimeout=(g,ms,...a)=>st(g,ms/v,...a);w.Element.prototype.animate=function(k,o){const p=typeof o==='number'?{duration:o}:{...o};if(this.classList.contains('corps')&&p.duration===155)anims.push([pn(),p.delay??0]);p.duration/=v;p.delay=(p.delay??0)/v;return an.call(this,k,p)};
+  w.AudioBufferSourceNode.prototype.start=function(...a){sons.push([pn(),a[1],this.buffer.duration]);return ss.apply(this,a)};
+  let calme=0,dernier='';const t=setInterval(()=>{const etatJ=localStorage.getItem('sept');if(etatJ===dernier)calme++;else{calme=0;dernier=etatJ}if(calme>400){err++;log('BLOQUÉ '+etatJ.slice(0,900));clearInterval(t);return}
+   const fen=d.getElementById('fenetre');if(fen.open){const b=fen.querySelector('[data-do=encore]');if(b){finies++;const s=JSON.parse(etatJ).partie.s;log(`partie ${finies} : ${s.scores} en ${s.manche} manches`);if(finies>=parties){clearInterval(t);const ec=anims.map(([a,r],i)=>sons.map(x=>Math.abs(x[0]-a)).reduce((m,x)=>Math.min(m,x),1e9));log(`FIN erreurs ${err}, coups ${coups}, retournées ${anims.length}, sons ${sons.length}, écart max son/animation ${Math.max(...ec).toFixed(1)} ms, retard audio ${Math.max(...anims.map(a=>a[1])).toFixed(1)} ms, trop d'écart ${max}`);return}b.click()}else(fen.querySelector('[data-do=jouer]')??fen.querySelector('.go')).click();return}
+   const s=JSON.parse(etatJ).partie?.s;if(!s)return;const peut=[...d.querySelectorAll('.rangee.peut')],p=d.getElementById('paquet');const a=R.attente(s);
+   const gens=JSON.parse(etatJ).partie.gens;if(a.quoi==='donner'&&!gens[a.j].robot&&peut.length){peut[Math.random()*peut.length|0].click();coups++}
+   else if(!p.disabled){const poses=[...d.querySelectorAll('.pose')].length,voulu=s.mains.reduce((x,m)=>x+m.nombres.length+m.bonus.length+m.coeur,0)+s.taches.reduce((x,t)=>x+(t.cartes?.length??1),0)+(s.defausse.length?1:0);if(poses!==voulu){max++;log(`cartes ${poses} au lieu de ${voulu} ${a.quoi}`)}
+    if(a.quoi==='tirer'&&!a.force&&R.points(s.mains[a.j])>22){d.querySelector(`.rangee[data-j="${a.j}"]`).click()}else p.click();coups++}
+  },60/v*4)}
+}
+</script>

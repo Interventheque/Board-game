@@ -10,6 +10,7 @@ export const ALL = [
   { id: 'pivot', name: 'Pivot', text: 'Billes et quarts qui tournent · 1 ou 2 joueurs', page: 'pivot/', picture: 'pivot/img/carte.webp', folder: true },
   { id: 'crokinole', name: 'Crokinole', text: 'Jetons à lancer · 1 à 4 joueurs', page: 'crokinole/', picture: 'crokinole/img/carte.webp', folder: true },
   { id: 'memoire', name: 'Mémoire', text: 'Paires à trouver · 1 à 4 joueurs', page: 'memoire/', picture: 'memoire/img/carte.webp', folder: true },
+  { id: 'sept', name: 'Sept', text: 'Cartes à retourner · 3 à 6 joueurs', page: 'sept/', picture: 'sept/img/carte.webp', folder: true },
   { id: 'dessine', name: 'Dessine et devine', text: 'Mots à dessiner · 2 joueurs et plus', page: 'dessine/', picture: 'dessine/img/carte.webp', folder: true },
   { id: 'devine-le-mot', name: 'Devine le mot', text: 'Mots à faire deviner · 3 joueurs et plus', page: 'devine-le-mot/', picture: 'devine-le-mot/img/carte.webp', folder: true },
   { id: 'imposteur', name: 'L’imposteur', text: 'Mots secrets · 3 à 8 joueurs', page: 'imposteur/', picture: 'imposteur/img/carte.webp', folder: true },
