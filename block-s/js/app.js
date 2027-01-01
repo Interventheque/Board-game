@@ -44,14 +44,14 @@ function measure() {
 const squares = (cells, name, grow) => cells.map(([x, y]) => `<rect class="${name}" x="${M + x * C - grow}" y="${M + y * C - grow}" width="${C + 2 * grow}" height="${C + 2 * grow}" rx="${grow * 1.5}"/>`).join('');
 // The outline of a piece already placed, side by side.
 const outline = cells => { const has = new Set(cells.map(String)); return `<path class="last" d="${cells.flatMap(([x, y]) => [[0, -1, 0, 0, 1, 0], [1, 0, 1, 0, 1, 1], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1]].filter(([a, b]) => !has.has(`${x + a},${y + b}`)).map(([, , a, b, c, d]) => `M${M + (x + a) * C} ${M + (y + b) * C}L${M + (x + c) * C} ${M + (y + d) * C}`)).join('')}" style="stroke-width:${3 * dpr}"/>`; };
-function drawMarks(aim = null) {
+function drawMarks() {
   let out = '';
   if (s && !s.over) {
     const last = s.moves.slice(-s.players.length + 1).filter(m => m.who !== s.turn); if (!busy) out += last.map(m => outline(m.cells)).join('');
     // The corner of each player, until the first piece is there.
     s.starts.forEach(([x, y], who) => { if (R.fresh(s, who)) out += `<rect class="corner${who === s.turn && human() ? ' beat' : ''}" x="${M + x * C + C * .06}" y="${M + y * C + C * .06}" width="${C * .88}" height="${C * .88}" rx="${C * .1}" fill="${tint(who)}"/>`; });
   }
-  if (aim) out += squares(aim, 'aim soft', 0); else if (pick?.ok) out += squares(there(), 'aim', 3 * dpr);
+  if (pick && pick.x !== null && !pick.air) out += squares(there(), 'aim', 3 * dpr);
   marks.style.setProperty('--c', tint(s.turn)); marks.innerHTML = out;
 }
 const there = () => pick.cells.map(([x, y]) => [x + pick.x, y + pick.y]);
@@ -59,7 +59,7 @@ function drawHeld() {
   held.hidden = !pick || pick.x === null; if (held.hidden) return;
   const key = `${tint(s.turn)}${pick.cells}${C}`;
   if (held.dataset.key !== key) { const p = glassPiece(pick.cells, tint(s.turn), C, 1), c = copy(p); c.style.left = c.style.top = -u(p.pad) + 'px'; held.replaceChildren(c); held.dataset.key = key; }
-  held.style.transform = `translate(${u(M + pick.x * C)}px,${u(M + pick.y * C)}px)`; held.classList.toggle('bad', !pick.ok && !pick.air);
+  held.style.transform = `translate(${u(M + pick.x * C)}px,${u(M + pick.y * C)}px)`;
 }
 function drawDrawer(all = false) {
   if (panels.length === 1) fill(main, viewer(), human());
@@ -76,7 +76,7 @@ function words() {
   const each = panels.length > 1, name = esc(me().name); if (me().bot) return each ? 'Le robot joue…' : `${note}${name} joue…`;
   if (!pick) return each ? 'À vous, touchez une pièce.' : `${note}${name}, à vous. Touchez une pièce.`;
   if (pick.x === null) return R.fresh(s, s.turn) ? 'Glissez-la dans votre coin.' : 'Glissez-la, ou touchez le plateau.';
-  return pick.ok ? 'Maintenez-la pour la poser. Touchez-la pour la tourner.' : WHY[pick.why];
+  return WHY[pick.why] ?? 'Maintenez-la pour la poser. Touchez-la pour la tourner.';
 }
 const MENU = '<button class="menu" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
 function drawPanel() {
@@ -105,7 +105,7 @@ function told(who) {
   if (s.over) { const best = R.ranking(s).filter(r => r.rank === 1).map(r => r.who); return best.includes(who) ? best.length > 1 ? 'Égalité, vous gagnez aussi !' : 'Vous gagnez !' : 'Partie terminée.'; }
   if (who !== s.turn) return idle(who); if (!pick) return 'À vous, touchez une pièce.';
   if (pick.x === null) return R.fresh(s, who) ? 'Touchez maintenant votre coin du plateau.' : 'Touchez maintenant le plateau.';
-  return pick.ok ? 'Sur le plateau, maintenez la pièce pour la poser.' : WHY[pick.why] ?? '';
+  return WHY[pick.why] ?? 'Sur le plateau, maintenez la pièce pour la poser.';
 }
 function publish() {
   if (!table) return; clearTimeout(later2);
@@ -169,44 +169,12 @@ function draw() {
 }
 
 // ---- The piece in hand
-const REACH = 2.3;   // how far, in squares, a piece jumps to a place where it fits
-function nearest(x, y, reach = REACH) {
-  let best = null, d = reach; for (const p of R.spots(s, s.turn, pick.cells)) { const e = Math.hypot(p.x - x, p.y - y); if (e < d) { d = e; best = p; } } return best;
-}
-function settle(x, y, reach) {
-  x = Math.max(0, Math.min(s.size - wide(pick.cells), x)); y = Math.max(0, Math.min(s.size - tall(pick.cells), y));
-  const spot = nearest(x, y, reach); pick.air = false;
-  if (spot) { pick.x = spot.x; pick.y = spot.y; pick.ok = true; } else { pick.x = Math.round(x); pick.y = Math.round(y); pick.ok = false; pick.why = R.problem(s, s.turn, there()); }
+// Players look for the places themselves (Jay's rule): a piece only lines up with the squares, and nothing tells whether it may go there before they try to place it.
+function settle(x, y) {
+  Object.assign(pick, { x: Math.round(Math.max(0, Math.min(s.size - wide(pick.cells), x))), y: Math.round(Math.max(0, Math.min(s.size - tall(pick.cells), y))), air: false, why: '' });
   held.classList.add('glide'); drawHeld(); drawMarks(); buttons();
 }
-function choose(piece) { if (pick?.piece !== piece) pick = { piece, cells: me().ways?.[piece] ?? R.SHAPES[piece], x: null, y: null, ok: false }; }
-// Every way the piece fits over one square, one place per way: the one nearest to the middle of the board.
-function ways(piece, [x, y]) {
-  const mid = (s.size - 1) / 2;
-  return R.WAYS[piece].flatMap(cells => {
-    const list = cells.map(([a, b]) => ({ cells, x: x - a, y: y - b })).filter(p => !R.problem(s, s.turn, cells.map(([a, b]) => [a + p.x, b + p.y]))), far = p => Math.hypot(p.x + wide(cells) / 2 - mid, p.y + tall(cells) / 2 - mid);
-    return list.length ? [list.sort((a, b) => far(a) - far(b))[0]] : [];
-  });
-}
-// Puts the piece in hand over a square, turned so that it fits. Again on the same square: the next way.
-function over(square) {
-  const list = ways(pick.piece, square); if (!list.length) return false;
-  const now = list.findIndex(w => String(w.cells) === String(pick.cells)), shown = pick.x !== null && pick.ok && there().some(c => String(c) === String(square)), way = list[now < 0 ? 0 : shown ? (now + 1) % list.length : now];
-  pick.cells = way.cells; (me().ways ??= {})[pick.piece] = way.cells; settle(way.x, way.y); drawDrawer(); return true;
-}
-// The squares where the piece in hand can begin. Not shown: they only help a touch to find its place.
-let seen = {};
-function points() {
-  const key = `${run}:${s.moves.length}:${pick?.piece}`; if (seen.key !== key) { const all = R.openings(s, s.turn); seen = { key, list: pick ? all.filter(o => ways(pick.piece, o).length) : all }; }
-  return seen.list;
-}
-// A touch on the piece: the next quarter turn that fits over the same point, or else a plain quarter turn.
-function turnHere(square) {
-  const list = square ? ways(pick.piece, square) : []; let cells = pick.cells;
-  for (let k = 0; k < 3; k++) { cells = R.turned(cells); const way = String(cells) !== String(pick.cells) && list.find(w => String(w.cells) === String(cells)); if (way) { pick.cells = way.cells; (me().ways ??= {})[pick.piece] = way.cells; settle(way.x, way.y); return drawDrawer(); } }
-  change(R.turned); if (pick.ok === false) pick.at = square;   // the next touches come back to the same point
-}
-function touchedOpening(p) { let best = null, d = 1.3; for (const o of points()) { const e = Math.hypot(o[0] + .5 - p.x, o[1] + .5 - p.y); if (e < d) { d = e; best = o; } } return best; }
+function choose(piece) { if (pick?.piece !== piece) pick = { piece, cells: me().ways?.[piece] ?? R.SHAPES[piece], x: null, y: null }; }
 function change(how) {
   if (!human() || !pick) return;
   const cells = how(pick.cells), x = pick.x, mx = x + (wide(pick.cells) - wide(cells)) / 2, my = pick.y + (tall(pick.cells) - tall(cells)) / 2;
@@ -224,30 +192,34 @@ const hand = {
   move(thing, x, y, e) {
     release(); if (thing.done || !human()) return; if (thing.piece !== undefined && pick?.piece !== thing.piece) { choose(thing.piece); drawDrawer(); } if (!pick) return;
     if (!thing.going) { thing.going = true; held.classList.remove('glide'); panel().drawer?.querySelector(`[data-piece="${pick.piece}"]`)?.classList.add('out'); }
-    const p = carried(thing, x, y, e); Object.assign(pick, { x: p.x, y: p.y, ok: false, air: true });
-    drawHeld(); drawMarks(p.over ? nearest(p.x, p.y)?.cells ?? [] : []);
+    const p = carried(thing, x, y, e); Object.assign(pick, { x: p.x, y: p.y, why: '', air: true });
+    drawHeld(); drawMarks();
   },
   drop(thing, x, y, moved, e) {
     release(); if (thing.done || !human()) return;
     if (!moved) return thing.tap(x, y);
     if (!pick) return; const p = carried(thing, x, y, e); if (!p.over) return back();
-    settle(p.x, p.y); if (pick.ok) return;
-    // It does not fit this way round: turn it for the nearest point under it, if there is one.
-    const gap = ([a, b]) => Math.min(...there().map(([c, d]) => Math.hypot(a - c, b - d))), near = R.openings(s, s.turn).map(o => [gap(o), o]).filter(o => o[0] < 2).sort((a, b) => a[0] - b[0]);
-    for (const [, o] of near) if (over(o)) return;
+    settle(p.x, p.y);
   },
   cancel(thing) { release(); if (pick && thing.going) back(); },
 };
-function back() { Object.assign(pick, { x: null, y: null, ok: false, air: false }); drawHeld(); drawMarks(); buttons(); drawDrawer(); }
+function back() { Object.assign(pick, { x: null, y: null, why: '', air: false }); drawHeld(); drawMarks(); buttons(); drawDrawer(); }
 // A piece touched in a drawer: in hand, in the place of the one on the board if there was one. Touched again, it goes back.
 function touchPiece(piece) {
-  if (pick?.piece !== piece) { const old = pick?.ok ? there() : null; choose(piece); draw(); if (old) { const o = R.openings(s, s.turn).find(a => old.some(c => String(c) === String(a))); if (o) over(o); } }
+  if (pick?.piece !== piece) {
+    const old = pick?.x != null ? [pick.x + wide(pick.cells) / 2, pick.y + tall(pick.cells) / 2] : null; choose(piece);
+    if (old) settle(old[0] - wide(pick.cells) / 2, old[1] - tall(pick.cells) / 2); draw();
+  }
   else if (pick.x !== null) back(); else { pick = null; draw(); }
 }
 function wire({ drawer, who }) {
   drag(drawer, { ...hand, pick(e) { const b = e.target.closest('.slot'); if (!human() || !b || (who ?? s.turn) !== s.turn) return null; const piece = +b.dataset.piece; return { piece, tap() { touchPiece(piece); } }; } });
   drawer.addEventListener('contextmenu', e => e.preventDefault());
-  drawer.addEventListener('keydown', e => { const b = e.target.closest('.slot'); if (b && (e.key === 'Enter' || e.key === ' ') && human() && (who ?? s.turn) === s.turn) { e.preventDefault(); if (pick?.piece === +b.dataset.piece && pick.ok) return confirm(); choose(+b.dataset.piece); const p = R.spots(s, s.turn, pick.cells)[0]; if (p) settle(p.x, p.y); draw(); } });
+  drawer.addEventListener('keydown', e => {
+    const b = e.target.closest('.slot'), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!b || !human() || (who ?? s.turn) !== s.turn) return;
+    const mine = pick?.piece === +b.dataset.piece && pick.x !== null; if (step && mine) { e.preventDefault(); return settle(pick.x + step[0], pick.y + step[1]); }
+    if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (mine) { e.key === 'Enter' ? confirm() : change(R.turned); } else { choose(+b.dataset.piece); settle(s.size / 2 - 1, s.size / 2 - 1); draw(); } panel().drawer?.querySelector(`[data-piece="${pick?.piece}"]`)?.focus();
+  });
 }
 wire(main);
 drag(boardBox, { ...hand, pick(e) {
@@ -255,16 +227,19 @@ drag(boardBox, { ...hand, pick(e) {
   if (!pick) return null;
   const p = inBoard(e.clientX, e.clientY), on = pick.x !== null && there().some(([x, y]) => p.x > x - .6 && p.x < x + 1.6 && p.y > y - .6 && p.y < y + 1.6);
   const since = performance.now(), thing = { grab: on ? [p.x - pick.x, p.y - pick.y] : [wide(pick.cells) / 2, tall(pick.cells) / 2], tap() {
-    const mine = pick.x !== null && there().find(([x, y]) => p.x > x - .3 && p.x < x + 1.3 && p.y > y - .3 && p.y < y + 1.3), square = mine ? points().find(o => there().some(c => String(c) === String(o))) : touchedOpening(p);
-    if (mine) { if (performance.now() - since < TAP) turnHere(pick.ok ? square : pick.at); return; }
-    if (square && over(square)) return;
-    settle(p.x - wide(pick.cells) / 2, p.y - tall(pick.cells) / 2, 1.5);
+    const mine = pick.x !== null && there().some(([x, y]) => p.x > x - .3 && p.x < x + 1.3 && p.y > y - .3 && p.y < y + 1.3);
+    if (mine) { if (performance.now() - since < TAP) change(R.turned); return; }
+    settle(p.x - wide(pick.cells) / 2, p.y - tall(pick.cells) / 2);
   } };
-  if (on && pick.ok && there().some(([x, y]) => p.x > x - .3 && p.x < x + 1.3 && p.y > y - .3 && p.y < y + 1.3)) hold(thing, e.clientX, e.clientY);
+  if (on && there().some(([x, y]) => p.x > x - .3 && p.x < x + 1.3 && p.y > y - .3 && p.y < y + 1.3)) hold(thing, e.clientX, e.clientY);
   return thing;
 }, slack: 12 });
 boardBox.addEventListener('contextmenu', e => e.preventDefault());
-function confirm() { if (!human() || !pick?.ok) return; const { piece } = pick, cells = there(); pick = null; played(piece, cells); }
+function confirm() {
+  if (!human() || !pick || pick.x === null) return; const { piece } = pick, cells = there(), why = R.problem(s, s.turn, cells); if (!why) { pick = null; return played(piece, cells); }
+  // Refused: the piece shakes its head and stays there, and the panel says which rule.
+  quiet(); pick.why = why; buttons(); held.firstElementChild?.animate([0, -7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 320 });
+}
 // Holding the finger on the piece places it. Light spreads inside the piece from the finger; lifting or moving the finger stops it.
 const HOLD = 400, TAP = 220;   // a shorter touch than TAP turns the piece
 let holding = null;
@@ -351,7 +326,7 @@ function rules(after) {
   const q = (list, c, more = '') => list.map(([x, y]) => `<rect x="${x * 20 + 1}" y="${y * 20 + 1}" width="18" height="18" rx="3" fill="${c}" ${more}/>`).join(''), R0 = COLOURS[0].c, pic = (b, good) => `<svg viewBox="-20 -10 140 100" role="img" aria-label="${good ? 'Permis' : 'Interdit'}">${q([[0, 2], [1, 2], [1, 3]], R0)}${q(b, R0, 'opacity=".72" stroke="#fff" stroke-width="2"')}<text x="112" y="10" text-anchor="end" font-size="20" font-weight="800" fill="${good ? '#157a5b' : '#b3261e'}">${good ? '✓' : '✕'}</text></svg>`;
   open(`<h2>Règles</h2><div class="how"><figure>${pic([[2, 1], [3, 1], [3, 0]], true)}Par un coin : permis</figure><figure>${pic([[2, 2], [3, 2], [3, 1]], false)}Par un côté : interdit</figure></div>
     <p>Chacun a 21 pièces. La première couvre votre point de départ. Ensuite, chaque nouvelle pièce touche une de vos pièces par un coin, jamais par un côté. Elle peut toucher celles des autres comme elle veut.</p>
-    <p>Glissez une pièce sur le plateau, ou touchez-la puis touchez une case : elle se tourne pour entrer. Mal placée, elle est pâle et ne se pose pas. Touchez-la pour la tourner, et maintenez le doigt dessus pour la poser : elle se remplit de lumière. Les pièces ne se retournent pas. Les pièces pâles n’ont plus de place.</p>
+    <p>Glissez une pièce sur le plateau, ou touchez-la puis touchez une case. À vous de trouver sa place. Touchez-la pour la tourner, et maintenez le doigt dessus pour la poser : elle se remplit de lumière. Mal placée, elle tremble et reste dans votre main. Les pièces ne se retournent pas. Les pièces pâles n’ont plus de place.</p>
     <p>Qui ne peut plus jouer s’arrête, et les autres continuent. À la fin, le moins de carrés restants gagne.</p><div class="row"><button class="go" data-do="ok">Compris</button></div>`, () => after ? after() : dlg.close(), !!after);
 }
 function menu() {
@@ -369,7 +344,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-menu]')) s
 // The screen stays on during a game.
 let lamp = null; async function awake() { try { if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen') ?? null; } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && s) awake(); });
-let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!s) return; release(); if (pick) Object.assign(pick, { x: null, y: null, ok: false, air: false }); forget(); arrange(); measure(); draw(); if (joining) join(); }, 120); });
+let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!s) return; release(); if (pick) Object.assign(pick, { x: null, y: null, why: '', air: false }); forget(); arrange(); measure(); draw(); if (joining) join(); }, 120); });
 
 offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });
 // Behind the first screen: the board of the last game, or an empty one.
