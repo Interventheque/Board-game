@@ -2,6 +2,7 @@
 import { MURS, N, destinations, jouer, nouvelle, refus } from './regles.js';
 import { choisir } from './robot.js';
 import * as offline from '../../js/offline.js';
+import { ICON } from '../../js/fullscreen.js';
 import { BORD, CASE, COULEURS, JOINT, PAS, SOMBRES, TAILLE, centre, defs, essai, fond, latte, mur, pion, point } from './plateau.js';
 const $ = id => document.getElementById(id), svg = $('plateau'), fen = $('fenetre'), CLE = 'corridor';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -135,5 +136,8 @@ const regles = retour => ouvrir(`<h2>Règles</h2><p>Sois le premier à atteindre
 const menu = () => ouvrir(`<h2>Menu</h2><button class="gros" data-do="fermer">Continuer</button><button data-do="debut" style="width:100%">Nouvelle partie</button><div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">Autres jeux</a></div>`, d => d.do === 'debut' ? debut() : d.do === 'regles' ? regles(menu) : fermer());
 const finir = () => ouvrir(`<h2>${esc(nom(s.gagnant))} gagne !</h2><p>${s.murs.length} murs posés en ${s.coups} coups.</p><button class="gros" data-do="encore">Rejouer</button><div class="rang"><button data-do="debut">Changer la partie</button><button data-do="voir">Voir le plateau</button></div>`, d => d.do === 'encore' ? commencer() : d.do === 'debut' ? debut() : fermer());
 $('menu').onclick = () => s && s.gagnant !== null ? finir() : menu();
+$('plein').innerHTML = ICON;
+// Un doigt qui glisse vers le bas ferait sortir Safari du plein écran.
+$('jeu').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 addEventListener('resize', ranger); ranger(); debut();
 offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });
