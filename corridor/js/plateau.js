@@ -11,14 +11,15 @@ export const centre = (l, c) => [debut(c) + CASE / 2, debut(l) + CASE / 2];
 export function boite(m) { const L = CASE * 2 + JOINT, e = JOINT + 2; return m.sens === 'h' ? [debut(m.c), debut(m.l) + CASE - 1, L, e] : [debut(m.c) + CASE - 1, debut(m.l), e, L]; }
 export function mur(m, teinte = '', plus = '') { const [x, y] = boite(m);
   return `<g ${plus}><g filter="url(#ombre)"><g transform="translate(${x} ${y})${m.sens === 'v' ? ' translate(20 0) rotate(90)' : ''}">${latte(teinte)}</g></g></g>`; }
-// Le mur qu'on est en train de placer : entouré de blanc s'il est permis, de noir et pâle sinon.
-export const essai = (m, coul, permis) => { const [x, y, w, h] = boite(m); return rect(x - 6, y - 6, w + 12, h + 12, 12, `fill="${permis ? '#fff' : '#120905'}"`) + mur(m, COULEURS[coul], permis ? '' : 'opacity=".45"'); };
+// Un mur en main est dessiné autour de son centre, pour suivre le doigt : tenu(sens, joueur).
+export const LONG = CASE * 2 + JOINT, EPAIS = JOINT + 2;
+export const tenu = (sens, i) => `<g filter="url(#ombre)"><g transform="${sens === 'v' ? 'rotate(90) ' : ''}translate(${-LONG / 2} ${-EPAIS / 2})">${latte(COULEURS[i])}</g></g>`;
 export function fond(s) {
   let o = `<image href="${new URL('../img/plateau.webp', import.meta.url).pathname}" width="${TAILLE}" height="${TAILLE}"/>`;
   // L'arrivée de chacun : une bande de sa couleur, sur le bord d'en face.
   s.joueurs.forEach((j, i) => { const L = TAILLE - 2 * BORD, loin = TAILLE - 32; o += rect(...[[BORD, 20, L, 12], [loin, BORD, 12, L], [BORD, loin, L, 12], [20, BORD, 12, L]][j.cote], 6, `fill="${COULEURS[i]}"`); });
   return o;
 }
-export const point = (l, c, i) => { const [x, y] = centre(l, c); return `<circle cx="${x}" cy="${y}" r="15" fill="${COULEURS[i]}" stroke="#fff" stroke-width="6"/>`; };
+export const jeton = i => `<g filter="url(#ombre)"><circle r="29" fill="${SOMBRES[i]}"/><circle r="29" cy="-4" fill="url(#pion${i})"/><circle r="12" cy="-4" fill="none" stroke="#fbe9c8" stroke-width="4" opacity=".8"/></g>`;
 export function pion(l, c, i, plus = '') { const [x, y] = centre(l, c);
-  return `<g style="transform:translate(${x}px,${y}px)" ${plus}><g filter="url(#ombre)"><circle r="29" fill="${SOMBRES[i]}"/><circle r="29" cy="-4" fill="url(#pion${i})"/><circle r="12" cy="-4" fill="none" stroke="#fbe9c8" stroke-width="4" opacity=".8"/></g></g>`; }
+  return `<g style="transform:translate(${x}px,${y}px)" ${plus}>${jeton(i)}</g>`; }
