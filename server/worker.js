@@ -40,7 +40,10 @@ export class Partie extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') ?? null; this.kept = await ctx.storage.getAlarm() ?? 0; });
+    ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') ?? null; this.kept = await ctx.storage.getAlarm() ?? 0;
+      // The server stopped while a hard robot was thinking: too much computing for it. The move is lost and can be played again, against a normal robot.
+      if (await ctx.storage.get('pense')) { if (this.room) { R.soften(this.room); ctx.storage.put('room', this.room); } ctx.storage.delete('pense'); console.warn('hard robot cut off'); }
+    });
   }
   // Messages sent after this wait until the game is really stored.
   save() {
@@ -111,9 +114,15 @@ export class Partie extends DurableObject {
     if (JSON.stringify(this.room.gone) !== before) this.save();
     this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), kept: this.room.seats.map(x => x.kept ?? null), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
   }
-  webSocketMessage(ws, text) {
+  async webSocketMessage(ws, text) {
     let m; try { m = typeof text === 'string' && text.length < 2000 ? JSON.parse(text) : null; } catch {}
     if (!m) return;
+    if (!R.thinks(this.room) || !(['coup', 'robot', 'revanche', 'relaie', 'rend', 'assis'].includes(m.t) || m.t === 'bonjour' && !this.room.state)) return this.hear(ws, m);
+    // A mark kept until the hard robots have played, see the constructor.
+    await this.ctx.blockConcurrencyWhile(async () => { this.ctx.storage.put('pense', true); await this.ctx.storage.sync(); });
+    try { this.hear(ws, m); } finally { this.ctx.storage.delete('pense'); }
+  }
+  hear(ws, m) {
     const send = message => ws.send(JSON.stringify(message)), room = this.room;
     if (m.t === 'bonjour') {
       const side = room ? R.sideOf(room, m.token) : -1;

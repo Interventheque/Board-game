@@ -15,8 +15,7 @@ const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => 
 const cleanName = (name, plain) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 12) : '') || plain;
 
 // third: who plays the third side, 'neutral', 'bot' or 'human'. The first two are always people.
-// level: how well the robot plays, 'easy' or 'normal'. The hard one can think for more than the 10 ms of
-// computing that Cloudflare's free plan allows a Worker, so it waits for a test on the real server.
+// level: how well the robot plays, 'easy' or 'normal'. Around a table a robot may also be 'hard' (see levels).
 // table: the map lies on the table on a device of its own, the board, which holds no seat. It never plays:
 // it passes on where people touch it, and sees no cards. sides, levels: around a table each side is chosen, so one
 // person can play alone against robots. The third side alone may be neutral, and at least one side is a person.
@@ -26,7 +25,7 @@ export function createRoom(code, { third, cards, level, table, sides: asked, lev
   let sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
   if (table === true && Array.isArray(asked) && asked.length === 3 && asked.includes('human') && asked.every((kind, side) => kind === 'human' || kind === 'bot' || kind === 'neutral' && side === 2)) sides = [...asked];
   return {
-    version: 1, code, map: mapId(map), level: level === 'easy' ? 'easy' : 'normal', levels: sides.map((_, side) => (levels?.[side] ?? level) === 'easy' ? 'easy' : 'normal'), cards: cards === 'sets' ? 'sets' : 'soldiers',
+    version: 1, code, map: mapId(map), level: level === 'easy' ? 'easy' : 'normal', levels: sides.map((kind, side) => table === true && kind === 'bot' && levels?.[side] === 'hard' ? 'hard' : (levels?.[side] ?? level) === 'easy' ? 'easy' : 'normal'), cards: cards === 'sets' ? 'sets' : 'soldiers',
     seats: sides.map((kind, side) => ({ kind, name: mapOf({ map })[kind === 'bot' ? 'robots' : 'plain'][side], token: null, quick: false, robot: false })),
     seq: 0, state: null, stats: null, news: [], board: table === true ? newToken() : null, placed: false,
     gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
@@ -44,6 +43,13 @@ export const ready = room => room.seats.every(x => x.kind !== 'human' || x.token
 export const seats = room => room.seats.map(({ kind, name, token }) => ({ kind, name, taken: kind !== 'human' || !!token }));
 const alive = s => s.sides.some((kind, side) => kind === 'human' && s.owner.includes(side));
 export const finished = room => !!room.state && room.state.phase !== 'deal' && (room.state.phase === 'over' || !alive(room.state));
+
+// The hard robot computes for up to a fifth of a second. Should the server be cut off while it thinks, see worker.js, it goes on as a normal one.
+export const thinks = room => !!room?.levels?.includes('hard') && !finished(room);
+export function soften(room) {
+  const ease = list => list?.map(l => l === 'hard' ? 'normal' : l);
+  room.levels = ease(room.levels); if (room.state) room.state = { ...room.state, levels: ease(room.state.levels) };
+}
 
 // A code shown on the board brings a player back to their own seat, from any phone. It works once, for 15 minutes.
 export function ticket(room, side) {

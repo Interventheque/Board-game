@@ -188,3 +188,10 @@ test('on the Roman map, a player without a name is called after the leader of th
   const room = R.createRoom('ABCDEFGH', { third: 'human' }); R.join(room, ''); R.join(room, 'Jay'); R.join(room, ' ');
   assert.deepEqual(room.seats.map(x => x.name), ['César', 'Jay', 'Crassus']);
 });
+
+test('around a table a robot may be hard, and only a robot', () => {
+  const room = R.createRoom('ABCDEFGH', { table: true, sides: ['human', 'bot', 'bot'], levels: ['hard', 'easy', 'hard'], map: 'china' });
+  assert.deepEqual(room.levels, ['normal', 'easy', 'hard']); assert.ok(R.thinks(room));
+  const rng = seeded(7); R.join(room, 'Jay'); R.start(room, rng); R.deal(room, rng); assert.deepEqual(room.state.levels, [null, 'easy', 'hard']);
+  R.soften(room); assert.deepEqual([room.levels, room.state.levels], [['normal', 'easy', 'normal'], [null, 'easy', 'normal']]); assert.ok(!R.thinks(room));
+});
