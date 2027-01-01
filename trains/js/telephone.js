@@ -103,13 +103,13 @@ export class Telephone {
     return `<header>${badge(this.moi, 40)}<b>${echappe(nom)}</b>${jeu ? `<button data-a="oeil" aria-pressed="${toujours}" aria-label="${toujours ? 'Cacher ma main entre mes tours' : 'Garder ma main visible'}">${petiteIcone(toujours ? 'oeil' : 'cache')}</button>` : ''}<button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button></header>`;
   }
   compteurs() { const J = this.j; return `<div class="compteurs"><span><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</span><span><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</span><span><b>${G.total(J.m)}</b> cartes</span></div>`; }
-  main(choisie = -1) {
+  main(choisie = -1, pleines = false) {
     const m = this.j.m;
-    return `<div class="main">${m.map((n, c) => `<div class="tas ${n ? '' : 'vide'} ${c === choisie ? 'choisi' : ''}" style="--c:${COUL[nomCarte(c)]};--e:${ENCRE[nomCarte(c)]}" aria-label="${quelles(c, n || 1)}"><img src="img/wagon-${nomCarte(c)}.webp" alt=""><span>${petitSymbole(nomCarte(c), 19)}<b>${n}</b></span></div>`).join('')}</div>`;
+    return `<div class="main">${m.map((n, c) => pleines && !n ? '' : `<div class="tas ${n ? '' : 'vide'} ${c === choisie ? 'choisi' : ''}" style="--c:${COUL[nomCarte(c)]};--e:${ENCRE[nomCarte(c)]}" aria-label="${n ? quelles(c, n) : quelles(c, 1).replace('1', 'aucune')}"><img src="img/wagon-${nomCarte(c)}.webp" alt=""><span>${petitSymbole(nomCarte(c), 19)}<b>${n}</b></span></div>`).join('')}</div>`;
   }
   mesTrajets() {
     const J = this.j, T = J.t.map(t => ({ t, ok: G.reussi(J, t) })).sort((a, b) => a.ok - b.ok || G.TRAJETS[b.t].p - G.TRAJETS[a.t].p);
-    return `<h3>Mes trajets secrets <small>${T.filter(x => x.ok).length} sur ${T.length} réussi${T.filter(x => x.ok).length > 1 ? 's' : ''}</small></h3><div class="trajets">${T.map(({ t, ok }) => `<button class="trajet ${ok ? 'ok' : ''}" data-a="trajet" data-t="${t}"><i>${G.TRAJETS[t].p}</i><b>${G.NOM[G.TRAJETS[t].a]} – ${G.NOM[G.TRAJETS[t].b]}</b><u>${ok ? petiteIcone('ok', 18) : ''}</u></button>`).join('')}</div>`;
+    return `<h3>Mes trajets secrets <small>${T.filter(x => x.ok).length} sur ${T.length} réussi${T.filter(x => x.ok).length > 1 ? 's' : ''}</small></h3><div class="trajets">${T.map(({ t, ok }) => `<button class="trajet ${ok ? 'ok' : this.v.phase === 'fin' ? 'rate' : ''}" data-a="trajet" data-t="${t}"><i>${G.TRAJETS[t].p}</i><b>${G.NOM[G.TRAJETS[t].a]} – ${G.NOM[G.TRAJETS[t].b]}</b><u>${ok ? petiteIcone('ok', 18) : this.v.phase === 'fin' ? '✕' : ''}</u></button>`).join('')}</div>`;
   }
   contenu() {
     const v = this.v, J = this.j;
@@ -132,7 +132,7 @@ export class Telephone {
   }
   offre() {
     const debut = this.v.phase === 'choix', min = debut ? G.GARDER : 1, n = [...this.garde].filter(t => this.j.offre.includes(t)).length;
-    return [`<h1>${debut ? 'Choisis tes trajets' : 'Tes nouveaux trajets'}</h1><p class="sous">Garde au moins ${min} trajet${min > 1 ? 's' : ''} sur ${this.j.offre.length}. Un trajet raté enlève ses points à la fin.</p>${debut ? this.main() : ''}<div class="offre">${this.j.offre.map(t => { const { a, b, p } = G.TRAJETS[t], oui = this.garde.has(t); return `<button class="billet" data-a="cocher" data-t="${t}" aria-pressed="${oui}">${petite(t, this.j.voies)}<span><b>${G.NOM[a]}</b><b>${G.NOM[b]}</b><em>${p}<small> points</small></em></span><u>${oui ? petiteIcone('ok', 20) : ''}</u></button>`; }).join('')}</div>`,
+    return [`<h1>${debut ? 'Choisis tes trajets' : 'Tes nouveaux trajets'}</h1><p class="sous">Garde au moins ${min} trajet${min > 1 ? 's' : ''} sur ${this.j.offre.length}. Un trajet raté enlève ses points à la fin.</p>${debut ? this.main(-1, true) : ''}<div class="offre ${this.j.offre.length > 3 ? 'serre' : ''}">${this.j.offre.map(t => { const { a, b, p } = G.TRAJETS[t], oui = this.garde.has(t); return `<button class="billet" data-a="cocher" data-t="${t}" aria-pressed="${oui}">${petite(t, this.j.voies)}<span><b>${G.NOM[a]}</b><b>${G.NOM[b]}</b><em>${p}<small> points</small></em></span><u>${oui ? petiteIcone('ok', 20) : ''}</u></button>`; }).join('')}</div>`,
       `<button class="or" data-a="garder" ${n < min ? 'disabled' : ''}>${n < min ? `Encore ${min - n} à choisir` : `Garder ${n > 1 ? `ces ${n} trajets` : 'ce trajet'}`}</button>`];
   }
   confirmer() {
@@ -142,7 +142,7 @@ export class Telephone {
     return [`<h1>${choix ? 'Construire cette voie ?' : 'Pas encore assez'}</h1><div class="voie"><b>${G.NOM[l.a]} – ${G.NOM[l.b]}</b><div class="cases">${Array(l.n).fill(`<i style="background:${COUL[nom]}">${c < 0 ? '' : petitSymbole(nom, 18)}</i>`).join('')}</div><span>${c < 0 ? 'Voie grise : une seule couleur, au choix' : `Voie ${SEUL[c]} : ${motVoie(i)}`}</span></div>
       ${choix ? `<h3>Tu paies avec</h3><div class="paie">${P.map((x, n) => `<button data-a="paiement" data-n="${n}" aria-pressed="${n === p}">${Array(l.n - x.l).fill(petitSymbole(nomCarte(x.q), 24)).join('')}${Array(x.l).fill(petitSymbole('locomotive', 24)).join('')}<span>${[l.n - x.l ? quelles(x.q, l.n - x.l) : '', x.l ? quelles(G.LOCO, x.l) : ''].filter(Boolean).join(' et ')}</span></button>`).join('')}</div>
       <div class="bilan"><span>Points<b>${J.pts} → <em>${J.pts + G.POINTS[l.n]}</em></b></span><span>Wagons<b>${J.w} → <em>${J.w - l.n}</em></b></span></div>${reussit.map(t => `<p class="reussit">${petiteIcone('trajet')}<span>Réussit ton trajet<b>${G.NOM[G.TRAJETS[t].a]} – ${G.NOM[G.TRAJETS[t].b]}, ${pts(G.TRAJETS[t].p)}</b></span></p>`).join('')}` : `<p class="note">${manque()}</p>${this.main(c)}`}`,
-      `${choix ? `<button class="or" data-a="construire">Construire, ${pts(G.POINTS[l.n])}</button>` : ''}<button data-a="retour">${choix ? 'Choisir une autre voie' : 'Retour'}</button>${double ? `<button data-a="cote">L’autre côté (${l.c[1 - k] < 0 ? 'gris' : SEUL[l.c[1 - k]]})</button>` : ''}`];
+      `${choix ? `<button class="or" data-a="construire">Construire<small>${pts(G.POINTS[l.n])}</small></button>` : ''}<button data-a="retour">Retour</button>${double ? `<button data-a="cote">L’autre côté (${l.c[1 - k] < 0 ? 'gris' : SEUL[l.c[1 - k]]})</button>` : ''}`];
   }
   attendreTour() {
     const v = this.v, vu = toujours || this.tenu, qui = this.places[v.tour], n = Math.min(10, this.j.nm), robot = qui.genre === 'robot' || qui.relais;

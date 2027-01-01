@@ -63,7 +63,7 @@ export class Table {
     const v = this.v, p = v.phase === 'jeu' ? this.places[v.tour] : null, moi = this.personne(v.tour);
     const mot = this.mot || (v.phase === 'choix' ? '' : !p ? '' : !moi ? '' : this.absents[v.tour] ? 'Téléphone absent : touche ici' : v.pige ? 'Encore une carte' : v.J[v.tour].no ? 'Choisis tes trajets sur ton téléphone' : this.carte !== null ? 'Touche-la encore pour la prendre' : this.choix ? '' : this.coups < 60 && v.coups < v.nb * 3 ? 'À toi : touche une carte ou une voie' : 'À toi');
     const villes = this.choix ? [G.LIAISONS[this.choix[0]].a, G.LIAISONS[this.choix[0]].b] : [];
-    this.haut.innerHTML = P.gares(this.g, this.quart, villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avis: this.avis || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents });
+    this.haut.innerHTML = P.gares(this.g, this.quart, villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avisHaut: !this.avis, avis: this.avis || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents });
   }
   dire(t, ms = 2200) { this.mot = t; this.dessus(); clearTimeout(this.motFin); this.motFin = setTimeout(() => { this.mot = ''; if (this.v && !this.mort) this.dessus(); }, ms); }
   async annoncer(t, ms = 2300) { this.avis = t; this.dessus(); await attendre(ms * (vite ? .6 : 1)); this.avis = ''; }
@@ -153,7 +153,7 @@ export class Table {
     const gens = this.places.map((_, j) => j).filter(j => this.places[j].genre === 'joueur'), pris = [];
     const montrer = () => {
       const j = gens[pris.length]; this.sieges.hidden = false;
-      this.sieges.innerHTML = `<div class="demande">${badge(j, 58)}<b>${echappe(this.places[j].nom)}</b><p>Touche ta place autour de l’iPad.</p></div>` + [0, 1, 2, 3].map(c => { const q = pris.indexOf(c); return `<button data-cote="${c}" class="cote c${c}" style="--j:${JOUEUR[j]}" ${q < 0 ? '' : 'disabled'} aria-label="${['En bas', 'À gauche', 'En haut', 'À droite'][c]}">${q < 0 ? '' : badge(gens[q], 50)}</button>`; }).join('');
+      this.sieges.innerHTML = `<div class="demande">${badge(j, 58)}<b>${echappe(this.places[j].nom)}</b><p>Touche ta place autour de l’iPad.</p></div>` + [0, 1, 2, 3].map(c => { const q = pris.indexOf(c); return `<button data-cote="${c}" class="cote c${c}" style="--j:${JOUEUR[j]}" ${q < 0 ? '' : 'disabled'} aria-label="${['En bas', 'À gauche', 'En haut', 'À droite'][c]}">${q < 0 ? `<span style="color:${j === 2 ? '#1c1d21' : '#fff'}">Ici</span>` : badge(gens[q], 50)}</button>`; }).join('');
     };
     this.sieges.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; reveiller(); jouerSon('choix'); pris.push(+b.dataset.cote); if (pris.length < gens.length) return montrer();

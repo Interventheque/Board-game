@@ -93,10 +93,12 @@ export function interfaceTable(v, places, g, o) {
   if (o.choix && o.bulle) {
     const [i, k] = o.choix, c = cases(i, k), m = c[c.length >> 1], [x, yy] = versEcran(g, m[0], m[1]), q = o.quart ?? 0, w = Math.max(188, 30 + Math.max(...o.bulle.map(t => t.length)) * 7.4), loin = 54;
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][q], demiX = q % 2 ? 30 : w / 2, demiY = q % 2 ? w / 2 : 30;
-    const px = Math.max(demiX + 84, Math.min(g.W - demiX - 84, x + dx * loin)), py = Math.max(demiY + 112, Math.min(g.H - demiY - 84, yy + dy * loin));
+    // Du côté de la voie où la bulle tient sans la cacher.
+    const coin = sens => [Math.max(demiX + 30, Math.min(g.W - demiX - 30, x + dx * loin * sens)), Math.max(demiY + 112, Math.min(g.H - demiY - 84, yy + dy * loin * sens))];
+    const ecart = ([u, v]) => Math.abs(u - x) * Math.abs(dx) + Math.abs(v - yy) * Math.abs(dy), [px, py] = ecart(coin(1)) >= loin - 1 ? coin(1) : [coin(1), coin(-1)].sort((u, v) => ecart(v) - ecart(u))[0];
     s += `<g transform="translate(${px} ${py}) rotate(${q * 90})">${ombre(-w / 2, -29, w, 58, 12)}<rect x="${-w / 2}" y="-29" width="${w}" height="58" rx="12" fill="#fffaf0" stroke="${OR}" stroke-width="2.5"/>${texte(0, -5, o.bulle[0], 18, '#2b1d16')}${texte(0, 16, o.bulle[1], 14.5, '#6a4b32', 700)}</g>`;
   }
-  if (o.avis) { const w = 60 + o.avis.length * 11; s += `<g transform="translate(${g.W / 2} ${g.H * .46})">${ombre(-w / 2, -32, w, 64, 16)}<rect x="${-w / 2}" y="-32" width="${w}" height="64" rx="16" fill="url(#pan)" stroke="${OR}" stroke-width="3"/>${texte(0, 9, o.avis, 26, '#fbf1d9', 800)}</g>`; }
+  if (o.avis) { const w = 60 + o.avis.length * 11; s += `<g transform="translate(${g.W / 2} ${o.avisHaut ? y + ch + 62 : g.H * .46})">${ombre(-w / 2, -32, w, 64, 16)}<rect x="${-w / 2}" y="-32" width="${w}" height="64" rx="16" fill="url(#pan)" stroke="${OR}" stroke-width="3"/>${texte(0, 9, o.avis, 26, '#fbf1d9', 800)}</g>`; }
   const c = tour >= 0 ? JOUEUR[tour] : '#1d5f5b';
   return s + `<rect x="5" y="5" width="${g.W - 10}" height="${g.H - 10}" fill="none" stroke="${c}" stroke-width="10"/><rect x="11" y="11" width="${g.W - 22}" height="${g.H - 22}" fill="none" stroke="${OR}" stroke-width="2.2"/>`;
 }
