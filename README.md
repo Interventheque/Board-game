@@ -50,7 +50,8 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `fonts/`, `css/fonts.css` : les polices, sous licence SIL OFL.
 - `bataille-navale/` : Bataille navale. Sons mixés par `tools/bataille-navale/sons.py` à partir d'enregistrements CC0 de Kenney, d'OpenGameArt (paquet npm `game-sound-effects`) et du SFX Kit de Wyzowl ; les vagues sont celles de Conquête.
 - `douze/` : Douze, quatre piles communes à monter de 1 à 12 et une pile à vider, de 1 à 4 avec ou sans robots (`rules.js`, `bot.js`, `layout.js` : les places à l'écran, `app.js`, `sound.js`). Chaque main est sur le téléphone de la personne (`table.js`, `phone.js`), ou sur l'iPad à son tour quand on joue sans téléphone. `server/relay.js` ne remet une main qu'au téléphone de sa joueuse ou de son joueur. Le bruit de carte est celui de Mémoire.
-- `js/cards.js`, `css/cards.css` : les cartes de papier de Douze et de Sept.
+- `quatre/` : Quatre, des cartes de quatre couleurs à poser avant les autres, de 1 à 4 avec ou sans robots, en quatre versions : classique, règles maison, mortelle et équipes (`rules.js` : toutes les versions, `bot.js`, `layout.js`, `look.js` : le dessin des cartes, `words.js`, `app.js` : l'iPad, `phone.js` : la main sur le téléphone). Les téléphones et le bruit de carte sont ceux de Douze. `carte.webp` et `icone.png` : `tools/quatre/banc-art.html`.
+- `js/cards.js`, `css/cards.css` : les cartes de papier de Douze, de Sept et de Quatre.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 
 ## Sources de la carte
