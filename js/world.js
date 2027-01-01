@@ -61,7 +61,7 @@ const LOOKS = {
     pieces: {
       soldat: { w: 360, h: 264, cx: 1.6, cz: 16.5, span: 61.2, rows: 6, size: 57.6, half: 6 },
       bateau: { w: 280, h: 272, cx: 1, cz: 13.5, span: 52, rows: 5, bow: 17.5, size: 46 },
-      catapulte: { w: 260, h: 244, cx: 0, cz: 15.8, span: 46, rows: 4, size: 41, reach: 4, height: 32.5 },
+      catapulte: { w: 260, h: 290, cx: -1, cz: 19.8, span: 46, rows: 4, size: 41, reach: 5, height: 37.5 },
       galere: { w: 320, h: 300, cx: 1, cz: 14, span: 54, rows: 4, size: 50, reach: 12.2, height: 24 },
     },
     symbols: ['Fantassin', 'Cavalier', 'Trébuchet', 'Joker'], machines: 'un trébuchet ou un navire-tour', routes: 'un passage sur l’eau', walls: ' Les montagnes et les deux grands fleuves ne se traversent pas ailleurs.',

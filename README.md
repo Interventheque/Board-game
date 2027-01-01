@@ -22,7 +22,7 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/recordings.js` : les sons enregistrés, tous CC0. Épées : [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas. Catapulte : montage de sons de [Kenney](https://kenney.nl) et du SFX Kit de Wyzowl.
 - `js/maps.js`, `js/china/`, `img/china/` : les deux cartes du jeu, et celle des Trois Royaumes.
 - `js/world.js` : l'aspect de chaque carte. Les couleurs des camps, les écussons, les noms et les pièces se changent ici.
-- `tools/figurines_china.py` : dessine les pièces des Trois Royaumes. `tools/turned.mjs` : place les noms quand la carte est tournée.
+- `tools/dynastie/` : sculpte les pièces de la carte Dynastie avec Blender (`run.sh`, puis `sheets.py`). `tools/figurines_china.py` : les montagnes. `tools/turned.mjs` : place les noms quand la carte est tournée.
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/online.js` : le jeu en ligne côté iPad (créer, rejoindre, revenir). Caché quand il n'y a pas de serveur, comme sur GitHub Pages.
 - `server/room.js` : une partie en ligne, avec les places, les coups permis et ce que chacun peut voir.

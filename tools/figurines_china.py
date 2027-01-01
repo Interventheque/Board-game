@@ -1,4 +1,4 @@
-# The pieces of the Three Kingdoms map, made with the sculpting tools of figurines.py.
+# The first pieces of the Three Kingdoms map, replaced by those of tools/dynastie; still used for the mountains.
 #   python3 tools/figurines_china.py folder soldat|bateau|catapulte|galere   sheets for the game, as in figurines.py
 #   python3 tools/figurines_china.py folder chefs                            the three leaders, for the menu
 #   python3 tools/figurines_china.py folder monts                            the mountains of the map
