@@ -5,7 +5,7 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   // Writes sw.js and version.json, the list of files kept on the iPad to play without Internet.
-  "build": { "command": "node tools/offline/build.mjs && node tools/trains-horsligne.mjs", "watch_dir": ["css", "fonts", "img", "js", "block-s", "corridor", "quatre-en-ligne", "pivot", "crokinole", "memoire", "dessine", "devine-le-mot", "bataille-navale", "tools/offline"] },
+  "build": { "command": "node tools/offline/build.mjs && node tools/trains-horsligne.mjs", "watch_dir": ["css", "fonts", "img", "js", "block-s", "corridor", "quatre-en-ligne", "pivot", "crokinole", "memoire", "dessine", "devine-le-mot", "imposteur", "bataille-navale", "tools/offline"] },
   // The address board-game.<account>.workers.dev stays on after every deployment.
   "workers_dev": true,
   // Everything in this folder is public except what .assetsignore lists.

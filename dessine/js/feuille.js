@@ -56,6 +56,6 @@ export function feuille(toile, rond, change = () => {}) {
     vider() { actif = null; traits = []; stylo = false; mesurer(); change(); },   // une nouvelle feuille
     effacer() { fermer(true); if (!traits.length || traits.at(-1).tous) return; traits = [{ tous: traits, couleur: PAPIER, points: [[0, 0, 0]] }]; tout(); change(); },
     annuler() { fermer(true); const t = traits.pop(); if (!t) return; if (t.tous) traits = t.tous; tout(); change(); },
-    annulable: () => traits.length > 0, image: () => toile.toDataURL('image/png'),
+    annulable: () => traits.length > 0,
   };
 }
