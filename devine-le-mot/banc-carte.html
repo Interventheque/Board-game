@@ -5,7 +5,7 @@ const src = await (await fetch('/js/glass.js')).text(), { body, shaded } = await
 const W = 1200, H = 900, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d'); g.fillStyle = '#1b232c'; g.fillRect(0, 0, W, H); document.body.append(c);
 // A speech bubble: a rounded box and its tail, one piece of glass. side: where the tail points, -1 left, 1 right. up: the tail is above.
 function bubble(w, h, colour, { side = -1, up = false, r = h * .32, tail = h * .26 } = {}) {
-  const u = Math.max(90, h * .36) / 76, T = h + tail, A = [w * (side < 0 ? .2 : .8), T - 2], B = [w * (side < 0 ? .24 : .58), h - r * .55], C = [w * (side < 0 ? .42 : .76), h - r * .55];
+  const u = Math.max(90, h * .36) / 76, T = h + tail, A = [w * (side < 0 ? .2 : .8), T - 2], B = [w * (side < 0 ? .22 : .52), h - r * .55], C = [w * (side < 0 ? .48 : .78), h - r * .55];
   const box = (x, y) => { const p = Math.min(x, w - x), q = Math.min(y, h - y); return p < r && q < r ? r - Math.hypot(r - p, r - q) : Math.min(p, q); };
   const edge = (a, b, x, y) => ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
   const s = Math.sign(edge(A, B, ...C)), tri = (x, y) => Math.min(s * edge(A, B, x, y), s * edge(C, A, x, y), s * edge(B, C, x, y)) ;
