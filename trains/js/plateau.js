@@ -98,7 +98,11 @@ export function interfaceTable(v, places, g, o) {
     const ecart = ([u, v]) => Math.abs(u - x) * Math.abs(dx) + Math.abs(v - yy) * Math.abs(dy), [px, py] = ecart(coin(1)) >= loin - 1 ? coin(1) : [coin(1), coin(-1)].sort((u, v) => ecart(v) - ecart(u))[0];
     s += `<g transform="translate(${px} ${py}) rotate(${q * 90})">${ombre(-w / 2, -29, w, 58, 12)}<rect x="${-w / 2}" y="-29" width="${w}" height="58" rx="12" fill="#fffaf0" stroke="${OR}" stroke-width="2.5"/>${texte(0, -5, o.bulle[0], 18, '#2b1d16')}${texte(0, 16, o.bulle[1], 14.5, '#6a4b32', 700)}</g>`;
   }
-  if (o.avis) { const w = 60 + o.avis.length * 11; s += `<g transform="translate(${g.W / 2} ${o.avisHaut ? y + ch + 62 : g.H * .46})">${ombre(-w / 2, -32, w, 64, 16)}<rect x="${-w / 2}" y="-32" width="${w}" height="64" rx="16" fill="url(#pan)" stroke="${OR}" stroke-width="3"/>${texte(0, 9, o.avis, 26, '#fbf1d9', 800)}</g>`; }
+  if (o.avis) {
+    // Pendant le choix des trajets, tout le monde regarde la carte : le mot se met au nord, où il ne cache aucune ville.
+    const T = o.avisHaut ? 20 : 26, w = 2.2 * T + o.avis.length * T * .43, m = T * 1.15;
+    s += `<g transform="translate(${g.W * (o.avisHaut ? .62 : .5)} ${o.avisHaut ? y + ch + 36 : g.H * .46})">${ombre(-w / 2, -m, w, 2 * m, 14)}<rect x="${-w / 2}" y="${-m}" width="${w}" height="${2 * m}" rx="14" fill="url(#pan)" stroke="${OR}" stroke-width="3"/>${texte(0, T * .34, o.avis, T, '#fbf1d9', 800)}</g>`;
+  }
   const c = tour >= 0 ? JOUEUR[tour] : '#1d5f5b';
   return s + `<rect x="5" y="5" width="${g.W - 10}" height="${g.H - 10}" fill="none" stroke="${c}" stroke-width="10"/><rect x="11" y="11" width="${g.W - 22}" height="${g.H - 22}" fill="none" stroke="${OR}" stroke-width="2.2"/>`;
 }

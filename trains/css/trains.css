@@ -27,7 +27,7 @@ input { font: 700 20px var(--police); color: var(--encre); background: #fffdf6; 
 .qui li > div { flex: 1; display: grid; gap: 8px; }
 .seg { display: flex; border: 1.5px solid #c99a3c; border-radius: 10px; overflow: hidden; } .seg button { flex: 1 1 auto; border: 0; border-radius: 0; font-size: 16px; padding: 6px 4px; min-height: 44px; background: none; } .seg button + button { border-left: 1px solid #c99a3c66; } .seg [aria-pressed=true] { background: var(--vin); color: #fff3d6; }
 .resume { margin-top: 12px; font-weight: 700; } .bas { margin-top: 18px; }
-.code-champ { display: flex; gap: 8px; margin-top: 8px; } .code-champ input { text-transform: uppercase; }
+.code-champ { display: flex; gap: 8px; margin-top: 8px; } .code-champ input { text-transform: uppercase; } .code-champ input { flex: 1; min-width: 0; } .code-champ button { flex: none; }
 .nom { display: grid; gap: 8px; margin-top: 18px; } .nom label { font-weight: 800; } .place { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
 
 /* ---------- boîtes */
