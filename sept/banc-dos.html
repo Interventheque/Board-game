@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>banc</title><link rel="stylesheet" href="../css/fonts.css"><link rel="stylesheet" href="../css/cards.css">
+<style>body{margin:0;overflow:hidden}#a{position:fixed;left:0;top:0;width:1400px;height:900px}#a>*{position:absolute}.t{font:800 34px/1 "Alegreya Sans";color:#f3ead6;text-align:center;transform:translateX(-50%)}
+.card.essai .field{overflow:hidden;box-shadow:none}.card.essai .field svg{width:100%;height:100%;grid-area:1/1}.card.essai .field{place-content:stretch;justify-items:stretch}.card.essai .field::after{content:"";position:absolute;inset:0;background:var(--grain);border-radius:inherit}</style><div id="a" class="felt"></div>
+<script type="module">
+import { back } from '../js/cards.js'; import { tryBack } from '../js/dos-essais.js';
+const q = new URLSearchParams(location.search), g = q.get('g') ?? 'sept', a = document.getElementById('a');
+const html = (k, w) => k === '0' ? back(g, { w }) : tryBack(g, k, { w }), pile = (k, w, l = 9) => { const h = l * 1.5 * w / 130, d = document.createElement('div'); d.innerHTML = html(k, w); const c = d.firstChild; c.style.transform = `translateY(${-h}px)`; c.style.boxShadow = [...Array.from({ length: l }, (_, i) => `0 ${(i + 1) * 1.5 * w / 130}px 0 ${i % 2 ? '#a99d82' : '#e9dfc9'}`), `0 ${h + w * .04}px ${w * .05}px #000a`, `${w * .03}px ${h + w * .09}px ${w * .16}px #0009`].join(','); return d; };
+['0', 'A', 'B', 'C'].forEach((k, i) => { const x = 185 + i * 343, put = (e, X, Y) => { e.style.left = X + 'px'; e.style.top = Y + 'px'; a.append(e); };
+  put(pile(k, 290), x - 145, 110); put(Object.assign(document.createElement('div'), { className: 't', textContent: k === '0' ? 'Today' : k }), x, 34);
+  put(pile(k, 110, 6), x - 130, 640); const d = document.createElement('div'); d.innerHTML = html(k, 62); put(d, x + 30, 690); });
+</script>
