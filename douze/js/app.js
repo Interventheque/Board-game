@@ -86,7 +86,7 @@ function toast(text) {
 }
 
 // ---- Cards on their way. The sound begins with the movement, and its loudest moment falls when the card touches the table.
-const FLY = 260;
+const FLY = 210;   // the recording lasts about as long, from its first rustle to the card touching the table
 // Where a thing is, in the space of the stage.
 function where(el) { const b = board.getBoundingClientRect(), r = el.getBoundingClientRect(), angle = plan.spots?.[+(el.closest('.spot') ? [...parts].find(([, p]) => p.el === el.closest('.spot'))[0].slice(4) : -1)]?.angle ?? 0; return { x: (r.left + r.width / 2 - b.left) / plan.k, y: (r.top + r.height / 2 - b.top) / plan.k, w: (Math.abs(angle) === 90 ? r.height : r.width) / plan.k, angle }; }
 // A hand that is on a phone, or a robot's: its cards come from the player's edge of the iPad.
@@ -151,7 +151,10 @@ function done() { busy = false; show = null; draw(); publish(); const t = next; 
 async function robots() {
   if (!s || s.over || !me().bot || busy || joining || dlg.open) return; const g = run, n = s.n, all = people() === 0;
   await wait(all ? 200 : 620); if (g !== run || n !== s.n || busy || dlg.open || joining || s.over || !me().bot) return;
-  const m = botMove(s, me().bot); if (m.pass) return skip(); m.from ? play(m.from, m.pile) : discard(m.i, m.row);
+  const m = botMove(s, me().bot); if (m.pass) return skip();
+  // The card it takes from the table is shown before it leaves.
+  if (m.from && m.from.k !== 'hand') { pick = m.from; draw(); await wait(all ? 80 : 260); if (g !== run || n !== s.n || busy || dlg.open || joining) { pick = null; return; } }
+  m.from ? play(m.from, m.pile) : discard(m.i, m.row);
 }
 function skip() { if (busy || !R.pass(s)) return; pick = null; s.due = !s.over; save(); if (s.over) { draw(); publish(); return finish(); } begins(run); }
 
@@ -199,6 +202,7 @@ function took(side, i, c) {
   if (!human() || !away(s.turn) || key(s.turn) !== side || joining || dlg.open || c === undefined || me().hand[i] !== c) { table.repeat(side); return; }
   pick = chosen('hand', i) ? null : { k: 'hand', i }; draw(); publish();
 }
+const both = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
 const missing = () => s.players.filter((p, who) => away(who) && !table?.has(key(who)));
 // Someone whose phone went out cannot play: after a moment, the codes come back.
 function watch() {
@@ -213,7 +217,7 @@ function join() {
     const at = { bas: [box.width / 2, box.height - gap], haut: [box.width / 2, gap], gauche: [gap, box.height / 2], droite: [box.width - gap, box.height / 2] }[side];
     return `<div class="code" style="${style(p.colour)};left:${at[0] - w / 2}px;top:${at[1] - h / 2}px;width:${w}px;height:${h}px;transform:rotate(${a}deg)">${here ? '<div class="done">✓</div>' : table.code(key(who)) || '<div class="done">…</div>'}<div><b>${esc(p.name)}</b><p>${here ? 'Votre téléphone est prêt.' : 'Visez ce code avec l’appareil photo de votre téléphone.'}</p></div></div>`;
   }).join('');
-  sheet.innerHTML = `${codes}<div class="middle"><p>${!table.on ? 'Connexion à Internet…' : late.length ? `On attend ${late.map(p => esc(p.name)).join(' et ')}.` : 'Tout le monde est là.'}</p>${!late.length ? '<button class="go" data-join="go">Continuer</button>' : ''}<button data-join="pass">Jouer sans téléphone</button></div>`;
+  sheet.innerHTML = `${codes}<div class="middle"><p>${!table.on ? 'Connexion à Internet…' : late.length ? `On attend ${both(late.map(p => esc(p.name)))}.` : 'Tout le monde est là.'}</p>${!late.length ? '<button class="go" data-join="go">Continuer</button>' : ''}<button data-join="pass">Jouer sans téléphone</button></div>`;
 }
 function joined() { joining = false; sheet.hidden = true; sheet.innerHTML = ''; draw(); publish(); s.fresh ? opening() : robots(); }
 sheet.addEventListener('click', e => { const d = e.target.closest('button')?.dataset.join; if (d === 'go') joined(); if (d === 'pass') { s.phones = false; save(); start(); } });
@@ -287,7 +291,7 @@ function finish() {
 
 // The screen stays on during a game. Without phones, a hand is hidden again when the iPad is put aside.
 let lamp = null; async function awake() { try { if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen') ?? null; } catch {} }
-document.addEventListener('visibilitychange', () => { if (!s) return; if (!document.hidden) return awake(); if (!s.phones && people() > 1 && !busy) { seen = false; pick = null; draw(); } });
+document.addEventListener('visibilitychange', () => { if (!s) return; if (!document.hidden) return awake(); if (!s.phones && people() > 1) { seen = false; pick = null; draw(); } });
 let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!s) return; draw(); if (joining) join(); }, 120); });
 
 offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });

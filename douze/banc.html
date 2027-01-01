@@ -50,6 +50,7 @@ async function go() {
     press(d.querySelector(m.from ? `[data-t=pile][data-i="${m.pile}"]` : `[data-t=row][data-i="${m.row}"]`)); played++;
     await until(() => { const x = state(); return !x || x.n !== s.n; }, `coup ${JSON.stringify(m)}`); out();
   }
+  if (q.has('toast')) { const d = doc(ipad); [...d.querySelectorAll('.picked')].forEach(press); await nap(50); d.querySelector('[data-t=pile]').click(); if (q.get('toast') === 'non') { const s = state(), i = s.players[s.turn].stock.at(-1); press(d.querySelector('[data-t=stock]')); d.querySelectorAll('[data-t=pile]')[q.get('pile') ?? 3].click(); } note = 'mot affiché'; return out(); }
   // Each phone received its own hand only: what it got names its own player, never another.
   let secrets = 0; for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (s.players.find(x => `tel${SIDES.indexOf(x.side)}` === ws.id).name !== m.m.name) trouble(`${ws.id} a reçu la main de ${m.m.name}`); }
   await nap(900); note = `${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; out();
