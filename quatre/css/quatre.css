@@ -1,10 +1,9 @@
 /* The cards: the whole face has the colour, with a border of bare paper around it. */
 .q .field { inset: .062em; border-radius: .05em; display: block; overflow: hidden; color: var(--on); background: var(--grain), linear-gradient(150deg, color-mix(in srgb, var(--c) 90%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 86%, #000)); box-shadow: inset 0 0 0 max(1px, .012em) #0002; }
-.q .field > * { position: absolute; left: 50%; top: 50%; translate: -50% -50%; } .q .field b { font-size: .8em; line-height: 1; letter-spacing: -.045em; font-weight: 800; } .q.two .field b { font-size: .56em; }
+.q .field > * { position: absolute; left: 50%; top: 50%; translate: -50% -50%; } .q .field b { font-size: .8em; line-height: 1; letter-spacing: -.045em; font-weight: 800; } .q.two .field b { font-size: .6em; }
 .q .field b.u::after { content: ''; position: absolute; left: 20%; right: 18%; bottom: -.01em; height: .07em; background: currentColor; }
-.q .field .sign { width: .58em; height: .58em; } .q .field .four { width: .62em; height: .62em; } .q .field > .shape { width: .74em; height: .74em; opacity: .24; }
-.q .plus { background: var(--c); border-radius: .2em; padding: 0 .1em .04em; font-size: .36em !important; }
-.q .k { left: .105em; top: .085em; display: grid; justify-items: center; gap: .018em; color: var(--on); } .q .k + .k { left: auto; top: auto; right: .105em; bottom: .085em; rotate: 180deg; }
-.q .k i { font: 800 .215em/.84 "Alegreya Sans", sans-serif; display: block; min-width: .62em; text-align: center; position: relative; } .q.two .k i { letter-spacing: -.05em; } .q .k i.u::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: -.1em; height: .07em; background: currentColor; }
-.q .k svg { display: block; } .q .k .shape { width: .105em; height: .105em; } .q .k .sign, .q .k .four { width: .8em; height: .8em; }
+.q .field .sign { width: .62em; height: .62em; } .q .field .four { width: .64em; } .q.two .field .four { width: .58em; } .q .field > .shape { width: .74em; height: .74em; opacity: .24; }
+.q .k { left: .105em; top: .085em; display: grid; justify-items: center; gap: .03em; color: var(--on); } .q .k + .k { left: auto; top: auto; right: .105em; bottom: .085em; rotate: 180deg; }
+.q .k i { font: 800 .23em/.84 "Alegreya Sans", sans-serif; display: block; min-width: .62em; text-align: center; position: relative; } .q.two .k i { letter-spacing: -.05em; } .q .k i.u::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: -.1em; height: .07em; background: currentColor; }
+.q .k svg { display: block; } .q .k .shape { width: .135em; height: .135em; } .q .k .sign, .q .k .four { width: 1em; height: 1em; }
 .q.back .field { background: var(--c); } .q.back .field svg { width: 100%; height: 100%; } .q.back .field::after { content: ''; position: absolute; inset: 0; left: 0; top: 0; translate: none; background: var(--grain); }
