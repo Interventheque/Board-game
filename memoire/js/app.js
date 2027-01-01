@@ -25,12 +25,12 @@ function ranger() {
 }
 const pose = (a, z = 0) => `perspective(${cote * 6}px) translateZ(${z}px) rotateY(${a}deg)`;
 function etaler() {
-  table.innerHTML = s.cartes.map((n, i) => `<button type="button" class="carte" data-i="${i}"><span class="ombre"></span><span class="corps"><span class="dos"></span><span class="face"><img src="img/${n}.webp" alt="" draggable="false"></span><i></i><i></i></span></button>`).join('');
+  table.innerHTML = s.cartes.map((n, i) => `<button type="button" class="carte" data-i="${i}"><span class="ombre"></span><span class="corps"><span class="dos"></span><span class="face"><img src="img/${n}.webp" alt="" draggable="false"></span></span></button>`).join('');
   ranger(); s.cartes.forEach((_, i) => montrer(i)); dessiner();
 }
 const corps = i => table.children[i].querySelector('.corps');
 function montrer(i) {
-  const b = table.children[i], vue = s.ouvertes.includes(i), prise = s.prises[i] !== -1; b.classList.toggle('prise', prise); b.disabled = prise; corps(i).style.transform = pose(vue ? 180 : 0);
+  const b = table.children[i], vue = s.ouvertes.includes(i), prise = s.prises[i] !== -1; b.classList.toggle('prise', prise); b.classList.toggle('vue', vue); b.disabled = prise;
   b.setAttribute('aria-label', prise ? `Place ${i + 1}, vide` : vue ? `Carte ${i + 1}, ${IMAGES[s.cartes[i]]}` : `Carte ${i + 1}, cachée`);
 }
 function dessiner() {
@@ -41,12 +41,14 @@ function dessiner() {
 // ---- Les mouvements
 const DUREE = 460;   // du toucher jusqu'à ce que la carte retombe sur la table
 function retourner(i, vers, fort = 1) {
-  const e = corps(i), b = table.children[i], de = 180 - vers; e.style.transform = pose(vers); bruit(calme ? 60 : DUREE, fort); if (calme) return attendre(80);
-  b.classList.add('leve'); const z = cote * .55;
-  b.querySelector('.ombre').animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${cote * .05}px, ${cote * .14}px) scale(.94)`, opacity: .5, offset: .45 }, { transform: 'none', opacity: 1 }], { duration: DUREE, easing: 'ease-in-out' });
+  const e = corps(i), b = table.children[i], [dos, face] = e.children, sens = vers ? 1 : -1, demi = .48; bruit(calme ? 60 : DUREE, fort); if (calme) return attendre(80);
+  b.classList.add('leve'); const z = cote * .55, T = { duration: DUREE };
+  b.querySelector('.ombre').animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${cote * .05}px, ${cote * .14}px) scale(.94)`, opacity: .5, offset: .45 }, { transform: 'none', opacity: 1 }], { ...T, easing: 'ease-in-out' });
+  // L'image change quand la carte est debout, donc invisible. Pas de « preserve-3d » : le moteur de Safari y perdait les cartes.
+  for (const [x, o] of [[dos, vers ? 1 : 0], [face, vers ? 0 : 1]]) x.animate([{ opacity: o }, { opacity: o, offset: demi }, { opacity: 1 - o, offset: demi }, { opacity: 1 - o }], T);
   // Elle se lève, pivote, puis tombe de plus en plus vite et s'écrase à peine en touchant la table.
-  const a = e.animate([{ transform: pose(de), easing: 'cubic-bezier(.3,0,.6,1)' }, { transform: pose(de + (vers - de) * .55, z), offset: .48, easing: 'cubic-bezier(.3,.1,.8,.7)' }, { transform: pose(vers) }], DUREE);
-  return a.finished.catch(() => {}).then(() => { b.classList.remove('leve'); e.animate([{ scale: 1 }, { scale: .965 }, { scale: 1 }], { duration: 130, easing: 'ease-out' }); });
+  const a = e.animate([{ transform: pose(0), easing: 'cubic-bezier(.3,0,.8,.8)' }, { transform: pose(90 * sens, z), offset: demi }, { transform: pose(-90 * sens, z), offset: demi, easing: 'cubic-bezier(.3,.2,.8,.7)' }, { transform: pose(0) }], T);
+  return a.finished.catch(() => {}).then(() => { b.classList.remove('leve'); e.animate([{ transform: 'none' }, { transform: 'scale(.965)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' }); });
 }
 function ramasser(places, j) {   // la paire glisse jusqu'au joueur
   glisser(); const but = barre.querySelector(`[data-j="${j}"]`).getBoundingClientRect();
@@ -67,7 +69,7 @@ async function toucher(i) {
   occupe = true; const t = retourner(i, 180); montrer(i); await t; if (moi !== tour) return;
   const j = s.tour, bon = paire(s); await attendre(bon ? 380 : 1150); if (moi !== tour) return;
   if (bon) { places.forEach(k => table.children[k].classList.add('bon')); await attendre(260); if (moi !== tour) return; await ramasser(places, j); }
-  else { await Promise.all(places.map((k, q) => attendre(q * 90).then(() => moi === tour && retourner(k, 0, .7)))); }
+  else { await Promise.all(places.map((k, q) => attendre(q * 90).then(() => { if (moi !== tour) return; const t = retourner(k, 0, .7); table.children[k].classList.remove('vue'); return t; }))); }
   if (moi !== tour) return; s = suite(s); garder(); places.forEach(montrer); dessiner(); occupe = false;
   if (bon) barre.querySelector(`[data-j="${j}"] b`).animate([{ scale: 1 }, { scale: 1.5 }, { scale: 1 }], 320);
   if (finie(s)) { await attendre(450); if (moi === tour) fin(); }
@@ -113,6 +115,6 @@ function fin() {
 
 if (!s) s = nouvelle(24, 2);
 for (let i = 0; i < 24; i++) new Image().src = `img/${i}.webp`;   // les images sont prêtes avant la première carte
-addEventListener('resize', () => { ranger(); s.cartes.forEach((_, i) => { corps(i).style.transform = pose(s.ouvertes.includes(i) ? 180 : 0); }); });
+addEventListener('resize', ranger);
 etaler(); debut();
 offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });
