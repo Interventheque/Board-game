@@ -21,7 +21,7 @@ localStorage.setItem('quatre-options', JSON.stringify({ seats: [0, 1, 2, 3].map(
 const H = innerHeight - 40, k = Math.min(+q.get('k') || 1, (H - 24) / h, (innerWidth - (mode === 'phones' ? 480 : 24)) / w), ipad = frame('ipad', 'banc-page.html', 14, 14, w, h, k);
 let played = 0, note = '', rounds = 0; const did = {}; window.out = () => { if ($('out')) $('out').textContent = `${note} · ${played} gestes · ${JSON.stringify(did)} · ${issues.length ? 'ERREURS\n' + issues.slice(0, 6).join('\n') : 'aucune erreur'}`; };
 const count = k => { did[k] = (did[k] ?? 0) + 1; }, doc = f => f.contentDocument, until = async (f, what, ms = 15000) => { for (let t = 0; t < ms; t += 20) { let v; try { v = f(); } catch {} if (v) return v; await nap(20); } trouble(`attente : ${what}`); throw new Error(what); };
-const press = el => { if (!el) { trouble('bouton absent'); throw 0; } el.click(); };
+const press = (el, what = '') => { if (!el) throw new Error(`bouton absent ${what}`); el.click(); };
 const state = () => JSON.parse(localStorage.getItem('quatre-partie')), phones = {}, phone = (s, who) => phones[SIDES.indexOf(s.players[who].side)];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 async function go() {
@@ -59,9 +59,9 @@ async function go() {
     else { const see = d.querySelector('[data-t=see]'); if (see) { if (stop === 'see') { note = 'see'; return out(); } press(see); await nap(20); } if (!same([...d.querySelectorAll('[data-t=hand]')].map(b => +b.dataset.i).sort((a, b) => a - b), [...pl.hand].sort((a, b) => a - b))) { await nap(25); stuck(s); continue; } }
     if (stop === 'due' && s.due || stop === 'drawn' && s.drawn !== null || stop === 'last' && s.last && !s.last.said || +q.get('carte') === pl.hand.length) { note = stop; return out(); }
     const card = id => s.phones ? f.querySelector(`[data-id="${id}"]`) : d.querySelector(`[data-t=hand][data-i="${id}"]`);
-    if (Math.random() < .15) { const bad = pl.hand.find(id => !R.may(s, s.turn, id)); if (bad !== undefined) { press(card(bad)); await nap(60); count('refus'); if (state().n !== s.n) trouble('carte refusée jouée'); if (stop === 'refus') { note = 'refus'; return out(); } } }
-    if (m.play !== undefined) { press(card(m.play)); const ask = R.asks(R.table(s), pl.hand, m.play); if (ask) { await until(() => root.querySelector('.ask'), 'choix'); if (stop === ask) { note = ask; return out(); } const sel = { colour: s.phones ? `[data-colour="${m.colour}"]` : `[data-t=colour][data-i="${m.colour}"]`, other: s.phones ? `[data-other="${m.other}"]` : `[data-t=other][data-i="${m.other}"]` }[ask]; press(root.querySelector(sel)); count(ask); } }
-    else if (m.keep) { press(root.querySelector(s.phones ? '[data-do=keep]' : '[data-t=keep]')); count('keep'); } else { press(s.phones && Math.random() < .5 ? f.querySelector('[data-do=draw]') : d.querySelector('[data-t=deck]')); count('draw'); }
+    if (Math.random() < .15) { const bad = pl.hand.find(id => !R.may(s, s.turn, id)); if (bad !== undefined) { press(card(bad), `mauvaise ${bad}`); await nap(60); count('refus'); if (state().n !== s.n) trouble('carte refusée jouée'); if (stop === 'refus') { note = 'refus'; return out(); } } }
+    if (m.play !== undefined) { press(card(m.play), `carte ${m.play}`); const ask = R.asks(R.table(s), pl.hand, m.play); if (ask) { await until(() => root.querySelector('.ask'), 'choix'); if (stop === ask) { note = ask; return out(); } const sel = { colour: s.phones ? `[data-colour="${m.colour}"]` : `[data-t=colour][data-i="${m.colour}"]`, other: s.phones ? `[data-other="${m.other}"]` : `[data-t=other][data-i="${m.other}"]` }[ask]; press(root.querySelector(sel), sel); count(ask); } }
+    else if (m.keep) { press(root.querySelector(s.phones ? '[data-do=keep]' : '[data-t=keep]')); count('keep'); } else { press(s.phones && Math.random() < .5 ? f.querySelector('[data-do=draw]') : d.querySelector('[data-t=deck]'), 'piger'); count('draw'); }
 let went = false; for (let t = 0; t < 1200 && !went; t += 20) { await nap(20); const x = state(); went = !x || x.n !== s.n; } if (went) { played++; out(); } else { count('reprise'); stuck(s); }   // a phone waits for the iPad's answer before it takes another touch
   }
   if (q.has('perte')) {
