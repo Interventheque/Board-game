@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Banc solo</title>
+<style>body{margin:0;background:#333;font:14px sans-serif;color:#fff}nav{display:flex;gap:6px;padding:4px;height:34px;box-sizing:border-box}#z{position:relative}iframe{border:0;transform-origin:0 0;background:#000}</style>
+<nav><button data-a="pas">Un coup</button><button data-a="auto">Jouer sans arrêt</button><button data-a="moitie">Préparer sans confirmer</button><button data-a="coupe">Couper le réseau</button><button data-a="remet">Remettre le réseau</button><button data-a="recharge">Recharger</button><button data-a="tour">Tourner l’iPad</button><span id="s"></span></nav><div id="z"><iframe id="f"></iframe></div>
+<script type="module">
+import { decider } from './trains/js/robots.js'; import * as P from './trains/js/plateau.js';
+const q = new URLSearchParams(location.search), f = document.getElementById('f'); let W = +(q.get('w') ?? 1194), H = +(q.get('h') ?? 834), auto = false, hors = [];
+const placer = () => { f.width = W; f.height = H; f.style.transform = `scale(${Math.min(1, (innerHeight - 36) / H, innerWidth / W)})`; }; placer(); addEventListener('resize', placer); f.src = 'trains/';
+f.onload = () => { f.contentWindow.navigator.serviceWorker.addEventListener('message', e => { if (e.data.t === 'essai') { hors.push(e.data); dire(`réseau coupé : ${hors.length} demandes, ${hors.filter(x => !x.r).map(x => x.u).join(' ') || 'toutes servies'}`); } }); };
+const dire = t => { document.getElementById('s').textContent = t; }, $ = s => f.contentDocument.querySelector(s), att = ms => new Promise(r => setTimeout(r, ms)), jusque = async (g, t = 90000) => { const a = Date.now(); while (!g()) { if (Date.now() - a > t) throw Error('attente ' + g); await att(40); } };
+const T = () => f.contentWindow.trains, tap = (x, y) => { const w = f.contentWindow; for (const k of ['pointerdown', 'pointerup']) T().plan.dispatchEvent(new w.PointerEvent(k, { bubbles: true, clientX: x, clientY: y, isPrimary: true, pointerType: 'touch', width: 10, height: 10 })); };
+async function pas(oui = true) {
+  const t = T(); await jusque(() => !t.occupe && !t.file.length && (t.v.phase !== 'jeu' || t.v.tour === 0)); const v = t.v; if (v.phase === 'fin') return false; const a = decider(v, 0, 'difficile', Math.random), seq = t.coups; if (auto) dire(`coup ${v.coups} ${JSON.stringify(a)}`);
+  if (a.type === 'garder') { for (const x of a.trajets) if (!t.panneau.garde.has(x)) $(`[data-a=cocher][data-t="${x}"]`).click(); if (oui) $('[data-a=garder]').click(); }
+  else if (a.type === 'offre') { $('[data-a=offre]').click(); if (oui) $('[data-a=offreOui]').click(); }
+  else if (a.type === 'passer') $('[data-a=passer]').click();
+  else if (a.type === 'piger') { const D = P.disposition(t.g, false), r = a.k < 0 ? D.paquet : D.cartes[a.k]; tap(r.x + 30, r.y + 30); if (oui) { await att(60); tap(r.x + 30, r.y + 30); } }
+  else { const c = P.cases(a.i, a.k), m = c[c.length >> 1]; tap(...P.versEcran(t.g, m[0], m[1])); const n = t.panneau.paiements().findIndex(p => p.q === a.q && p.l === a.l); if (n >= 0) $(`[data-a=paiement][data-n="${n}"]`).click(); if (oui) $('[data-a=construire]').click(); }
+  if (oui) await jusque(() => t.coups !== seq); return true;
+}
+document.querySelector('nav').onclick = async e => { const a = e.target.dataset.a; try {
+  if (a === 'pas') await pas(); if (a === 'moitie') await pas(false); if (a === 'auto') { auto = !auto; while (auto && await pas()); }
+  if (a === 'coupe') { await caches.open('essai-coupe'); hors = []; dire('réseau coupé'); } if (a === 'remet') { await caches.delete('essai-coupe'); dire('réseau remis'); } if (a === 'recharge') { auto = false; f.contentWindow.location.reload(); }
+  if (a === 'tour') { [W, H] = [H, W]; placer(); } } catch (x) { dire('ERREUR ' + x.message); } };
+</script>

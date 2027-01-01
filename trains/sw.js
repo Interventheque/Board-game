@@ -94,6 +94,7 @@ self.addEventListener('message', e => {
   if (e.data?.t === 'verifier') e.waitUntil(copier().then(() => dire({ t: 'pret', version: VERSION }), () => dire({ t: 'manque' })));
 });
 self.addEventListener('fetch', e => {
+  e.respondWith((async () => { const coupe = await caches.has('essai-coupe'), u = new URL(e.request.url), page = e.request.mode === 'navigate' && u.pathname === RACINE.pathname, r = await (await caches.open(NOM)).match(page ? ICI : u.origin + u.pathname); if (coupe) dire({ t: 'essai', u: u.pathname, r: !!r }); return r ?? (coupe ? Response.error() : fetch(e.request)); })()); return;   // ESSAI
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== RACINE.origin) return;
   const page = e.request.mode === 'navigate' && [ICI, ICI + 'index.html'].includes(u.origin + u.pathname), cle = page ? ICI : u.origin + u.pathname;
   if (!page && (e.request.mode === 'navigate' || !CONNUS.has(cle))) return;   // le serveur de jeu et le reste du site passent tout droit
