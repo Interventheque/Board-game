@@ -1,5 +1,6 @@
 <!DOCTYPE html><meta charset=utf-8><title>Banc</title><body style="margin:0;background:#111;color:#eee;font:14px monospace"><div id=log></div><script type="module">
 import * as R from './js/regles.js';
+for(const r of await navigator.serviceWorker?.getRegistrations?.()??[])await r.unregister();for(const k of await caches.keys())await caches.delete(k);
 const q=new URLSearchParams(location.search),log=t=>{const d=document.createElement('div');d.textContent=t;document.getElementById('log').append(d)};
 const G=(n,h=1)=>['Jay','Léa','Tom','Zoé','Max','Ève'].slice(0,n).map((nom,i)=>({nom,robot:i>=h}));
 function etat(n,mains,o={}){const s=R.nouvelle(n,200,0);s.phase=o.phase??'jeu';s.manche=3;s.tour=o.tour??0;s.premier=0;s.scores=[86,64,112,97,45,130].slice(0,n);s.mains=s.mains=Array.from({length:n},(_,i)=>({nombres:[],bonus:[],coeur:false,etat:'jeu',...mains[i]}));s.taches=o.taches??[];
