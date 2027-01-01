@@ -28,7 +28,7 @@ function draw() {
   tel.style.cssText = style(v.colour); name.innerHTML = esc(v.name);
   const html1 = on ? controls(v) : ''; play.hidden = !on; if (html1 !== panel) play.innerHTML = panel = html1;
   const may = on && v.may, good = i => v.good?.includes(i);
-  const has = v.bid ? `<span class="has">${v.from ? `<span>${esc(v.from)} :</span>` : ''}${bid(v.bid, v.by)}<span>${v.all === undefined ? `Vous en avez ${v.have}.` : `Il y en a ${v.all}.`}</span></span>` : '';
+  const has = v.bid ? `<span class="has">${v.from ? `<span>${v.from === v.name ? 'Votre mise' : esc(v.from)} :</span>` : ''}${bid(v.bid, v.by)}<span>${v.all === undefined ? `Vous en avez ${v.have}.` : `Il y en a ${v.all}.`}</span></span>` : '';
   note.innerHTML = trouble || rolling ? '' : may && keep.length ? `Vous montrez ${much(keep.length)}, et vous ${hidden(v) - keep.length > 1 ? `relancez les ${hidden(v) - keep.length} autres` : 'relancez l’autre'}.`
     : `${has}${v.last ? '<span class="try">Dernier dé : sans joker, et on garde le même chiffre.</span>' : may ? '<span class="try">Pour relancer, touchez les dés à montrer.</span>' : v.first && (on || !v.bid) ? '<span class="try">L’étoile compte pour tous les chiffres.</span>' : ''}`;
   const at = spots(v.dice.length);   // measured last, once the rest has its height
