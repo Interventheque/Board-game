@@ -1,6 +1,6 @@
 {
   "name": "Trains du Canada", "short_name": "Trains", "lang": "fr", "id": "./",
-  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
+  "start_url": "./", "scope": "../", "display": "standalone", "orientation": "any",
   "background_color": "#17514f", "theme_color": "#17514f",
   "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]
 }

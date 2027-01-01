@@ -19,4 +19,29 @@ test('each game of the list has its page and its picture, and everything they as
     for (const [, path] of read(`${id}/index.html`).matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(new URL(path, `https://x/${id}/`).pathname.slice(1) in files, `${id}: ${path}`);
   }
 });
-<<<<<<< HEAD
+test('the home page shows the games, and the way to each is kept', () => {
+  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', '4 en ligne', 'Crokinole', 'Mémoire', 'Bataille navale', 'Conquête', 'Trains du Canada']);
+  for (const g of ALL) { assert.ok(g.picture in files, g.picture); assert.ok(g.id === 'trains' || g.page in files, g.page); }
+});
+test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
+test('the other game, the server and the tools stay out', () => assert.ok(!Object.keys(files).some(p => /^(trains|server|tools|tests|docs)\//.test(p))));
+test('the worker is complete', () => { new Function(worker); assert.ok(worker.includes(version) && !/__[A-Z]+__/.test(worker)); });
+// An icon added to the Home Screen opens the home page and keeps every game inside it, full screen: its scope is the folder of start_url.
+test('one Home Screen icon covers the home page and every game', () => {
+  const m = JSON.parse(read('manifest.json')), at = 'https://x/manifest.json', start = new URL(m.start_url, at), scope = new URL(m.scope ?? '.', start).href;
+  assert.equal(start.href, 'https://x/'); assert.ok(['fullscreen', 'standalone'].includes(m.display));
+  for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
+});
+// Each game can also have an icon of its own: it opens on the menu of the game, and the way back to the home page stays full screen.
+test('the icon of each game opens that game, with its own name and picture', () => {
+  const seen = new Set();
+  for (const g of ALL) {
+    const html = read(g.page.endsWith('/') ? `${g.page}index.html` : g.page), at = new URL(g.page, 'https://x/'), link = rel => new URL(new RegExp(`rel="${rel}" href="([^"]+)"`).exec(html)[1], at), path = u => u.pathname.slice(1), from = link('manifest');
+    const m = JSON.parse(read(path(from))), icon = new URL(m.icons[0].src, from).href;
+    assert.equal(new URL(m.start_url, from).href, at.href, g.id); assert.ok(['fullscreen', 'standalone'].includes(m.display), g.id);
+    assert.equal(link('apple-touch-icon').href, icon, g.id); assert.ok(html.includes(`name="apple-mobile-web-app-title" content="${g.name}"`) && html.includes('name="apple-mobile-web-app-capable" content="yes"'), g.id);
+    assert.ok(!seen.has(icon) && !seen.has(m.name), g.id); seen.add(icon); seen.add(m.name);
+    assert.equal(new URL(m.scope, from).href, 'https://x/', g.id);
+    if (g.id !== 'trains') { assert.ok(path(from) in files && path(new URL(icon)) in files, g.id); }
+  }
+});
