@@ -36,6 +36,7 @@ test('every map: 33 provinces in one piece, its drawings, 22 armies of bonuses, 
 });
 test('a game without a map is Roman, and the borders are those of its own map', () => {
   assert.equal(G.newGame(seeded(1)).map, 'rome'); assert.equal(G.newGame(seeded(1), { map: 'constructor' }).map, 'rome'); assert.equal(G.newGame(seeded(1), { map: 'china' }).map, 'china');
+  assert.equal(G.newGame(seeded(1), { map: 'china-2' }).map, 'china-2'); assert.deepEqual(MAPS['china-2'].NEIGHBOURS, MAPS.china.NEIGHBOURS);
   const old = dealt(1); delete old.map; assert.deepEqual(G.neighbours(old), MAPS.rome.NEIGHBOURS);
   const of = (id, name) => MAPS[id].PROVINCES.findIndex(p => p.name === name), s = { ...board(), map: 'china', phase: 'attack', owner: Array(33).fill(0), armies: Array(33).fill(5) }, [han, chang, jiang, wu] = ['Hanzhong', 'Chang\'an', 'Jiangling', 'Wuling'].map(n => of('china', n));
   s.owner[chang] = s.owner[wu] = 1;

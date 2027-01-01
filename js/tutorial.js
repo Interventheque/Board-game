@@ -10,7 +10,7 @@ const id = name => PROVINCES.findIndex(p => p.name === name);
 export function view(token, box, armies, { lit = [], aim = [], over = '' } = {}, place = 'class="lesson"') {
   const at = Object.entries(armies).map(([name, [side, n]]) => { const p = PROVINCES[id(name)], [dx, dy] = labelAt(p); return `<text class="nm" x="${p.x + dx}" y="${p.y + dy}">${name}</text><g class="t" transform="translate(${p.x} ${p.y})">${token(side, n)}</g>`; }).join('');
   const line = (names, colour) => names.map(name => `<path d="${SHAPES[id(name)]}" fill="none" stroke="${colour}" stroke-width="2.4" stroke-linejoin="round"/>`).join('');
-  return `<svg ${place} viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${W.folder}relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${SHAPES.map(d => `<path class="p" d="${d}"/>`).join('')}${W.over}${line(lit, '#ffd75e')}${line(aim, '#fff')}${over}${at}</svg>`;
+  return `<svg ${place} viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${W.relief}" x="-50" width="500" height="300" preserveAspectRatio="none"/>${SHAPES.map(d => `<path class="p" d="${d}"/>`).join('')}${W.over}${line(lit, '#ffd75e')}${line(aim, '#fff')}${over}${at}</svg>`;
 }
 export const arrow = (a, b, bend = 8) => {
   const A = PROVINCES[id(a)], B = PROVINCES[id(b)], d = Math.hypot(B.x - A.x, B.y - A.y), u = [(B.x - A.x) / d, (B.y - A.y) / d];

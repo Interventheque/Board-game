@@ -145,7 +145,7 @@ dialog .maps button { position: relative; display: grid; padding: 0 14px 8px; te
 @media (max-height: 860px) { .maps i { height: 64px; } .maps { margin-bottom: 12px; } }
 .maps b { font: 700 20px Cinzel, Georgia, serif; } .maps span { font-weight: 500; color: var(--ink); } dialog .maps [aria-pressed=true] { border-color: var(--wine); box-shadow: 0 0 0 3px var(--wine); }
 .maps [aria-pressed=true]::after { content: '✓'; position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 50%; background: var(--wine); color: #fff; font: 800 18px/30px "Alegreya Sans", sans-serif; text-align: center; }
-dialog:has(.players) h2 { font-size: 25px; } dialog:has(.players) h3 { margin: 0 0 8px; } dialog:has(.players) .opts { margin: 0; } .more + h3, dialog .more + h3 { margin-top: 16px !important; }
+dialog:has(.players) h2 { font-size: 25px; } dialog:has(.players) h3 { margin: 0 0 8px; } dialog:has(.players) .opts { margin: 0; } .more + h3, dialog .more + h3 { margin-top: 16px !important; } dialog:has(.players) .opts + h3 { margin-top: 16px; }
 dialog .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; width: 100%; margin-bottom: 16px; padding: 8px 16px; text-align: left; } .resume span { font-weight: 500; font-size: 15px; }
 .players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .player { --edge: var(--red); border: 2px solid var(--edge); border-radius: 12px; background: var(--card); overflow: hidden; }

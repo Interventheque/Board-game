@@ -59,7 +59,7 @@ test('three robots of different levels finish, in both card games', () => {
   for (const cards of ['soldiers', 'sets']) for (let i = 0; i < 10; i++) game(i, { cards, sides: ['bot', 'bot', 'bot'], levels: ['easy', 'normal', 'hard'] }, [bot, bot, bot]);
 });
 test('on the Three Kingdoms map robots finish too, and each level beats the one below', () => {
-  for (const cards of ['soldiers', 'sets']) for (let i = 0; i < 10; i++) assert.equal(game(i, { map: 'china', cards, sides: ['bot', 'bot', i % 2 ? 'neutral' : 'bot'], levels: ['easy', 'normal', 'hard'] }, [bot, bot, bot]).map, 'china');
+  for (const cards of ['soldiers', 'sets']) for (let i = 0; i < 10; i++) assert.equal(game(i, { map: i % 2 ? 'china' : 'china-2', cards, sides: ['bot', 'bot', i % 4 > 1 ? 'neutral' : 'bot'], levels: ['easy', 'normal', 'hard'] }, [bot, bot, bot]).map, i % 2 ? 'china' : 'china-2');
   for (const [strong, weak] of [['normal', 'easy'], ['hard', 'normal']]) {
     let won = 0; const n = 2 * N;
     for (let i = 0; i < n; i++) { const me = i % 2, b = [at(weak), at(weak), at(weak)]; b[me] = at(strong); won += game(700 + i, { map: 'china', sides: ['bot', 'bot', 'neutral'] }, b).winner === me; }

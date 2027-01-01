@@ -1,7 +1,7 @@
 // Display and touch controls for one shared screen. Every move goes through
 // play() in rules.js; this file never changes the game state itself.
 import { setWorld, look as lookOf, W, REGIONS, PROVINCES, SEA, SHAPES, REGION_SHAPES, TURNED, SIGNS, TABLE_SIGNS, TINT, EDGE, PLAIN, ROBOTS, labelAt } from './world.js';
-import { MAPS, mapId } from './maps.js';
+import { MAPS, mapId, gameOf } from './maps.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
@@ -329,7 +329,7 @@ const token = (side, n) => {
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
 // The music of the map while a game is open; around a table, only the board plays it.
-const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? mapId(s.map) : null);
+const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? gameOf(s.map) : null);
 // The browser tab: the platform while one chooses, then the game being played.
 let choosing = true;
 function tab() {
@@ -340,7 +340,7 @@ function tab() {
 }
 // The screen follows the map of the game shown: its board, its colours and its words.
 function useWorld(id = s.map) {
-  document.body.dataset.map = mapId(id); tab();
+  document.body.dataset.map = gameOf(id); tab();
   if (!setWorld(id)) return;
   document.querySelector('.spqr').textContent = W.title;
   held = lookAt = facing = null; buildMap(); scene.prepare(); zoom.fitTo(W.view, W.table);
@@ -349,7 +349,7 @@ function buildMap() {
   const F = W.folder, grad = W.colours.map(([light, c, dark], i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`).join('');
   const label = (p, i) => `<text class="nm" id="n${i}" transform="translate(${p.x + labelAt(p)[0]} ${p.y + labelAt(p)[1]})">${p.name}</text>`;
   map.setAttribute('aria-label', W.aria);
-  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="${F}relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${W.under}`
+  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="${W.relief}" x="-50" width="500" height="300" preserveAspectRatio="none"/>${W.under}`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
     + `<g id="spill" pointer-events="none"></g><g pointer-events="none">${W.over}</g>`
@@ -1070,19 +1070,22 @@ function showStart() {
       seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
       kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
+  const north = (id, title, text) => `<button data-north="${id}" aria-pressed="${wish.map === id}"><b>${title}</b><span>${text}</span></button>`;
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
-  const board = id => `<button data-map="${id}" aria-pressed="${wish.map === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
+  const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2><div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
     <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    ${options && gameOf(wish.map) === 'china' ? `<h3>Le Nord de la Chine</h3><div class="opts">${north('china', 'Une grande région', 'Hebei : 8 provinces, +5')}${north('china-2', 'Deux régions', 'Youzhou +2 et Jizhou +3, 4 provinces chacune')}</div>` : ''}
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
     keepNames();
     const at = dlg.scrollTop;
-    if (d.map || d.cards || d.seat || d.level || d.do === 'options') {
-      if (d.map) wish.map = d.map;
+    if (d.map || d.north || d.cards || d.seat || d.level || d.do === 'options') {
+      if (d.map && gameOf(wish.map) !== d.map) wish.map = d.map === 'china' ? wish.north ?? d.map : d.map;
+      if (d.north) wish.map = wish.north = d.north;
       if (d.cards) wish.cards = d.cards;
       if (d.seat) wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k);
       if (d.level) wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l);
