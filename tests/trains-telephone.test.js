@@ -2,7 +2,7 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-const noeud = () => ({ innerHTML: '', setAttribute() {}, textContent: '', dataset: {}, style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} }, E: {}, addEventListener(t, f) { this.E[t] = f; }, querySelector: () => null, enfants: [], append(x) { this.enfants.push(x); x.parent = this; }, remove() { if (this.parent) this.parent.enfants = this.parent.enfants.filter(x => x !== this); } });
+const noeud = () => ({ innerHTML: '', setAttribute() {}, textContent: '', dataset: {}, style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} }, E: {}, addEventListener(t, f) { this.E[t] = f; }, querySelector: () => null, enfants: [], appendChild(x) { this.append(x); }, append(x) { this.enfants.push(x); x.parent = this; }, remove() { if (this.parent) this.parent.enfants = this.parent.enfants.filter(x => x !== this); } });
 const dlg = Object.assign(noeud(), { open: false, showModal() { this.open = true; }, close() { this.open = false; } }), F = {}, D = {};
 Object.assign(globalThis, { addEventListener: (t, f) => { F[t] = f; }, removeEventListener() {}, location: { search: '', origin: 'http://x', pathname: '/trains/' }, localStorage: { getItem: () => null, setItem() {} },
   document: { visibilityState: 'visible', body: noeud(), documentElement: noeud(), querySelector: () => null, getElementById: () => dlg, createElement: noeud, addEventListener: (t, f) => { D[t] = f; }, removeEventListener() {} } });

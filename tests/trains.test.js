@@ -142,3 +142,12 @@ test('un robot remplace un joueur, qui peut revenir', () => {
   S.relayer(x, t, null, null, r); assert.equal(x.places[t].relais, null); S.relayer(x, t, 'fin', 'facile', r); refuse(() => S.relayer(x, t, null, null, r), 'attendre');
   const cle = S.billet(x, 1 - t), vieux = x.places[1 - t].jeton, p = S.reprendre(x, cle); assert.equal(p.side, 1 - t); assert.equal(S.placeDe(x, vieux), -1); assert.equal(S.reprendre(x, cle), null);
 });
+test('deux voies collées : la bulle offre les deux, sans jamais les couvrir', async () => {
+  const P = await import('../trains/js/plateau.js'), G = await import('../trains/js/regles.js'), paires = G.LIAISONS.flatMap((l, i) => l.c.length > 1 && l.c[0] !== l.c[1] ? [i] : []); assert.equal(paires.length, 9);
+  for (const [W, H] of [[1366, 1024], [1366, 954], [1180, 820], [1080, 740], [1024, 698], [890, 650]]) for (const i of paires) for (let q = 0; q < 4; q++) {
+    const g = P.geometrie(W, H), b = P.placeDeux(g, i, q), ou = `${G.NOM[G.LIAISONS[i].a]} ${q} ${W}x${H}`, vus = new Set();
+    assert.ok(b.libre, ou); for (const k of [0, 1]) for (const [x, y] of P.cases(i, k)) assert.equal(P.toucheeDeux(g, i, q, ...P.versEcran(g, x, y)), null, ou);
+    for (const u of [-70, 70]) { const a = q * Math.PI / 2; vus.add(P.toucheeDeux(g, i, q, b.x + u * Math.cos(a), b.y + u * Math.sin(a))); } assert.deepEqual([...vus].sort(), [0, 1], ou);
+  }
+  const s = G.nouvelle(2, Math.random), i = paires[0]; s.phase = 'jeu'; assert.ok(P.deuxVoies(s, i)); s.voie[i][0] = 1; assert.ok(!P.deuxVoies(s, i)); assert.ok(!P.deuxVoies(s, 0) || paires.includes(0));
+});

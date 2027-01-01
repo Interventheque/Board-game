@@ -10,6 +10,7 @@ import { teindre } from './teinte.js';
 import { ouvrir, fermer, ouverte, montrerRegles, MESSAGES, FERMER } from './aide.js';
 import { adresse, eveille } from './liaison.js';
 import { qr } from '../../js/qr.js';
+import { offered, enter } from '../../js/fullscreen.js';
 
 const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches, NIVEAU = { facile: 'facile', moyen: 'moyen', difficile: 'difficile' };
 // Un seul rythme pour tout : TEMPS est le temps d'un wagon. Une carte en prend trois, une annonce une douzaine.
@@ -27,8 +28,12 @@ export class Table {
     let bas = null;
     this.plan.addEventListener('pointerdown', e => { reveiller(); eveille(); bas = e.isPrimary && !(e.pointerType === 'touch' && Math.max(e.width, e.height) > 80) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
     this.plan.addEventListener('pointerup', e => { if (!bas || Math.hypot(e.clientX - bas.x, e.clientY - bas.y) > 16 || performance.now() - bas.t > 800 || e.target.closest('.sieges')) return; bas = null; this.toucher(...this.point(e)); });
+    // Plein écran : Safari le permet seulement pendant un vrai clic, qui suit le toucher.
+    this.plan.addEventListener('click', e => { if (!this.solo && this.v && !ouverte() && offered() && this.dansPlein(...this.point(e))) enter(); });
     this.mesurer();
   }
+  dansPlein(x, y) { const r = P.disposition(this.g, false).plein; return x > r.x - 3 && x < r.x + r.w + 3 && y > r.y - 5 && y < r.y + r.h + 5; }
+  pleinChange() { if (this.v && !this.mort) this.dessus(); }
   detruire() { removeEventListener('resize', this.taille); this.mort = true; enPartie(false); }
   mesurer() {
     const [W, H] = this.cadre();
@@ -70,7 +75,7 @@ export class Table {
     const v = this.v, p = v.phase === 'jeu' ? this.places[v.tour] : null, moi = this.personne(v.tour);
     const mot = this.mot || (v.phase === 'choix' ? '' : !p ? '' : !moi ? '' : this.absents[v.tour] ? 'Téléphone absent : touchez ici' : v.pige ? 'Encore une carte' : v.J[v.tour].no ? 'Choisissez vos trajets sur votre téléphone' : this.carte !== null ? 'Touchez-la encore pour la prendre' : this.choix ? '' : this.coups < 60 && v.coups < v.nb * 3 ? 'À vous : touchez une carte ou une voie' : 'À vous');
     const villes = this.choix ? [G.LIAISONS[this.choix[0]].a, G.LIAISONS[this.choix[0]].b] : [];
-    this.haut.innerHTML = (this.trajet ? P.lignes(this.g, [this.trajet]) : '') + P.gares(this.g, this.quart, this.trajet ? [this.trajet.a, this.trajet.b] : villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avisHaut: !this.avis, avis: this.avis || this.note || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents, ouvert: this.ouvert, longue: this.longue }); this.placer();
+    this.haut.innerHTML = (this.trajet ? P.lignes(this.g, [this.trajet]) : '') + P.gares(this.g, this.quart, this.trajet ? [this.trajet.a, this.trajet.b] : villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avisHaut: !this.avis, avis: this.avis || this.note || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents, ouvert: this.ouvert, longue: this.longue, plein: offered() }); this.placer();
   }
   dire(t, ms = 2200) { this.mot = t; this.dessus(); clearTimeout(this.motFin); this.motFin = setTimeout(() => { this.mot = ''; if (this.v && !this.mort) this.dessus(); }, ms); }
   async annoncer(t, ms = TEMPS * 14) { this.avis = t; this.dessus(); await this.pause(ms * (vite ? .6 : 1)); this.avis = ''; }
@@ -233,13 +238,22 @@ export class Table {
     if (ouverte() || !this.v) return;
     const dans = (r, m = 5) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m, v = this.v, D = P.disposition(this.g, this.cotes.includes(2));
     if (dans(D.menu)) return this.menu();
-    if (dans(D.tourner)) { this.fixe = ((this.fixe ?? this.quart) + 1) % 4; this.orienter(); this.tout(); return this.dire('Les noms restent tournés comme ça. Menu : suivre le joueur', 2800); }
+    if (offered() && this.dansPlein(x, y)) return;   // le clic s'en occupe
+    if (dans(offered() ? D.tournerCourt : D.tourner, offered() ? 3 : 5)) { this.fixe = ((this.fixe ?? this.quart) + 1) % 4; this.orienter(); this.tout(); return this.dire('Les noms restent tournés comme ça. Menu : suivre le joueur', 2800); }
     if (this.occupe || this.file.length) return this.passer();
     if (v.phase === 'fin') return this.resultat();
+    if (this.toucherBulle(x, y)) return;
     const l = R.touchee(this.g, this.pos, x, y); if (l >= 0) return this.ouvrirBillet(l);
     const j = this.places.findIndex((_, k) => { const c = D.cotes[this.cotes[k]], t = c.r % 180 !== 0; return Math.abs(x - c.x) < (t ? 62 : D.pl / 2) && Math.abs(y - c.y) < (t ? D.pl / 2 : 62); });
     if (j >= 0) return this.absents[j] || this.places[j].relais ? this.joueurs() : this.ouvrirBillet(j);
     this.agir(x, y, v, D, dans);
+  }
+  // Dans la bulle des deux voies collées : prendre l'autre voie. Le reste de la bulle cache la carte et ne fait rien.
+  toucherBulle(x, y) {
+    const [i, k] = this.choix ?? [-1], v = this.v; if (i < 0 || !this.personne(v.tour) || !this.enLigne || !P.deuxVoies(v, i)) return false;
+    const z = P.toucheeDeux(this.g, i, this.quart, x, y); if (z === null) return false;
+    if (z >= 0 && z !== k) { this.choix = [i, z]; jouerSon('touche'); this.tout(); this.liaison.dire({ t: 'touche', i, k: z }); }
+    return true;
   }
   // Le joueur dont c'est le tour touche une carte, le paquet, les trajets ou une voie.
   agir(x, y, v, D, dans) {
