@@ -90,6 +90,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 /* Map */
 .p { fill: transparent; stroke: #fff3cf; stroke-width: .75; stroke-linejoin: round; stroke-opacity: .85; cursor: pointer; }
 .dimmed .p { fill: #140c06; fill-opacity: .42; }
+.dimmed .p.near { fill-opacity: .12; }
 .dimmed .p.sel, .dimmed .p.hit { fill: transparent; }
 .p.hit { stroke: #fff; stroke-width: 1.8; stroke-opacity: 1; animation: pulse 1.3s ease-in-out infinite alternate; }
 .p.sel { stroke: #ffd75e; stroke-width: 2.6; stroke-opacity: 1; }
@@ -304,6 +305,12 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 .throws { display: grid; gap: 8px; } .throws > div { display: flex; justify-content: center; gap: 9px; } .throws i { width: 42px; height: 42px; border-radius: 9px; font: 800 25px/42px "Alegreya Sans", Optima, sans-serif; text-align: center; } .throws .wins { box-shadow: 0 0 0 3px var(--gold); } .throws .lose, .throws .idle { opacity: .5; }
 .count1 { display: flex; align-items: center; justify-content: center; gap: 24px; } .count1 b { font: 700 64px/1 Cinzel, Georgia, serif; color: var(--gold); min-width: 92px; } .count1 button { width: 62px; height: 62px; padding: 0; border-radius: 50%; font-size: 30px; }
 .stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; width: 290px; max-height: 34vh; overflow: auto; text-align: left; } .stops li { display: flex; align-items: center; gap: 11px; font-size: 18px; } .stops i, .stops svg { flex: none; width: 30px; height: 30px; } .stops i { border-radius: 50%; border: 2px solid var(--gold); font: 800 16px/26px "Alegreya Sans", sans-serif; text-align: center; } .stops b { flex: 1; } .stops span { font-size: 16px; opacity: .85; }
+.mid.low { align-content: end; gap: 16px; }
+/* The slider: a wide track, a mark for each army, and a knob that carries the number. */
+.pick { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 10px; align-items: center; width: 100%; max-width: 560px; } .pick button { width: 52px; height: 52px; padding: 0; border-radius: 50%; font-size: 26px; }
+.slide { position: relative; height: 76px; touch-action: none; cursor: grab; -webkit-touch-callout: none; } .slide > * { position: absolute; pointer-events: none; }
+.slide .rail { inset: 20px 0; border-radius: 18px; background: #0007; border: 2px solid #c79a3f; } .slide .fill { left: 4px; top: 24px; bottom: 24px; border-radius: 14px; background: var(--side); } .slide .tick { top: 34px; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: #fff8; }
+.slide b { top: 6px; width: 64px; height: 64px; margin-left: -32px; border: 3px solid #fff3d6; border-radius: 50%; background: var(--gold); color: #3b0b0d; font-size: 32px; line-height: 58px; text-align: center; box-shadow: 0 4px 8px #0008; } .slide:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 20px; }
 .foot { display: grid; gap: 12px; } .small { display: flex; gap: 10px; width: 100%; } .small button { flex: 1 1 0; min-height: 52px; padding: 6px; font-size: 17px; } #pad .small [aria-pressed=true] { background: var(--gold); color: #3b0b0d; }
 .large { min-height: 70px; font-size: 23px; border-radius: 12px; } #pad .link { background: none; border: 0; justify-self: center; font-weight: 500; font-size: 17px; text-decoration: underline; text-underline-offset: 4px; }
 #hold:not([hidden]) { flex: none; position: relative; display: grid; gap: 12px; border-top: 1px solid #fff3; padding-top: 14px; }

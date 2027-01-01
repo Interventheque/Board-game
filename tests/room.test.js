@@ -102,7 +102,7 @@ test('around a table the board has a key, holds no seat, cannot play and sees no
 
 test('what a phone shows on the board keeps only known fields and real provinces', () => {
   assert.deepEqual(R.aim({ at: 4, from: 2, to: 99, amount: 3, text: '<b>', plan: { start: 2, path: [5, 'x', -1], running: 1 } }),
-    { t: 'vise', at: 4, from: 2, to: null, amount: 3, plan: { start: 2, path: [5, 0, 0], taken: 0, running: false } });
+    { t: 'vise', at: 4, from: 2, to: null, amount: 3, given: false, plan: { start: 2, path: [5, 0, 0], taken: 0, running: false } });
   assert.equal(R.aim({}).plan, null);
 });
 
