@@ -52,8 +52,10 @@ function dessiner() {
     const e = $(`espace${i}`), tour = i === s.tour && s.gagnant === null, reste = p.murs - (tour && prevu?.type === 'mur' ? 1 : 0);
     e.className = `espace ${tour ? 'tour' : ''}`; e.style.cssText = `--c:${COULEURS[i]};--s:${SOMBRES[i]}`;
     const un = cote ? `<svg viewBox="0 0 174 20">${latte(COULEURS[i])}</svg>` : `<svg viewBox="0 0 20 174"><g transform="translate(20 0) rotate(90)">${latte(COULEURS[i])}</g></svg>`;
-    e.innerHTML = `<div class="mots"><h2><i></i><u>${esc(nom(i))}</u></h2><p ${tour ? 'aria-live="polite"' : ''}>${esc(consigne(i))}</p>${tour && coince && !prevu ? '<button data-passe>Passer</button>' : ''}</div>
-      <div class="murs" role="img" aria-label="${p.murs} murs">${Array.from({ length: MURS[2] }, (_, k) => k < reste ? un : un.replace('<svg', '<svg class="pris"')).join('')}</div>`;
+    // Les lattes restent les mêmes éléments : Safari perd le doigt quand ce qu'il touche est remplacé pendant le geste.
+    const forme = `${cote}`; if (e.dataset.forme !== forme) { e.dataset.forme = forme; e.innerHTML = `<div class="mots"></div><div class="murs" role="img">${un.repeat(MURS[2])}</div>`; }
+    e.firstChild.innerHTML = `<h2><i></i><u>${esc(nom(i))}</u></h2><p ${tour ? 'aria-live="polite"' : ''}>${esc(consigne(i))}</p>${tour && coince && !prevu ? '<button data-passe>Passer</button>' : ''}`;
+    e.lastChild.setAttribute('aria-label', `${p.murs} murs`); [...e.lastChild.children].forEach((x, k) => x.classList.toggle('pris', k >= reste));
   });
   const b = $('boutons'); b.hidden = !prevu; if (!prevu) return;
   // Les boutons ronds se placent à côté du coup prévu, vers le milieu du plateau, sans le cacher.
