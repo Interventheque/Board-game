@@ -26,7 +26,7 @@ export class Telephone {
   constructor(racine, quitter) {
     Object.assign(this, { racine, quitter, v: null, moi: -1, places: [], voie: null, carte: null, trajets: false, garde: new Set(), tenu: null, message: '', enLigne: false, envoi: false, pigees: [], offreVue: false });
     this.penche = new Inclinaison(() => this.incline());
-    racine.className = 'telephone';
+    racine.innerHTML = ''; racine.className = 'telephone';   // « Connexion… » s'en va : les parties de l'écran s'ajoutent, elles ne remplacent rien
     racine.onclick = e => { const b = e.target.closest('[data-a]'); if (b?.dataset.a !== 'incliner' && this.penche.etat === 'demander' && this.penche.permis && this.penche.actif) this.penche.permission(); if (b && !b.disabled) this.action(b.dataset); };
     // Le secret (main et trajets) se voit quand on relève le téléphone, ou le doigt posé sur le bouton. Tout le reste le recache.
     racine.addEventListener('pointerdown', e => { const b = e.target.closest('.tenir'); if (b) this.montrerSecret(b); }); racine.addEventListener('contextmenu', e => e.preventDefault()); racine.addEventListener('touchstart', e => { if (e.target.closest('.tenir')) e.preventDefault(); }, { passive: false });   // pas de menu, de sélection ni de vibration sous le doigt

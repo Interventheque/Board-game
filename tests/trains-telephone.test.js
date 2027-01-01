@@ -22,6 +22,9 @@ function table(nb, graine, tenus = [0]) {
   const tenir = quoi => racine.E.pointerdown({ target: { closest: () => ({ dataset: { quoi } }) } });
   return { salle, tel, r, racine, dits, ecran, secret, tenir, faire, qui: () => side };
 }
+test('téléphone : « Connexion… » quitte l’écran quand le jeu s’ouvre', () => {
+  const racine = noeud(); racine.innerHTML = '<p class="connexion">Connexion…</p>'; new Telephone(racine, () => {}); assert.equal(racine.innerHTML, '');
+});
 test('téléphone : les trajets restent cachés pendant toute la partie, sauf le doigt sur le bouton', () => {
   const vus = new Set();
   for (let g = 0; g < 6; g++) {
