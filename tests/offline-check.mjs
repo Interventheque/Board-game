@@ -10,12 +10,12 @@ import { extname, join } from 'node:path';
 import { ALL, GAMES } from '../js/games.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2], repo = new URL('../', import.meta.url).pathname, site = mkdtempSync(join(tmpdir(), 'conquete-'));
-for (const f of ['index.html', 'conquete.html', 'conquete.json', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
+for (const f of ['index.html', 'conquete.html', 'conquete.json', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', 'trains', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
 const publish = () => execFileSync('node', [join(site, 'tools/offline/build.mjs')]);
 publish();
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
-let mode = 'up', asked = [], stuck = [];
+let noTrains = true, mode = 'up', asked = [], stuck = [];
 const server = createServer((q, r) => {
   const path = new URL(q.url, 'http://x').pathname;
   if (mode === 'cut') return q.socket.destroy();
@@ -23,7 +23,7 @@ const server = createServer((q, r) => {
   asked.push(path);
   if (path === '/api/etat') return r.writeHead(200, { 'content-type': 'application/json' }).end('{"online":true}');
   if (path === '/conquete.html') return r.writeHead(307, { location: '/conquete' + new URL(q.url, 'http://x').search }).end();   // as Cloudflare does
-  if (path.startsWith('/trains/')) return r.writeHead(200, { 'content-type': 'text/html' }).end('<title>Trains</title>');
+  if (noTrains && path.startsWith('/trains/')) return r.writeHead(404).end();
   try { const f = path === '/conquete' ? 'conquete.html' : path.endsWith('/') ? path + 'index.html' : path, d = readFileSync(join(site, f)); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'text/plain', 'cache-control': 'public, max-age=0, must-revalidate' }).end(d); } catch { r.writeHead(404).end(); }
 }).listen(0);
 await new Promise(ok => server.once('listening', ok));
@@ -37,10 +37,10 @@ const reopen = async () => { await page.close(); page = await context.newPage();
 const shot = name => pictures && page.screenshot({ path: join(pictures, name) });
 const step = text => console.log('ok  ' + text);
 
-await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('nav a').count(), ALL.length); await page.waitForFunction(() => document.querySelector('#kept').textContent.includes('Prêt')); await shot('accueil.png'); step('the home page keeps every game');
+await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('nav a').count(), ALL.length); await kept('sauf les trains'); step('the home page says so when the trains could not be kept');
+noTrains = false; await page.reload(); await kept('✓ Prêt'); assert.equal(await page.evaluate(() => localStorage.getItem('trains-pret')), 'oui'); await shot('accueil.png'); step('the home page keeps every game, the trains too');
 await page.goto(base); if (!await page.$('.players')) await page.click('#dlg button:last-of-type'); await page.waitForSelector('.players');
 await kept('Prêt'); await page.waitForSelector('[data-do=table]'); await shot('en-ligne.png'); step('first opening: the whole game is kept');
-await page.goto(home.replace('?', 'trains/?')); assert.equal(await page.title(), 'Trains'); step('trains/ goes straight to the site');
 asked = []; await reopen(); await page.waitForSelector('[data-do=table]'); assert.ok(!asked.some(p => /^\/(js|img|css|fonts)\//.test(p)), asked.join()); step('same version: opened from the copy');
 
 for (const how of ['cut', 'hang']) {
@@ -57,7 +57,8 @@ for (const id of ['rome', 'china']) {
   assert.ok(await page.evaluate(async () => (await Promise.all(['700 20px Cinzel', '500 20px "Alegreya Sans"', '400 20px "Kaushan Script"'].map(f => document.fonts.load(f)))).every(l => l.length && l[0].status === 'loaded')));
   await shot(`partie-${id}.png`); step(`${id}: a game against two robots starts without network`);
 }
-await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('[data-game=trains][href]').count(), 0); await shot('accueil-coupe.png'); await page.click('[data-game=conquete]'); await page.waitForSelector('.players'); await page.click('.home'); await page.waitForSelector('nav a'); step('without network: home, Conquête and back');
+await page.goto(home); await page.waitForSelector('nav a'); await kept('✓ Prêt'); await shot('accueil-coupe.png'); await page.click('[data-game=conquete]'); await page.waitForSelector('.players'); await page.click('.home'); await page.waitForSelector('nav a'); step('without network: home, Conquête and back');
+await page.click('[data-game=trains]'); await page.click('[data-mode=solo]'); await page.click('[data-a=solo]'); await page.waitForSelector('[data-a=menu]'); await page.waitForTimeout(800); await shot('trains.png'); assert.equal(await page.evaluate(async () => (await caches.keys()).filter(n => n.startsWith('trains-')).length), 1); step('the trains, never opened with network before: a solo game starts without it');
 for (const g of GAMES) {
   await page.goto(home.replace('?', `${g.id}/?`)); assert.equal(await page.title(), g.name); await page.waitForSelector('dialog[open] :is([data-do=new], [data-do=jouer])');
   await page.click(':is([data-do=new], [data-do=jouer])'); await page.waitForTimeout(600); await shot(`${g.id}.png`); step(`${g.name}: a game starts without network`);

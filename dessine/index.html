@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Dessine et devine</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dessine et devine">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b232c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icone.png">
+<link rel="apple-touch-icon" href="img/icone.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/board.css">
+<link rel="stylesheet" href="css/dessine.css">
+</head>
+<body>
+<main id="jeu">
+  <section id="feuille" aria-label="Feuille à dessin"><canvas id="toile"></canvas><div id="rond" hidden></div></section>
+  <section id="panneau" aria-label="Outils"></section>
+  <div id="reste" aria-hidden="true"><i></i></div>
+</main>
+<dialog id="fenetre"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
