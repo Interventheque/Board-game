@@ -63,7 +63,13 @@ const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 's
 let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, music = false, muted = [], busy = false, marched = '', inAir = null;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; music = o?.music === true; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
 setMuted(muted);
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, music, muted, wish, typed, places, quarter, turning, defence, hints, taught })); } catch {} };
+// halt: a campaign stops by itself when few armies are left. Off unless someone asks for it: on the iPad of the table for everyone (tableHalt), then on each phone for its own player.
+let halt = false, tableHalt = false;
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); halt = o?.halt === true; tableHalt = o?.tableHalt === true; } catch {}
+const lowest = n => halt ? Math.max(2, Math.min(5, n - 1)) : 2;
+function setHalt(on) { halt = on; if (plan && !plan.running) { plan.floor = lowest(s.armies[plan.start]); draw(false); } keepOptions(); }
+const sendPace = () => net.send({ t: 'allure', v: motion, d: defence, c: halt });
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, music, muted, wish, typed, places, quarter, turning, defence, hints, taught, halt, tableHalt })); } catch {} };
 function setLoud(value) {
   loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
 }
@@ -170,7 +176,7 @@ function settle(result, fight) {
 const planEnd = (way = plan) => way.path.at(-1) ?? way.start;
 const planNext = (way = plan) => way.running ? [] : G.targets({ ...s, owner: s.owner.map((o, p) => way.path.includes(p) ? s.turn : o) }, planEnd(way));
 function planCampaign() {
-  const first = to; plan = { start: from, path: first === null ? [] : [first], leave: 1, floor: Math.max(2, Math.min(5, s.armies[from] - 1)), running: false, stopping: false };
+  const first = to; plan = { start: from, path: first === null ? [] : [first], leave: 1, floor: lowest(s.armies[from]), running: false, stopping: false };
   to = battle = null; note = ''; draw();
 }
 // With a target chosen, touching a province beyond it goes on from there: the way becomes a campaign by itself.
@@ -280,9 +286,9 @@ const NET = {
     : `<h2>Pas encore</h2><p>Le téléphone de ${esc(who(side))} semble encore connecté. Fermez le jeu dessus, ou réessayez dans une minute.</p><div class="row"><button class="gold" data-do="close">Fermer</button></div>`); },
   seat: (side, picture) => picture ? showSeat(side, picture) : dlg.open && dlg.querySelector(`.seat[data-side="${side}"]`) && dlg.close(),
   places: done => { dlg.close(); askPlaces(done); },
-  present: () => { if (s && net.robots[net.side] && plan) { endPlan(); plan = null; } if (isBoard()) net.send({ t: 'allure', v: motion, d: defence }); },
+  present: () => { if (s && net.robots[net.side] && plan) { endPlan(); plan = null; } if (isBoard()) sendPace(); },
   touch, skip: () => scene.skip(), rolled: at => { if (at === shownSeq) heard?.(); }, judged: (at, k = 0) => { verdict = { at, k }; ruled?.(); },
-  pace: (v, d) => { if (isPhone()) { motion = v; defence = d ?? 5; } },
+  pace: (v, d, c) => { if (!isPhone()) return; motion = v; defence = d ?? 5; if (c !== tableHalt) { tableHalt = c; setHalt(c); } },
   aim: m => { aimed = m; aimAt = m.at; allAtOnce = m.amount > 1; if (!m.plan && performance.now() - touched < 450) { clearTimeout(aimLater); aimLater = setTimeout(() => net && draw(false), 460); return; } if (net.started && !busy) draw(false); },
   waiting: () => !!s && away(s.turn) && !isBot(s.turn) && s.phase !== 'over',
   status: () => { if (net?.started && !busy) draw(); },
@@ -637,7 +643,7 @@ function padView() {
   if (plan) {
     const stops = [plan.start, ...plan.path], list = `<ol class="stops">${stops.map((p, i) => `<li>${i ? `<i>${i + (plan.taken ?? 0)}</i>` : badge(s.turn)}<b>${name(p)}</b><span>${armies(field[p] ?? shown(p))}</span></li>`).join('')}</ol>`;
     if (plan.running) return { body: `<h2>Campagne en cours</h2>${list}${battle ? throws(battle) : ''}`, foot: large('data-pad="next"', plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne', plan.stopping) };
-    if (more) return { body: `<h2>La campagne</h2><p>Armées à laisser dans chaque province</p>${count1('leave', plan.leave)}<p>Arrêter s’il en reste moins de</p>${count1('floor', plan.floor < 3 ? 'Jamais' : plan.floor)}`, foot: '<button class="link" data-pad="more">Retour</button>' };
+    if (more) return { body: `<h2>La campagne</h2><p>Armées à laisser dans chaque province</p>${count1('leave', plan.leave)}${halt ? `<p>Arrêter s’il en reste moins de</p>${count1('floor', plan.floor < 3 ? 'Jamais' : plan.floor)}` : ''}`, foot: '<button class="link" data-pad="more">Retour</button>' };
     return { body: `<h2>Votre campagne</h2>${list}${say || `<p class="do">${plan.path.length ? 'Touchez la province suivante, ou lancez.' : 'Touchez la première cible sur la carte.'}</p>`}`,
       foot: small([`data-back="1" ${plan.path.length ? '' : 'disabled'}`, 'Effacer la dernière'], ['data-drop="1"', 'Annuler']) + large('data-pad="next"', 'Lancer la campagne', !plan.path.length) + '<button class="link" data-pad="more">Autres choix</button>' };
   }
@@ -878,7 +884,7 @@ const keeping = () => Math.max(1, Math.min(keep, G.mostKept(s, from, to)));
 const campaign = () => s.armies[from] > 2 ? '<button data-plan="1">Campagne</button>' : '';
 function actPanel() {
   if (plan && !plan.running) return `<h3>Campagne depuis ${name(plan.start)} (${s.armies[plan.start]})</h3>`
-    + counter('leave', 'Laisser dans chaque province', plan.leave) + counter('floor', 'Arrêter s’il en reste moins de', plan.floor, plan.floor < 3 ? 'Jamais' : undefined)
+    + counter('leave', 'Laisser dans chaque province', plan.leave) + (halt ? counter('floor', 'Arrêter s’il en reste moins de', plan.floor, plan.floor < 3 ? 'Jamais' : undefined) : '')
     + `<div class="row"><button data-back="1" ${plan.path.length ? '' : 'disabled'}>Effacer la dernière</button><button data-drop="1">Annuler</button></div>`;
   if (busy && from !== null) return `<h3>${name(from)} contre ${name(to)}</h3><div class="dice"></div>`;
   if (away(s.turn) && s.phase !== 'over') return diceRow();
@@ -1245,15 +1251,17 @@ function showMenu() {
   const flip = (data, on, title, text) => `<button class="line" role="switch" ${data} aria-checked="${!!on}"><span><b>${title}</b>${text}</span></button>`;
   const choose = (key, list, now, title, text) => `<div class="line"><span><b>${title}</b>${text}</span><div class="seg" role="group" aria-label="${title}">${list.map(([v, name]) => `<button data-${key}="${v}" aria-pressed="${v === now}">${name}</button>`).join('')}</div></div>`;
   const hush = flip(`data-loud="${loud ? 0 : 1}"`, loud, phone ? 'Son des dés' : 'Tous les sons', phone ? 'Sur ce téléphone' : 'Coupe ou remet tout d’un coup');
+  const prudent = flip(`data-halt="${halt ? 0 : 1}"`, halt, 'Arrêt automatique des campagnes', isBoard() ? 'Pour toute la table, quand il reste peu d’armées' : phone ? 'Pour vos campagnes, quand il reste peu d’armées' : 'Quand il reste peu d’armées');
   const pages = {
     partie: ['Partie', go('regions', 'Régions et bonus', 'Les provinces de chaque région et ce qu’elle rapporte') + go('rules', 'Règles', 'Le tour, les combats et les cartes') + go('learn', 'Apprendre à jouer', 'La leçon en images')
       + (net?.table && !isBoard() ? go('guide', 'Guide du mode table', 'Où toucher, sur l’iPad et sur le téléphone') : '')
+      + (phone || isBoard() ? '' : prudent)
       + (phone ? go('share', 'Partager ce téléphone', 'Jouer aussi pour un autre joueur') + (canQuit().length ? go('surrender', 'Se rendre', 'Vos armées deviennent des Neutres') : '') : '')
       + (net ? go('device', 'Changer d’appareil', 'Continuer cette partie ailleurs') + go('quit', 'Quitter la partie', 'Revenir à l’écran de départ') : go('new', 'Nouvelle partie', 'Choisir le jeu, les joueurs et les options'))],
     ...(isBoard() ? { table: ['Table', go('players', 'Joueurs', 'Qui est là, et les robots') + go('places', 'Changer les places', 'Qui est assis de quel côté') + go('guide', 'Guide du mode table', 'Où toucher, sur l’iPad et sur le téléphone')
       + choose('defence', [[5, '5 s'], [3, '3 s'], [0, 'Seuls']], defence, 'Dés du défenseur', 'Le temps pour les lancer avant qu’ils partent seuls')
-      + flip(`data-turning="${turning ? 0 : 1}"`, turning, 'Tourner les noms', 'Vers le joueur dont c’est le tour')] } : {}),
-    ...(phone ? { aide: ['Réglages', hush + flip(`data-hints="${hints ? 0 : 1}"`, hints, 'Indices : où toucher', 'Pendant un tour, le téléphone dit quoi toucher et sur quel appareil')] } : {
+      + prudent + flip(`data-turning="${turning ? 0 : 1}"`, turning, 'Tourner les noms', 'Vers le joueur dont c’est le tour')] } : {}),
+    ...(phone ? { aide: ['Réglages', hush + flip(`data-hints="${hints ? 0 : 1}"`, hints, 'Indices : où toucher', 'Pendant un tour, le téléphone dit quoi toucher et sur quel appareil') + prudent] } : {
       son: ['Son', hush + (loud ? flip('data-music', music, 'Musique', W.tune) + Object.entries(FAMILIES).map(([k, [title, text]]) => flip(`data-family="${k}"`, !muted.includes(k), title, text)).join('') : '')],
       vue: ['Affichage', choose('speed', SPEEDS, motion, 'Animations', 'Pendant une attaque, touchez la carte pour passer') + (full ? flip('data-do="full"', on, 'Plein écran', 'Cache les barres du navigateur') : '')],
     }),
@@ -1269,9 +1277,10 @@ function showMenu() {
       const off = !muted.includes(d.family); muted = off ? [...muted, d.family] : muted.filter(k => k !== d.family); setMuted(muted); keepOptions();
       dlg.querySelector(`[data-family="${d.family}"]`).setAttribute('aria-checked', !off); return off || sound(FAMILIES[d.family][2]);   // turned on: it is heard at once
     }
-    if (d.defence) { defence = +d.defence; keepOptions(); net.send({ t: 'allure', v: motion, d: defence }); return showMenu(); }
+    if (d.defence) { defence = +d.defence; keepOptions(); sendPace(); return showMenu(); }
     if (d.turning) { turning = d.turning === '1'; keepOptions(); turnLabels(); draw(false); return showMenu(); }
-    if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) net.send({ t: 'allure', v: motion, d: defence }); return showMenu(); }
+    if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) sendPace(); return showMenu(); }
+    if (d.halt) { setHalt(d.halt === '1'); if (isBoard()) sendPace(); return showMenu(); }
     if (d.do === 'full') {
       fill();
       dlg.close();

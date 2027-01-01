@@ -186,7 +186,7 @@ export class Partie extends DurableObject {
       const phone = this.players().filter(x => x.side === turn).sort((a, b) => this.seen(b.ws) - this.seen(a.ws))[0];
       phone?.ws.send(JSON.stringify({ t: 'touche', p: Number.isInteger(m.p) ? m.p : null, at: Number.isInteger(m.at) ? m.at : -1 }));
     } else if (m.t === 'passe' && onBoard) pass(to => to !== R.BOARD, { t: 'passe' });
-    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5 });
+    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5, c: m.c === true });
     else if (m.t === 'juge' && onBoard) pass(to => to !== R.BOARD, { t: 'juge', at: Number.isInteger(m.at) ? m.at : -1, k: Number.isInteger(m.k) ? m.k : 0 });
     else if (m.t === 'lance' && !onBoard) pass(() => true, { t: 'lance', at: Number.isInteger(m.at) ? m.at : -1 });
     else if (m.t === 'vise' && side === turn) pass(to => to === R.BOARD, R.aim(m));

@@ -123,7 +123,7 @@ class Game {
     if (m.t === 'passe') ui.skip();
     if (m.t === 'lance') ui.rolled(m.at);
     if (m.t === 'juge') ui.judged(m.at, m.k);
-    if (m.t === 'allure') ui.pace(m.v, m.d);
+    if (m.t === 'allure') ui.pace(m.v, m.d, m.c === true);
     if (m.t === 'vise') ui.aim(m);
   }
   isAway(side) { return (this.left[side] ?? null) !== null && !this.inbox.length; }
