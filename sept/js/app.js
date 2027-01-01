@@ -39,7 +39,7 @@ const poseNombre = (j, i) => tourne(pl.t[j], dansRangee(pl.t[j], pl.w, 'nombre',
 const aplat = (m, k = 1) => ({ ...m, a: 0, k });
 function toutes(f) { s.mains.forEach((_, j) => { vue.nombres[j].forEach((e, i) => f(e, poseNombre(j, i), j)); const l = petites(j); l.forEach((e, i) => f(e, poseBonus(j, i, l.length), j)); }); if (vue.defausse) f(vue.defausse, aplat(pl.defausse)); if (vue.jeu) f(vue.jeu, aplat(pl.jeu)); }
 function habiller() {   // ce qui dépend de la rangée : petite ou grande, éteinte ou non
-  s.mains.forEach((m, j) => { const l = vue.nombres[j], perdu = m.etat === 'saute', double = perdu ? m.nombres.at(-1) : null; l.forEach((e, i) => { e.el.classList.toggle('mini', j !== vedette); e.el.firstChild.firstChild.classList.toggle('dim', perdu && e.c !== double); e.el.firstChild.firstChild.classList.toggle('twin', perdu && e.c === double || !!e.twin); e.el.style.zIndex = 10 + i; }); petites(j).forEach((e, i) => { e.el.style.zIndex = 20 + i; e.el.firstChild.firstChild.classList.toggle('dim', perdu); }); });
+  s.mains.forEach((m, j) => { const l = vue.nombres[j], perdu = m.etat === 'saute', double = perdu ? m.nombres.at(-1) : null; l.forEach((e, i) => { e.el.classList.toggle('mini', j !== vedette); e.el.classList.toggle('dessous', j !== vedette && i < l.length - 1); e.el.firstChild.firstChild.classList.toggle('dim', perdu && e.c !== double); e.el.firstChild.firstChild.classList.toggle('twin', perdu && e.c === double || !!e.twin); e.el.style.zIndex = 10 + i; }); petites(j).forEach((e, i) => { e.el.style.zIndex = 20 + i; e.el.firstChild.firstChild.classList.toggle('dim', perdu); }); });
 }
 function mesurer() { pl = places(jeu.clientWidth, jeu.clientHeight, s.scores.length, vedette, { solo: gens.every((g, j) => g.robot || bords(s.scores.length)[j] === 'bas') }); }
 // Change la rangée en vedette : tout glisse à sa nouvelle place.
@@ -92,7 +92,7 @@ function retourner(c) {
   dos.animate([{ opacity: 1 }, { opacity: 1, offset: debout }, { opacity: 0, offset: debout }, { opacity: 0 }], T);
   return corps.animate([{ transform: pose(0, 0) }, { transform: pose(90, z), offset: debout }, { transform: pose(-90, z), offset: debout }, { transform: pose(0, 0) }], T).finished.catch(() => {}).then(() => { dos.remove(); corps.animate([{ transform: 'none' }, { transform: 'scale(.97)' }, { transform: 'none' }], { duration: 110, easing: 'ease-out' }); return e; });
 }
-async function defausser(e, duree = 300) { e.el.style.zIndex = 55; e.el.classList.remove('mini'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); const avant = vue.defausse; vue.defausse = e; await aller(e, aplat(pl.defausse), duree); e.el.style.zIndex = 5; avant?.el.remove(); }
+async function defausser(e, duree = 300) { e.el.style.zIndex = 55; e.el.classList.remove('mini', 'dessous'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); const avant = vue.defausse; vue.defausse = e; await aller(e, aplat(pl.defausse), duree); e.el.style.zIndex = 5; avant?.el.remove(); }
 const pause = async ms => { await attendre(calme ? ms * .8 : ms); while (fen.open) await attendre(120); };
 const rythme = () => actifs(s).some(j => !gens[j].robot) ? 1 : .6;   // quand il ne reste que des robots, ils jouent plus vite
 
@@ -139,7 +139,7 @@ async function arreterRangee() { const moi = partie, j = s.tour; occupe = true; 
 async function commencerManche() {
   const moi = partie; occupe = true; attendu = false; const l = [...vue.nombres.flat(), ...vue.bonus.flat(), ...vue.coeur.filter(Boolean), ...vue.attente]; s = mancheSuivante(s); garder();
   vue = { nombres: s.mains.map(() => []), bonus: s.mains.map(() => []), coeur: s.mains.map(() => null), defausse: vue.defausse, jeu: null, attente: [] }; dits = []; cadrer(null);
-  if (l.length) { bruit(); const haut = l.at(-1); await Promise.all(l.map(e => { e.el.style.zIndex = 50; e.el.classList.remove('mini'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); return aller(e, aplat(pl.defausse), 380); })); l.forEach(e => e !== haut && e.el.remove()); vue.defausse?.el.remove(); vue.defausse = haut; haut.el.style.zIndex = 5; }
+  if (l.length) { bruit(); const haut = l.at(-1); await Promise.all(l.map(e => { e.el.style.zIndex = 50; e.el.classList.remove('mini', 'dessous'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); return aller(e, aplat(pl.defausse), 380); })); l.forEach(e => e !== haut && e.el.remove()); vue.defausse?.el.remove(); vue.defausse = haut; haut.el.style.zIndex = 5; }
   await pause(200); if (moi !== partie) return; occupe = false; suivre();
 }
 // ---- Le fil de la partie : ce que le jeu attend, et de qui
