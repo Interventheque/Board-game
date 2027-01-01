@@ -1,4 +1,4 @@
-// What leaves the iPad for the phones of Quatre, through the real relay: each hand reaches its own phone, and no phone reaches another.
+// What leaves the iPad for the phones of Cuatro, through the real relay: each hand reaches its own phone, and no phone reaches another.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Relay from '../server/relay.js';

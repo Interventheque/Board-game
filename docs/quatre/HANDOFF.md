@@ -1,6 +1,6 @@
-# Quatre (Uno style): where the work stands
+# Cuatro (Uno style): where the work stands
 
-Branch `claude/quatre`, started from main 765c12c, which is also the way back. **Jay has not approved publishing.** "Quatre" is a working name: to change it, `NAME` and `CALL` in `quatre/js/look.js`, the titles in `quatre/index.html` and `quatre/manifest.json`, and the line in `js/games.js` (and `tests/offline.test.js`).
+Branch `claude/quatre`, started from main 765c12c, which is also the way back. **Jay has not approved publishing.** "Cuatro" is a working name: to change it, `NAME` and `CALL` in `quatre/js/look.js`, the titles in `quatre/index.html` and `quatre/manifest.json`, and the line in `js/games.js` (and `tests/offline.test.js`).
 
 ## Jay's decisions (January 1, 2027)
 - Four versions, chosen when the game is created: classic, house rules (three switches), deadly (who cannot play is out), teams (two against two).

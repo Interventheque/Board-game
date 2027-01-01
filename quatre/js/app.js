@@ -1,4 +1,4 @@
-// The iPad's screen of Quatre. Two ways to play: each player's hand on their phone (douze/js/table.js, phone.js), or without phones, the iPad going from one to the next.
+// The iPad's screen of Cuatro. Two ways to play: each player's hand on their phone (douze/js/table.js, phone.js), or without phones, the iPad going from one to the next.
 // There is a single pile, so a card that is touched goes to it at once. Touching the deck takes a card.
 import * as R from './rules.js';
 import { botMove, botJump, botGive, SAYS, SEES } from './bot.js';

@@ -1,4 +1,4 @@
-// The robots of Quatre. They look at their own hand, at the pile and at how many cards the others hold, as a person would.
+// The robots of Cuatro. They look at their own hand, at the pile and at how many cards the others hold, as a person would.
 import { CARDS, KINDS, asks, jumps, may, mate, table, after } from './rules.js';
 const count = (hand, c) => hand.filter(id => CARDS[id].c === c).length;
 // The colour it holds most of.

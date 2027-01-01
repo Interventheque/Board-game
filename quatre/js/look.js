@@ -1,6 +1,6 @@
-// What the iPad and the phones draw alike: the cards of Quatre. The paper comes from css/cards.css, the rest from css/quatre.css.
+// What the iPad and the phones draw alike: the cards of Cuatro. The paper comes from css/cards.css, the rest from css/quatre.css.
 import { CARDS } from './rules.js';
-export const NAME = 'Quatre', CALL = 'Carte !';   // the name of the game, and the word said with one card left
+export const NAME = 'Cuatro', CALL = 'Carte !';   // the name of the game, and the word said with one card left
 export const INK = [{ name: 'rouge', c: '#cf2b28', on: '#fdf6e6' }, { name: 'jaune', c: '#f0b51c', on: '#38270a' }, { name: 'vert', c: '#2c8f45', on: '#fdf6e6' }, { name: 'bleu', c: '#2260bd', on: '#fdf6e6' }], DARK = '#26222b';
 export const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // One shape per colour, for those who do not see the colours alike: a flame, a sun, a leaf, a moon. Drawn in a square of 100.

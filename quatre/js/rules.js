@@ -1,4 +1,4 @@
-// The rules of Quatre, without any display. A card is a number, its place in CARDS: { c: its colour 0 to 3, or null for a joker, v: what it is }.
+// The rules of Cuatro, without any display. A card is a number, its place in CARDS: { c: its colour 0 to 3, or null for a joker, v: what it is }.
 // s: { players, version, rules, target, deck, pile, colour, turn, dir, due, drawn, open, last, called, n, over, winner, match }. A player: { …, hand, score }.
 //   due: { n, v }     cards the player to move has to take, because of a v    drawn: the card just taken, the only one that may still be played
 //   last: { who, said } somebody has just come down to one card; forgotten until they say it or someone else notices
