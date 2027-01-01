@@ -227,7 +227,7 @@ export class Table {
     for (let j = 0; j < v.nb && !saut(); j++) {
       this.compteDe = j; await etape(`Les trajets secrets : ${nom(j)}`, 12);
       for (const { k, ok } of S.J[j].t) {
-        if (saut()) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.note = `Les trajets secrets : ${nom(j)}`; this.dessus();
+        if (saut()) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.dessus();
         const oter = this.juger(j, { a, b, p }, ok, 0, 2.6); await this.pause(TEMPS * 11); if (arret()) { oter(); return; }
         const r = this.rouler(j, this.pos[j] + (ok ? p : -p), this.presse ? .2 : 1, false); if (!this.presse) await r; if (!arret()) this.dessus(); if (!this.presse) await this.pause(TEMPS * 9); oter(); await r; if (arret()) return;
       }
@@ -236,10 +236,10 @@ export class Table {
     if (arret()) return; this.compteDe = -1; const L = S.J.map((_, j) => j).filter(j => S.J[j].bonus);
     if (L.length) await etape(`La plus longue ligne : +${S.J[L[0]].bonus} points`, 15);
     for (const j of L) {
-      if (saut()) break; this.compteDe = j; this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.avis = `${L.length > 1 ? 'Égalité' : 'Plus longue ligne'} : ${nom(j)}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('tampon'); this.presse = false;
+      if (saut()) break; this.compteDe = j; this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.note = `${L.length > 1 ? 'Égalité' : 'Plus longue ligne'} : ${nom(j)}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('tampon'); this.presse = false;
       await this.pause(TEMPS * 9); if (arret()) return; const r = this.rouler(j, this.pos[j] + S.J[j].bonus, this.presse ? .2 : 1); if (!this.presse) await r; if (!arret()) this.dessus(); if (!this.presse) await this.pause(TEMPS * 14); await r; if (arret()) return;
     }
-    this.compteDe = -1; this.ligne = null; this.avis = ''; this.pos = S.J.map(x => x.total); this.tout();
+    this.compteDe = -1; this.ligne = null; this.note = ''; this.pos = S.J.map(x => x.total); this.tout();
     await etape('Tous les points sont comptés', 13); if (arret()) return;
     this.presse = false; await etape('Et le gagnant est…', 17); if (arret()) return;
     this.compte = null; this.occupe = this.presse = false; this.dessus(); this.resultat(true);
