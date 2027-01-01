@@ -58,8 +58,8 @@ function prize(s, me, to, wish) {
   if (s.sides[side] !== 'neutral') {
     v += 1.2;
     if (rest.every(p => s.owner[p] === side)) v += 2.5 * REGIONS[k].bonus;      // breaks an enemy region
-    const others = [0, 1, 2].filter(o => o !== me && G.isPlaying(s, o));
-    if (others.length > 1 && total(s, side) > total(s, others.find(o => o !== side))) v += .8; // lean against the leader
+    const others = G.sidesOf(s).filter(o => o !== me && G.isPlaying(s, o));
+    if (others.length > 1 && others.every(o => o === side || total(s, side) > total(s, o))) v += .8; // lean against the leader
     const left = G.owned(s, side).length; if (left <= 3) v += 14 / left;        // finish a weak player
   }
   return v;
@@ -128,14 +128,14 @@ function easyMove(s) {
   return normalMove(s);
 }
 // How often the easy robot makes a so-so move: with one opponent, a few are enough to lose.
-const EASY = { slip: { 2: .14, 3: .4 } };
+const EASY = { slip: { 2: .14, 3: .4, 4: .4 } };
 function normalMove(s) {
   const { REGION } = mapOf(s), me = s.turn, mine = G.owned(s, me), front = mine.filter(p => G.targets(s, p).length);
   if (s.phase === 'setup') {
     const wish = regionWish(s, me);
     if (s.step.own) return { type: 'place', p: top(front, p => 4 * wish[REGION[p]] - .5 * s.armies[p] + .25 * Math.min(6, threat(s, p, me)) + .6 * G.targets(s, p).filter(q => REGION[q] === REGION[p]).length) };
     // The neutral army goes where it blocks somebody else.
-    const wishes = [0, 1, 2].filter(o => o !== me && G.isPlaying(s, o)).map(o => regionWish(s, o));
+    const wishes = G.sidesOf(s).filter(o => o !== me && G.isPlaying(s, o)).map(o => regionWish(s, o));
     return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), p => Math.max(...wishes.map(w => w[REGION[p]])) - wish[REGION[p]] - .15 * s.armies[p]) };
   }
   if (s.phase === 'reinforce') {

@@ -9,13 +9,13 @@ def lift(a): # a little lighter and richer in colour than the Dynastie pieces, b
     b=np.array(a.convert('RGBA')).astype(float);c=b[...,:3]/255;g=(c@np.array([.3,.59,.11]))[...,None];c=np.clip(g+(c-g)*1.32,0,1)*1.14;c=np.where(c>.85,.85+(c-.85)*.5,c);b[...,:3]=255*np.clip(c,0,1);return Image.fromarray(b.round().astype('uint8'))
 for kind in sys.argv[3:]:
     if kind=='chefs': # rendered with SS=2
-        for i,n in enumerate(('cesar','pompee','crassus')): lift(soft(f'{src}/{n}.png',680,680,0,17.6,43,9)).resize((340,340),Image.LANCZOS).save(f'{dst}/chef-{i}.webp',quality=88,method=6)
+        for i,n in enumerate(('cesar','pompee','crassus','cleopatre')): lift(soft(f'{src}/{n}.png',680,680,0,17.6,43,9)).resize((340,340),Image.LANCZOS).save(f'{dst}/chef-{i}.webp',quality=88,method=6)
         continue
     if kind=='parts': # rendered with SS=2
         for n in('pierre','roue','planche','bras','pot','flamme'): a=lift(Image.open(f'{src}/{n}.png'));a.resize((a.width//2,a.height//2),Image.LANCZOS).save(f'{dst}/{n}.webp',quality=88,method=6)
         continue
     n,rows,w,h,cx,cz,span=N[kind]
-    for c in range(3):
+    for c in range(4):
         S=Image.new('RGBA',(w*8,h*rows))
         for p in range(rows):
             for d in range(8): S.paste(lift(soft(f'{src}/{kind}-{c}-{p}-{d}.png',w,h,cx,cz,span,{'sol':9,'catapulte':14}.get(kind,17))),(d*w,p*h))

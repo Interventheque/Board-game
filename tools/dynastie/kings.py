@@ -1,12 +1,12 @@
-# The three leaders (wu, wei, shu) : python3 kings.py wu 0 folder, then sheets.py folder game_folder chefs
+# The leaders (wu, wei, shu, jin) : python3 kings.py wu 0 folder, then sheets.py folder game_folder chefs
 # The Dynastie pieces in the style Jay chose. python pieces.py kind pose outdir [test]   needs bpy and scikit-image
 #   kind: sol (poses 0..5), wei|shu|wu, bateau (0..4), galere (0..3), catapulte (0..3)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 kind,pose,out=sys.argv[1],int(sys.argv[2]),sys.argv[3];test='test' in sys.argv;fast=test;more=False
-who='sol' if kind=='sol' else kind;COLS=[(.50,.02,.035),(.03,.10,.38),(.70,.64,.52)];TOY=kind in('sol','wei','shu','wu')
+who='sol' if kind=='sol' else kind;COLS=[(.50,.02,.035),(.03,.10,.38),(.70,.64,.52),eval(os.environ.get('COL4','(.015,.20,.075)'))];TOY=kind in('sol','wei','shu','wu','jin')
 s=reset();U=1/3.
-COL=COLS[{'wei':1,'shu':2}.get(who,0)]
+COL=COLS[{'wei':1,'shu':2,'jin':3}.get(who,0)]
 P_=lambda n,c,r=.42,m=0,e=.10,w=.28,**k:paint(n,c,r,metal=m,edge=e,wash=w,**k)
 main=P_('main',COL);dark=P_('dark',tuple(.38*c for c in COL));skin=P_('skin',(.60,.31,.17),.5,e=.06);black=P_('black',(.022,.017,.02),.38,e=.05);gold=P_('gold',(.66,.38,.07),.33,.55,e=.2);steel=P_('steel',(.42,.46,.52),.34,.45,e=.2);cream=P_('cream',(.74,.65,.48),.5);wine=P_('wine',(.24,.02,.035),.5);wood=P_('wood',(.20,.07,.03),.45);white=P_('white',(.85,.82,.75),.3);jade=P_('jade',(.06,.34,.24),.25)
 RES=.05 if fast else .032
@@ -125,7 +125,7 @@ elif TOY:
     rb=lambda p:(L(p[:,:2]*A(1,1.10))-rs(p[:,2])-folds(p,nf,amp*np.clip((13-p[:,2])/10.5,0,1)**1.1,math.pi if nf%2 else 0))*.78
     S(lambda p:band(rb(p),p[:,2],2.5,14.6),(-9,-9,2),(9,9,15),'robe',main);S(lambda p:band(shell(rb(p)-.04,.22),p[:,2],2.6,3.9),(-9,-9,2),(9,9,4.6),'hem',gold)
     S(lambda p:np.maximum(ell(p,(0,-5.6 if not more else -6.0,2.7),(3.2,2.2,1.0)),2.15-p[:,2])-0+np.maximum(0,.55-np.abs(p[:,0]))*.8,(-4,-9,1.8),(4,-3,4.4),'shoes',black)
-    S(lambda p:np.maximum(np.maximum(shell(rb(p)-.12,.26),np.abs(p[:,0])-1.35-.06*(14-p[:,2])),np.maximum(np.maximum(4.7-p[:,2],p[:,2]-13),p[:,1])),(-4,-9,4),(4,0,14),'panel',{'wei':dark,'shu':wine,'wu':cream}[who])
+    S(lambda p:np.maximum(np.maximum(shell(rb(p)-.12,.26),np.abs(p[:,0])-1.35-.06*(14-p[:,2])),np.maximum(np.maximum(4.7-p[:,2],p[:,2]-13),p[:,1])),(-4,-9,4),(4,0,14),'panel',{'wei':dark,'shu':wine,'wu':cream,'jin':wine}[who])
     if more: S(lambda p:np.maximum(np.maximum(shell(rb(p)-.2,.26),np.abs(np.abs(p[:,0])-1.35-.06*(14-p[:,2]))-.2),np.maximum(np.maximum(4.6-p[:,2],p[:,2]-13),p[:,1])),(-4,-9,4),(4,0,14),'piping',gold)
     T=lambda p:un(ell(p,(0,0,17.3),(4.7,3.7,4.4)),ell(p,(0,0,14.2),(4.0,3.4,2.3)),k=1.4)
     S(T,(-6,-5,11.6),(6,5,22.6),'torso',main)
@@ -144,7 +144,7 @@ elif TOY:
     def cp(p):
         t=np.clip((20.6-p[:,2])/18,0,1);a=np.arctan2(p[:,0]-1.6*t**1.5,p[:,1]);R=3.9+3.6*t**1.1+(.45 if not more else .62)*t*np.cos(a*(6 if not more else 7)+.6);d=shell(L((p[:,:2]-np.stack([1.6*t**1.5,.7+.5*t],-1))*A(.92,1))-R,.42)
         return np.maximum(np.maximum(d,np.abs(p[:,2]-11.6)-8.9),(np.abs(a)-1.36-.12*t)*3)*.75
-    S(cp,(-10,-4,2.3),(12,12,21.2),'cape',{'wei':wine,'shu':wine,'wu':dark}[who]);S(lambda p:np.maximum(cp(p)-.14,np.abs(p[:,2]-3.55)-.55),(-10,-4,2.3),(12,12,4.8),'capehem',gold)
+    S(cp,(-10,-4,2.3),(12,12,21.2),'cape',{'wei':wine,'shu':wine,'wu':dark,'jin':dark}[who]);S(lambda p:np.maximum(cp(p)-.14,np.abs(p[:,2]-3.55)-.55),(-10,-4,2.3),(12,12,4.8),'capehem',gold)
     S(lambda p:un(cap(p,(-4,-1.6,20.6),(0,-3.9,19.6),.5,.5),cap(p,(0,-3.9,19.6),(4,-1.6,20.6),.5,.5),k=.3),(-5.4,-5.4,18.6),(5.4,.4,21.6),'cord',gold)
     # --- right arm: an order given, or a scroll; left hand on the sword that stands before him
     if more: HR=A(-8.6,-6.6,18.6);EL=(-7.6,-1.2,15.6)
@@ -164,15 +164,20 @@ elif TOY:
         S(lambda p:un(rnd([np.abs((p-D)[:,0])-2.0,np.abs(p[:,2]-z-1.9)-.5,np.abs((p-D)[:,1])-.7],.3),ell(p,D+A(0,0,z-2.5),(1,1,1)),k=.1),D+A(-3,-1.8,z-4),D+A(3,1.8,z+3.2),'guard',gold);S(lambda p:cap(p,D+A(0,0,z+1.8),D+A(0,0,z-2),.6,.55),D+A(-1.4,-1.4,z-3),D+A(1.4,1.4,z+2.8),'grip',wine)
         turn(m,H,*rots)
     if who=='wei': sword(HL,12.4,('X',180))
+    elif who=='jin': # a command banner instead of a sword
+        m=mark();X=A(HR[0],HR[1]-.1,0);top=34.5;S(lambda p:cap(p,X+A(0,0,12.5),X+A(0,0,top),.42,.42),X+A(-1,-1,11),X+A(1,1,top+1),'pole',wood);S(lambda p:un(ell(p,X+A(0,0,top+.6),(.8,.8,1.5)),ell(p,X+A(0,0,top-.9),(1.0,1.0,.5)),k=.2),X+A(-2,-2,top-2),X+A(2,2,top+3),'tip',gold)
+        def flag(p,t=.26): q=p-X;u=-q[:,0];wave=.55*np.sin(u*.75+.4)*np.clip(u/3,0,1);return np.maximum(np.abs(q[:,1]-wave)-t,rnd([np.abs(u-3.5)-3.5,np.abs(q[:,2]-top+4.9+.10*u)-3.2-.0*u],.3))*.75
+        S(flag,X+A(-8,-2,top-10),X+A(1,2,top),'flag',main,.025);S(lambda p:np.maximum(flag(p,.36),-np.maximum(np.abs(-(p-X)[:,0]-3.5)-2.95,np.abs((p-X)[:,2]-top+4.9-.10*(p-X)[:,0])-2.65)),X+A(-8,-2,top-10),X+A(1,2,top),'flagrim',gold,.025)
+        S(lambda p:np.maximum(flag(p,.40),(np.abs((p-X)[:,0]+3.5)+np.abs((p-X)[:,2]-top+4.9+.35)*.8-1.75)*.7),X+A(-8,-2,top-10),X+A(1,2,top),'flagmark',gold,.025);turn(m,HR,('Y',-7),('X',6))
     else: sword(HR,13.5,('Y',-12),('X',8))
     if who=='shu': sword(HL,13.5,('Y',28),('X',14))
     # --- collar and head
     S(lambda p:un(cap(p,(-2.6,-1.6,22.0),(.4,-3.75,19.6),.62,.62),cap(p,(2.6,-1.6,22.0),(-.4,-3.75,19.6),.62,.62),k=.12),(-4,-5,18.4),(4,0,23.2),'collar',cream)
-    m0=mark();H=A(0,-.4,25.6);r=3.75;head(H,r,{'wei':.85,'shu':-1.15,'wu':.55}[who]);hairy=black if who!='wu' else P_('auburn',(.16,.035,.015),.42,e=.06);tash(H,r,{'wei':.55,'shu':.34,'wu':.30}[who],{'wei':.52,'shu':.50,'wu':.60}[who],hairy)
+    m0=mark();H=A(0,-.4,25.6);r=3.75;head(H,r,{'wei':.85,'shu':-1.15,'wu':.55,'jin':.95}[who]);hairy=P_('auburn',(.16,.035,.015),.42,e=.06) if who=='wu' else P_('silver',(.30,.29,.28),.45,e=.1) if who=='jin' else black;tash(H,r,{'wei':.55,'shu':.34,'wu':.30,'jin':.75}[who],{'wei':.52,'shu':.50,'wu':.60,'jin':.58}[who],hairy)
     # beard: one block, three locks
-    BL,BW={'wei':(1.30,.50),'shu':(.70,.34),'wu':(.95,.64)}[who]
+    BL,BW={'wei':(1.30,.50),'shu':(.70,.34),'wu':(.95,.64),'jin':(1.75,.56)}[who]
     def beard(p): q=p-H;t=np.clip((-.62*r-q[:,2])/(BL*r),0,1);w=BW*r*(1-t)**.75+.05*r;return un(np.maximum(L(np.stack([q[:,0]/w,(q[:,1]+(.70+.12*t)*r)/(.36*r*(1-.55*t))],-1))-1,np.maximum(-.62*r-0*t+q[:,2]*1+.0,-(q[:,2]+(.7+BL)*r))/(.3*r))*.3*r*.8+.10*np.cos(q[:,0]*(3.0 if not more else 4.3)),k=.1)
-    S(beard,H-A(1.2*r,1.7*r,2.2*r),H+A(1.2*r,.2*r,-.4*r),'beard',hairy,.025)
+    S(beard,H-A(1.2*r,1.7*r,2.7*r),H+A(1.2*r,.2*r,-.4*r),'beard',hairy,.025)
     # hair: combed back from a clean line, ending in a point before each ear
     HA=lambda z:z*r
     def hair(p):
@@ -200,6 +205,14 @@ elif TOY:
         S(lambda p:rnd([np.abs(L((p-H-A(0,.10*r,0))[:,:2])-1.09*r)-.34,np.abs(p[:,2]-H[2]-.68*r)-.55],.28),H-A(6,6,0),H+A(6,6,5),'band',gold)
         S(lambda p:un(rnd([np.abs((p-H)[:,0])-.26*r,np.abs((p-H)[:,1]+1.02*r)-.34,np.abs(p[:,2]-H[2]-.98*r)-.36*r],.4),k=.1),H-A(2,6,0),H+A(2,0,8),'badge',gold);S(lambda p:ell(p,H+A(0,-1.14*r,.98*r),(.62,.38,.78)),H-A(2,6,0),H+A(2,0,8),'gem',main,.02)
         S(lambda p:un(cap(p,H+A(-1.36*r,.62*r,1.30*r),H+A(1.36*r,.62*r,1.30*r),.32,.32),ell(p,H+A(-1.42*r,.62*r,1.30*r),(.62,.62,.62)),ell(p,H+A(1.42*r,.62*r,1.30*r),(.62,.62,.62)),k=.2),H-A(8,3,0),H+A(8,5,9),'pin',gold)
+    elif who=='jin': # a strategist: a dark cap in ridges over a gold band, and two long ribbons
+        def capo(p): q=p-H-A(0,.20*r,0);z=q[:,2]-.55*r;d=ell(q,(0,0,.55*r),(1.04*r,1.10*r,1.45*r));return np.maximum(d+.16*np.cos(np.clip(q[:,0]/r,-1,1)*math.pi*3.5),-z)*.8
+        S(capo,H-A(6,6,0),H+A(6,7,10),'hat',dark)
+        S(lambda p:rnd([np.abs(L((p-H-A(0,.10*r,0))[:,:2])-1.09*r)-.34,np.abs(p[:,2]-H[2]-.62*r)-.60],.28),H-A(6,6,0),H+A(6,6,5),'band',gold)
+        S(lambda p:np.maximum(np.abs((p-H)[:,0])-.30,shell(ell(p-H-A(0,.20*r,0),(0,0,.55*r),(1.04*r,1.10*r,1.45*r))-.12,.34)+np.maximum(0,.6*r-(p-H)[:,2])),H-A(6,6,0),H+A(6,7,10),'crest',gold)
+        def plate(p): q=p-H-A(0,-1.04*r,.98*r);w=1.5*np.sqrt(np.clip(1-(np.abs(q[:,2])/2.0)**2,0,1));return np.maximum(np.maximum(np.abs(q[:,0])-w,np.abs(q[:,1])-.42),np.abs(q[:,2])-2.0)*.7
+        S(plate,H-A(3,6,2),H+A(3,0,8),'plate',gold,.025);S(lambda p:ell(p,H+A(0,-1.17*r,.98*r),(.68,.38,.9)),H-A(2,6,0),H+A(2,0,6),'gem',main,.02)
+        for sg in(-1,1): S(lambda p:un(cap(p,H+A(sg*.35*r,1.15*r,.55*r),H+A(sg*.95*r,1.45*r,-.35*r),.42,.55),cap(p,H+A(sg*.95*r,1.45*r,-.35*r),H+A(sg*1.15*r,1.75*r,-1.65*r),.55,.3),k=.5),H-A(7,0,8),H+A(7,9,4),'ribbon',main)
     else: # a warrior: a red band with a gold plate, a high topknot and a red plume
         S(lambda p:rnd([np.abs(ell(p-H,(0,.08*r,.10*r),(1.10*r,1.09*r,1.12*r)))-.30,np.abs((p-H)[:,2]-.56*r+.10*(p-H)[:,1])-.62],.25),H-A(6,6,0),H+A(6,6,5),'band',main)
         for dz in(-.68,.68): S(lambda p:L(np.stack([ell(p-H,(0,.08*r,.10*r),(1.13*r,1.12*r,1.14*r)),(p-H)[:,2]-.56*r+.10*(p-H)[:,1]-dz],-1))-.17,H-A(6,6,0),H+A(6,6,5),'piping',gold,.025)
@@ -289,7 +302,7 @@ def recolour(c):
             for e,g in zip(x.color_ramp.elements,y.color_ramp.elements): e.color=g.color
         bpy.data.materials.remove(q)
 base={o.name:o.matrix_world.copy() for o in objs};os.makedirs(out,exist_ok=True)
-if kind in('wei','shu','wu'):
+if kind in('wei','shu','wu','jin'):
     M=Matrix.Rotation(math.radians(-18 if kind!='shu' else -14),4,'Z')
     for o in objs: o.matrix_world=M@base[o.name]
     shoot(f'{out}/{kind}{"-close" if "close" in sys.argv else ""}.png')

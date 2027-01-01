@@ -7,10 +7,10 @@ def soft(f,w,h,cx,cz,span,r): # the shadow stays near the foot and fades; the pi
     d=np.hypot((x-X-r*.35*u)/(r*1.5*u),(y-Y+r*.12*u)/(r*.95*u));k=np.clip((1-d)/.55,0,1);dark=(a[...,:3].max(-1)<45)&(a[...,3]<225);a[...,3]=np.where(dark,a[...,3]*k*.9,a[...,3]);a[a[...,3]<2]=0;return Image.fromarray(a.round().astype('uint8'))
 for kind in sys.argv[3:]:
     if kind=='chefs':
-        for i,n in enumerate(('wu','wei','shu')): soft(f'{src}/{n}.png',680,680,0,17.6,43,9).resize((340,340),Image.LANCZOS).save(f'{dst}/chef-{i}.webp',quality=88,method=6)
+        for i,n in enumerate(('wu','wei','shu','jin')): soft(f'{src}/{n}.png',680,680,0,17.6,43,9).resize((340,340),Image.LANCZOS).save(f'{dst}/chef-{i}.webp',quality=88,method=6)
         continue
     n,rows,w,h,cx,cz,span=N[kind]
-    for c in range(3):
+    for c in range(4):
         S=Image.new('RGBA',(w*8,h*rows))
         for p in range(rows):
             for d in range(8): S.paste(soft(f'{src}/{kind}-{c}-{p}-{d}.png',w,h,cx,cz,span,{'sol':9,'catapulte':14}.get(kind,17)),(d*w,p*h))

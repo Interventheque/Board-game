@@ -1,7 +1,7 @@
 // What each side did during the game, for the victory screen. Plain JSON, saved with the game.
-const three = () => [0, 0, 0];
+const each = () => [0, 0, 0, 0];   // the last one only counts in a game with four sides
 // since: the round when counting began. Later than 1 only for games saved before this existed.
-export const blank = (since = 1) => ({ since, last: '', conquests: three(), fights: three(), wins: three(), killed: three(), lost: three(), dice: three(), pips: three() });
+export const blank = (since = 1) => ({ since, last: '', conquests: each(), fights: each(), wins: each(), killed: each(), lost: each(), dice: each(), pips: each() });
 
 // A battle is one side attacking one province from another, however many rolls it takes.
 // The attacker wins it by conquering the province, otherwise the defender does.

@@ -13,14 +13,14 @@ import { TURNED as northsTurned } from './china/turned-2.js';
 
 const sea = (x, y, text, more = '', kind = '') => `<text class="sea-name${kind}" x="${x}" y="${y}"${more}>${text}</text>`;
 
-// colours: of the three sides, for the tokens: light, main, dark, then the edge and the number. Change them here.
+// colours: of the sides, the fourth one optional, for the tokens: light, main, dark, then the edge and the number. Change them here.
 // view, table: what one sees of the board, alone on an iPad and around a table. clear: where messages lie around a table. signs: the bonuses of the regions,
 // in free space. labels: names that do not go under their token. pieces: see scene.js.
 const LOOKS = {
   rome: {
     ...romeShapes, PLACES: romePlaces, TURNED: romeTurned,
     title: 'SPQR', tune: 'Lyre, flûte et tambour, tout bas', name: 'Conquête SPQR', mark: 'SPQR', realm: 'le monde romain', won: 'Le monde romain est conquis', where: 'Le monde romain', aria: 'Carte du monde romain', folder: 'img/',
-    colours: [['#dd4a43', '#a3181d', '#6d0c10', '#fff3d6'], ['#4a86d8', '#1a4a94', '#0d2a5c', '#fff3d6'], ['#ffffff', '#ece4d2', '#c3b696', '#33261a']],
+    colours: [['#dd4a43', '#a3181d', '#6d0c10', '#fff3d6'], ['#4a86d8', '#1a4a94', '#0d2a5c', '#fff3d6'], ['#ffffff', '#ece4d2', '#c3b696', '#33261a'], ['#3fae6c', '#12703c', '#073f20', '#fff3d6']],
     view: { x: -14, y: 14, w: 386, h: 280 }, table: { x: 2, y: 27, w: 366, h: 268 }, clear: [300, 73],
     signs: [[27, 97], [-2, 163], [164.5, 175], [295, 136], [208, 208], [360.5, 246.5], [192, 234]],
     tableSigns: { 0: [30, 104], 1: [88, 184], 5: [308, 232] },   // the closer view of the table has other clear spots
@@ -50,7 +50,7 @@ const LOOKS = {
   china: {
     ...chinaShapes, PLACES: chinaPlaces, TURNED: chinaTurned,
     title: 'Dynastie', name: 'Conquête Dynastie', tune: 'Flûte, cithare et tambour, tout bas', plum: true, kingdoms: true, rim: '#d9ab55', mark: '三國', realm: 'toute la Chine', won: 'Toute la Chine est conquise', where: 'Les Trois Royaumes', aria: 'Carte de la Chine des Trois Royaumes', folder: 'img/china/',
-    colours: [['#ea5563', '#b8182f', '#700d20', '#fff3ea'], ['#4a86d8', '#1c4b94', '#0d2a5c', '#fff3ea'], ['#ffffff', '#ece4d2', '#c3b696', '#33191f']],
+    colours: [['#ea5563', '#b8182f', '#700d20', '#fff3ea'], ['#4a86d8', '#1c4b94', '#0d2a5c', '#fff3ea'], ['#ffffff', '#ece4d2', '#c3b696', '#33191f'], ['#3fae6c', '#12703c', '#073f20', '#fff3ea']],
     view: { x: -22, y: 6.5, w: 402, h: 279 }, table: { x: 0, y: 8, w: 372, h: 277 }, clear: [322, 222],
     signs: [[283, 25], [38, 67.5], [156, 133], [274, 96.5], [89, 205], [142, 178], [212, 229]],
     tableSigns: { 2: [156, 134] }, signBox: [8, 7], signSize: 1, rivers: [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11],   // the passages of SEA over a river; the other one is the open sea

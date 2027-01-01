@@ -241,7 +241,7 @@ export function cast(o) {
   };
 }
 // Each player's dice: the body and the pips.
-export const COLOURS = [{ paint: '#d3242b', pip: '#fff6e4' }, { paint: '#2a68cc', pip: '#fff6e4' }, { paint: '#f3ecdc', pip: '#33261a' }];
+export const COLOURS = [{ paint: '#d3242b', pip: '#fff6e4' }, { paint: '#2a68cc', pip: '#fff6e4' }, { paint: '#f3ecdc', pip: '#33261a' }, { paint: '#1f8a50', pip: '#fff6e4' }];
 // The same dice in any box of a page, without the map. A page shows one group of dice at a time.
 const inBox = (box, o) => {
   const w = box.clientWidth, h = box.clientHeight, pairs = Math.max(o.attack.length, o.defend.length), rows = o.attack.length && o.defend.length ? 2 : 1;

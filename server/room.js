@@ -15,20 +15,23 @@ const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => 
 const cleanName = (name, plain) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 12) : '') || plain;
 
 // third: who plays the third side, 'neutral', 'bot' or 'human'. The first two are always people.
+// fourth: 'bot' or 'human' for a game with four sides, where nobody is neutral.
 // level: how well the robot plays, 'easy' or 'normal'. Around a table a robot may also be 'hard' (see levels).
 // table: the map lies on the table on a device of its own, the board, which holds no seat. It never plays:
 // it passes on where people touch it, and sees no cards. sides, levels: around a table each side is chosen, so one
-// person can play alone against robots. The third side alone may be neutral, and at least one side is a person.
-export const BOARD = 3;
+// person can play alone against robots. The third of three sides alone may be neutral, and at least one side is a person.
+// The board comes after the seats: side 3 with three of them, 4 with four.
+export const boardOf = room => room.seats.length;
 // map: which map the room plays on, see js/maps.js.
-export function createRoom(code, { third, cards, level, table, sides: asked, levels, map } = {}) {
+export function createRoom(code, { third, fourth, cards, level, table, sides: asked, levels, map } = {}) {
   let sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
-  if (table === true && Array.isArray(asked) && asked.length === 3 && asked.includes('human') && asked.every((kind, side) => kind === 'human' || kind === 'bot' || kind === 'neutral' && side === 2)) sides = [...asked];
+  if (['bot', 'human'].includes(fourth)) sides = ['human', 'human', third === 'bot' ? 'bot' : 'human', fourth];
+  if (table === true && Array.isArray(asked) && [3, 4].includes(asked.length) && asked.includes('human') && asked.every((kind, side) => kind === 'human' || kind === 'bot' || kind === 'neutral' && side === 2 && asked.length === 3)) sides = [...asked];
   return {
     version: 1, code, map: mapId(map), level: level === 'easy' ? 'easy' : 'normal', levels: sides.map((kind, side) => table === true && kind === 'bot' && levels?.[side] === 'hard' ? 'hard' : (levels?.[side] ?? level) === 'easy' ? 'easy' : 'normal'), cards: cards === 'sets' ? 'sets' : 'soldiers',
     seats: sides.map((kind, side) => ({ kind, name: mapOf({ map })[kind === 'bot' ? 'robots' : 'plain'][side], token: null, quick: false, robot: false })),
     seq: 0, state: null, stats: null, news: [], board: table === true ? newToken() : null, placed: false,
-    gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
+    gone: sides.map(() => null),   // since when each player is away; robot: a robot plays for them meanwhile
   };
 }
 // Takes the first free seat. Returns null when there is none.
@@ -38,7 +41,7 @@ export function join(room, name) {
   Object.assign(room.seats[side], { name: cleanName(name, mapOf(room).plain[side]), token: newToken() });
   return { side, token: room.seats[side].token };
 }
-export const sideOf = (room, token) => typeof token !== 'string' || !token ? -1 : token === room.board ? BOARD : room.seats.findIndex(x => x.token === token);
+export const sideOf = (room, token) => typeof token !== 'string' || !token ? -1 : token === room.board ? boardOf(room) : room.seats.findIndex(x => x.token === token);
 export const ready = room => room.seats.every(x => x.kind !== 'human' || x.token);
 export const seats = room => room.seats.map(({ kind, name, token }) => ({ kind, name, taken: kind !== 'human' || !!token }));
 const alive = s => s.sides.some((kind, side) => kind === 'human' && s.owner.includes(side));
@@ -57,8 +60,8 @@ export function ticket(room, side) {
   const key = newToken().slice(0, 16); (room.tickets ??= {})[side] = { key, until: Date.now() + 9e5 }; return key;
 }
 export function redeem(room, key) {
-  const side = [0, 1, 2].find(k => typeof key === 'string' && key && room.tickets?.[k]?.key === key && room.tickets[k].until > Date.now());
-  if (side === undefined) return null;
+  const side = room.seats.findIndex((_, k) => typeof key === 'string' && key && room.tickets?.[k]?.key === key && room.tickets[k].until > Date.now());
+  if (side < 0) return null;
   delete room.tickets[side]; return { side, token: room.seats[side].token };
 }
 

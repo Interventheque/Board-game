@@ -1,6 +1,6 @@
 # Jeux de société : Conquête SPQR et Conquête Dynastie
 
-Jeu de conquête au tour par tour sur la carte du monde romain ou celle des Trois Royaumes de Chine, pour un à trois joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre.
+Jeu de conquête au tour par tour sur la carte du monde romain ou celle des Trois Royaumes de Chine, pour un à quatre joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre. Un quatrième camp est au choix ; il n’y a alors pas de neutres.
 
 **Jouer : https://interventheque.github.io/Board-game/**
 

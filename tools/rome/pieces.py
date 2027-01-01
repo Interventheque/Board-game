@@ -1,12 +1,12 @@
 # The Roman pieces and leaders in the style of the Dynastie ones. python pieces.py kind pose outdir [test]   needs bpy and scikit-image
-#   kind: sol (poses 0..5), bateau (0..4), galere (0..3), catapulte (0..3), and with pose 0 cesar|pompee|crassus, or a loose part: pierre|roue|planche|bras|pot|flamme
+#   kind: sol (poses 0..5), bateau (0..4), galere (0..3), catapulte (0..3), and with pose 0 cesar|pompee|crassus|cleopatre, or a loose part: pierre|roue|planche|bras|pot|flamme
 #   environment: SS scale of the picture, SA samples, TH threads, WAYS and CC to make only some directions and colours (0,3)
 import sys,os;sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','dynastie'))
 from kit import *
 kind,pose,out=sys.argv[1],int(sys.argv[2]),sys.argv[3];test='test' in sys.argv;fast=test;more=False
-KINGS=('cesar','pompee','crassus');who=kind;COLS=[(.50,.02,.035),(.03,.10,.38),(.70,.64,.52)];TOY=kind in('sol',)+KINGS
+KINGS=('cesar','pompee','crassus','cleopatre');who=kind;COLS=[(.50,.02,.035),(.03,.10,.38),(.70,.64,.52),eval(os.environ.get('COL4','(.015,.20,.075)'))];TOY=kind in('sol',)+KINGS
 s=reset();U=1/3.
-COL=COLS[{'pompee':1,'crassus':2}.get(who,0)]
+COL=COLS[{'pompee':1,'crassus':2,'cleopatre':3}.get(who,0)]
 P_=lambda n,c,r=.42,m=0,e=.10,w=.28,**k:paint(n,c,r,metal=m,edge=e,wash=w,**k)
 main=P_('main',COL);dark=P_('dark',tuple(.38*c for c in COL));skin=P_('skin',(.60,.31,.17),.5,e=.06);black=P_('black',(.022,.017,.02),.38,e=.05);gold=P_('gold',(.66,.38,.07),.33,.55,e=.2);steel=P_('steel',(.42,.46,.52),.34,.45,e=.2);cream=P_('cream',(.74,.65,.48),.5);wine=P_('wine',(.24,.02,.035),.5);wood=P_('wood',(.20,.07,.03),.45);white=P_('white',(.85,.82,.75),.3);jade=P_('jade',(.06,.34,.24),.25)
 RES=.05 if fast else .032
@@ -152,6 +152,51 @@ if who=='sol':
     S(lambda p:(lambda q:np.maximum(out2(q),np.abs(q[:,1])-.42)*.8)(sq(p)),lo,hi,'shield',main);S(lambda p:(lambda q:L(np.stack([out2(q)+.12,q[:,1]],-1))-.55)(sq(p))*.8,lo,hi,'rim',gold)
     S(lambda p:wings(sq(p),-.35)*.85,lo,hi,'wings',cream,.025);S(lambda p:(lambda q:np.minimum(ell(q,(0,-.75,0),(1.35,.95,1.35)),np.maximum(np.abs(q[:,0])-.42*(1-np.abs(q[:,2])/6.6),np.maximum(np.abs(q[:,1]+.35)-.5,np.abs(q[:,2])-5.7))*.85))(sq(p)),lo,hi,'boss',gold)
     H=A(0,-.3,23.9);r=3.5;head(H,r,.75);mouth(H,r,-.02);helmet(H,r)
+elif who=='cleopatre': # the queen of Egypt: pleated dress, broad gold collar, black hair under a diadem, and a tall sceptre
+    H=A(0,-.4,25.2);r=3.75;rs=lambda z:3.75+2.35*np.clip((14.0-z)/11.8,0,1)**1.15
+    rb=lambda p:(L(p[:,:2]*A(1,1.10))-rs(p[:,2])-folds(p,13,.24*np.clip((14-p[:,2])/8,0,1),0))*.78
+    S(lambda p:band(rb(p),p[:,2],2.5,15),(-9,-9,2),(9,9,15.5),'dress',main);S(lambda p:band(shell(rb(p)-.05,.24),p[:,2],2.6,3.9),(-9,-9,2),(9,9,4.6),'hem',gold)
+    for sg in(-1,1): S(lambda p:np.maximum(ell(p,(sg*1.7,-5.8,2.75),(1.25,1.9,.85)),2.15-p[:,2]),(sg*1.7-2,-9,1.8),(sg*1.7+2,-3,4),'shoes',gold)
+    T=lambda p:un(ell(p,(0,0,17.4),(4.0,3.3,4.2)),ell(p,(0,0,14.0),(3.6,3.15,2.3)),k=1.4);S(T,(-6,-5,11.6),(6,5,22.6),'torso',main)
+    S(lambda p:rnd([np.abs(L(p[:,:2]*A(1,1.13))-3.85)-.5,np.abs(p[:,2]-13.9+.10*p[:,1])-.75],.35),(-6,-6,12),(6,6,15.6),'belt',gold);S(lambda p:ell(p,(0,-4.15,14.3),(1.15,.6,1.15)),(-2,-5.6,12.6),(2,-3,16),'buckle',P_('ruby',(.50,.02,.035),.25))
+    pw=lambda p:1.05+.06*(14-p[:,2]) # the long panel that hangs from the belt, striped
+    S(lambda p:np.maximum(np.maximum(shell(rb(p)-.18,.26),np.abs(p[:,0])-pw(p)),np.maximum(np.maximum(4.6-p[:,2],p[:,2]-13.6),p[:,1])),(-4,-9,4),(4,0,14),'panel',cream)
+    for z in(5.2,7.6,10.0,12.2): S(lambda p:np.maximum(np.maximum(shell(rb(p)-.30,.28),np.abs(p[:,0])-pw(p)-.04),np.maximum(np.abs(p[:,2]-z)-.34,p[:,1])),(-4,-9,4),(4,0,14),'stripe',gold if z in(5.2,10.0) else main)
+    # a light cloak behind
+    def cp(p):
+        t=np.clip((20.0-p[:,2])/18,0,1);a=np.arctan2(p[:,0]-1.2*t**1.5,p[:,1]);R=3.9+3.4*t**1.1+.35*t*np.cos(a*8+.6);d=shell(L((p[:,:2]-np.stack([1.2*t**1.5,.7+.5*t],-1))*A(.92,1))-R,.38);return np.maximum(np.maximum(d,np.abs(p[:,2]-11.4)-8.7),(np.abs(a)-1.30-.10*t)*3)*.75
+    S(cp,(-10,-4,2.3),(12,12,21.2),'cape',cream);S(lambda p:np.maximum(cp(p)-.14,np.abs(p[:,2]-3.45)-.5),(-10,-4,2.3),(12,12,4.8),'capehem',gold)
+    HR,EL,HL,ELL=A(-7.4,-4.6,17.6),A(-7.3,-.9,14.6),A(5.0,-5.0,14.0),A(7.0,-1.0,14.6)
+    for sh,el,ha in((A(-4.5,-.2,18.4),EL,HR),(A(4.5,-.2,18.4),ELL,HL)):
+        lo=np.minimum(np.minimum(sh,el),ha)-3;hi=np.maximum(np.maximum(sh,el),ha)+3;d=(ha-el)/L(ha-el);S(lambda p:un(cap(p,sh,el,1.35,1.2),cap(p,el,ha,1.2,.95),k=.5),lo,hi,'arm',skin)
+        u=(el-sh)/L(el-sh);m=(sh+el)/2;S(lambda p:np.maximum(cap(p,sh-u*.2,m-u*.5,2.0,1.75),(p-m)@u),lo,hi,'sleeve',main)
+        for w in(.0,.75): S(lambda p:np.maximum(shell(cap(p,el,ha,1.2,.95)-.12,.26),np.abs((p-ha)@d+1.7+w)-.24),lo,hi,'bangle',gold)
+        S(lambda p:np.maximum(shell(cap(p,sh,el,1.35,1.2)-.55,.3),np.abs((p-m)@u)-.34),lo,hi,'armlet',gold)
+    fist(HR,1.25);fist(HL,1.25)
+    # the broad collar: rings of gold and colour
+    for k,m in((0,gold),(1,P_('lapis',(.02,.07,.34),.3)),(2,gold),(3,jade),(4,gold)):
+        S(lambda p:np.maximum(shell(un(T(p),ell(p,(-4.3,-.1,18.7),(1.9,2.0,1.9)),ell(p,(4.3,-.1,18.7),(1.9,2.0,1.9)),k=.8)-.18-.03*(k%2==0),.36),np.abs(L((p-A(0,-.2,22.4))*A(.86,1,1.0))-2.5-.62*k)-.33),(-7,-6,14),(7,5,23),'collar',m,.028)
+    S(lambda p:cap(p,(0,0,19.5),(0,-.2,23.4),2.0,1.85),(-4,-4,17),(4,4,26),'throat',skin)
+    # the sceptre: a long staff, a lotus and a sun
+    m0=mark();X=A(HR[0],HR[1]-.1,0);top=29.5;S(lambda p:cap(p,X+A(0,0,2.5),X+A(0,0,top),.42,.42),X+A(-1,-1,1.6),X+A(1,1,top+1),'staff',gold)
+    S(lambda p:np.maximum(un(ell(p,X+A(0,0,top+1.4),(1.5,1.5,2.0)),cap(p,X+A(0,0,top-1),X+A(0,0,top),.5,.9),k=.3)+.16*np.cos(np.arctan2((p-X)[:,1],(p-X)[:,0])*6),p[:,2]-top-2.0),X+A(-3,-3,top-2),X+A(3,3,top+4),'lotus',main,.025);S(lambda p:ell(p,X+A(0,0,top+3.2),(1.45,1.45,1.45)),X+A(-3,-3,top),X+A(3,3,top+6),'sun',gold)
+    for z in(21.0,26.6): S(lambda p:cap(p,X+A(0,0,z-.25),X+A(0,0,z+.25),.72),X+A(-2,-2,z-2),X+A(2,2,z+2),'ring',main)
+    # a papyrus in the other hand
+    m1=mark();S(lambda p:rnd([L((p-HL-A(0,-.2,0))[:,:2])-.85,np.abs((p-HL)[:,2])-3.0],.25),HL-A(2,2,4),HL+A(2,2,4),'scroll',white)
+    for sg in(-1,1): S(lambda p:rnd([L((p-HL-A(0,-.2,0))[:,:2])-1.0,np.abs((p-HL)[:,2]-sg*2.6)-.3],.2),HL-A(2,2,4),HL+A(2,2,4),'scrollring',gold)
+    turn(m1,HL,('Y',28))
+    head(H,r,-2.1);mouth(H,r,.07);S(lambda p:ell(p,H+A(0,-1.0*r,-.52*r),(.24*r,.10*r,.085*r)),H-A(3,6,4),H+A(3,0,2),'lips',P_('lips',(.42,.05,.045),.35),.02)
+    drawn(H,r,[[(sg*.22,.20),(sg*.38,.28),(sg*.56,.20),(sg*.78,.19)] for sg in(-1,1)],.034)
+    def hair(p): # a smooth black cut: fringe on the forehead, straight locks down to the shoulders
+        q=(p-H)/r;ax=np.abs(q[:,0]);a=np.arctan2(q[:,0],-q[:,1]);z=q[:,2];g=.018*np.cos(a*30)
+        cap_=ell(q,(0,.06,.10),(1.13,1.10,1.10));side=L(np.stack([q[:,0]/(1.16+.16*np.clip(.3-z,0,2)),(q[:,1]-.08)/(1.08+.10*np.clip(.3-z,0,2))],-1))-1
+        d=np.where(z>.10,cap_,np.maximum(side,cap_*0-9));d=np.maximum(d,-1.28-z)
+        face_=np.maximum(np.maximum(z-.43,ax-.80-.06*np.clip(-z,0,1)),q[:,1]+.15);return np.maximum(d+g,-face_*.9)*r*.8
+    S(hair,H-A(7,7,6),H+A(7,7,6),'hair',black,.028)
+    for sg in(-1,1): S(lambda p:rnd([np.abs(ell(p-H,(0,.08*r,-.9*r),(1.36*r,1.24*r,3*r)))-.0-.25,np.abs(p[:,2]-H[2]+1.05*r)-.35],.2)+np.maximum(0,(1.1-sg*(p-H)[:,0]/r)*.5),H-A(7,7,6),H+A(7,7,0),'hairtip',gold)
+    S(lambda p:np.maximum(shell(ell(p-H,(0,.06*r,.10*r),(1.16*r,1.13*r,1.13*r)),.28),np.abs((p-H)[:,2]-.66*r+.04*(p-H)[:,1])-.42),H-A(6,6,0),H+A(6,6,6),'diadem',gold)
+    c=H+A(0,-1.10*r,.70*r);S(lambda p:un(cap(p,c,c+A(0,-.75,1.1),.42,.5),cap(p,c+A(0,-.75,1.1),c+A(0,-.35,2.3),.5,.62),ell(p,c+A(0,-.85,2.75),(.6,.95,.5)),k=.3),c-A(2,3,1.4),c+A(2,2,5),'cobra',gold,.022)
+    S(lambda p:ell(p,c+A(0,-.55,.1),(.62,.4,.62)),c-1.6,c+1.6,'gem',main,.02)
 elif TOY:
     gen=who!='crassus';H=A(0,-.4,25.6);r=3.75
     T=lambda p:un(ell(p,(0,0,17.3),(4.7,3.7,4.4)),ell(p,(0,0,14.2),(4.0,3.4,2.3)),k=1.4)
@@ -366,4 +411,4 @@ else:
         else: M=Matrix.Rotation(math.radians(a),4,'Z')@(Matrix.Scale(-1,4,(0,1,0)) if cos<-.1 else Matrix.Identity(4))
         if kind in('bateau','galere'): M=M@Matrix.Translation((-1.6*U,0,0)) # its middle lies on the point
         for o in objs: o.matrix_world=M@base[o.name]
-        for c in (list(map(int,os.environ['CC'].split(','))) if 'CC' in os.environ else range(3)): recolour(c);t0=time.time();shoot(f'{out}/{kind}-{c}-{pose}-{way}.png');print('FRAME',round(time.time()-t0,1),flush=True)
+        for c in (list(map(int,os.environ['CC'].split(','))) if 'CC' in os.environ else range(4)): recolour(c);t0=time.time();shoot(f'{out}/{kind}-{c}-{pose}-{way}.png');print('FRAME',round(time.time()-t0,1),flush=True)

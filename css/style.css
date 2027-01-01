@@ -1,5 +1,5 @@
 * { box-sizing: border-box; min-width: 0; }
-:root { --gold: #f0c65a; --wine: #6f171b; --cream: #fbf1d9; --ink: #2b1a12; --red: #a3181d; --blue: #1a4a94; --stone: #ece4d2;
+:root { --gold: #f0c65a; --wine: #6f171b; --cream: #fbf1d9; --ink: #2b1a12; --red: #a3181d; --blue: #1a4a94; --stone: #ece4d2; --green: #12703c;
   --panel: #7d1b20; --panel2: #5a1115; --veil: #5a1115e8; --btn: #4e0f12; --weave: #6a1519; --deep: #0d3049; --line: #b8892f; --line2: #b8892f66; --paper: #f5e9cf; --card: #fffaf0; --glow: #b5342f; --tall: calc(280 / 386); }
 /* The map goes to the very edges of the screen, under the clock and the home bar; panels and buttons stay clear of them. */
 :root { --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); background: var(--deep); }
@@ -80,6 +80,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
   #zoom, #act.right:not([hidden]) ~ #zoom { left: 6px; right: auto; bottom: auto; top: calc(100vw * var(--tall) - 52px + var(--t)); }
   #hud, #act { width: auto; margin-inline: 8px; }
 }
+/* Four players: the same panel, closer together. */
+#scores.four .score { padding: 3px 6px 3px 4px; } #scores.four .score + .score { margin-left: 9px; } #scores.four .score + .score::before { left: -5px; } #scores.four .score b { font-size: 16px; } #scores.four .has svg { margin-left: 5px; } #scores.four .has svg:first-child { margin-left: 0; } .head:has(.four) { gap: 6px; }
 /* Narrow: the numbers go under the names, then the buttons under the steps. */
 @media (min-width: 701px) and (max-width: 1100px) and (min-aspect-ratio: 129/100) { .spqr { font-size: 20px; } #scores .score { padding-right: 6px; } #scores .score + .score { margin-left: 13px; } #scores .score + .score::before { left: -7px; } #steps ol { font-size: 11.5px; } #main { width: 134px; padding-inline: 8px; } .keys { gap: 5px; } #msg { font-size: 15px; } }
 @media (max-width: 700px) { .spqr { display: none; } #scores { flex: 1; } #scores .score + .score { margin-left: 9px; } #scores .score + .score::before { left: -5px; } #hud { grid-template: none / minmax(0, 1fr); } .keys { grid-area: auto; } #main { flex: 1; } #scores .score { flex: 1 1 0; gap: 4px; } .score b { font-size: 14px; } .score > svg { width: 20px; } .score em { margin-left: 4px; } .has { font-size: 13px; } .has svg { margin: 0 1px 0 4px; } #scores .score { padding-inline: 4px; } }
@@ -152,13 +154,18 @@ dialog:has(.players) h2 { font-size: 25px; } dialog:has(.players) h3 { margin: 0
 dialog .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; width: 100%; margin-bottom: 16px; padding: 8px 16px; text-align: left; } .resume span { font-weight: 500; font-size: 15px; }
 .players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .player { --edge: var(--red); border: 2px solid var(--edge); border-radius: 12px; background: var(--card); overflow: hidden; }
-.side1 { --edge: var(--blue); } .side2 { --edge: #8d8069; }
+.side1 { --edge: var(--blue); } .side2 { --edge: #8d8069; } .side3 { --edge: var(--green); }
 .stand { overflow: hidden; pointer-events: none; height: 158px; position: relative; background: var(--deep); border-bottom: 2px solid var(--edge); }
-/* Each leader stands on a place of the map: Gallia, Hispania, Lydia. */
+/* Each leader stands on a place of the map: Gallia, Hispania, Lydia, Aegyptus. */
 .stand::before { content: ''; position: absolute; top: 0; left: 50%; width: 600px; height: 260px; margin-left: -300px; background: url(../img/relief.jpg) -226px -309px / 1875px 1125px; }
-.side1 .stand::before { background-position: -43px -544px; } .side2 .stand::before { background-position: -979px -570px; }
+.side1 .stand::before { background-position: -43px -544px; } .side2 .stand::before { background-position: -979px -570px; } .side3 .stand::before { background-position: -860px -865px; }
 .stand i { position: absolute; left: 50%; bottom: -9px; width: 168px; height: 168px; margin-left: -84px; background: url(../img/chef-0.webp) center / contain no-repeat; }
-.side1 .stand i { background-image: url(../img/chef-1.webp); } .side2 .stand i { background-image: url(../img/chef-2.webp); }
+.side1 .stand i { background-image: url(../img/chef-1.webp); } .side2 .stand i { background-image: url(../img/chef-2.webp); } .side3 .stand i { background-image: url(../img/chef-3.webp); }
+/* The optional fourth player: a narrow button beside the three cards, then a card like the others with a cross to remove it. */
+.players:not(.four) { grid-template-columns: repeat(3, minmax(0, 1fr)) 76px; } .players.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+dialog .fourth { display: grid; align-content: center; justify-items: center; gap: 4px; padding: 6px; border: 2px dashed #a98a55; border-radius: 12px; background: #fffaf080; font-size: 15px; line-height: 1.15; } .fourth b { font-size: 34px; line-height: 1; }
+dialog .stand button { position: absolute; right: 7px; top: 7px; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 1; pointer-events: auto; }
+.four .who:not(ul) { padding-inline: 8px; } .four .seg + .seg button { font-size: 13.5px; }
 .who:not(ul) { margin: 0; padding: 11px 12px 12px; display: grid; gap: 9px; text-align: center; }
 .player input[type=text], .player .who > b { font-size: 19px; font-weight: 700; text-align: center; min-height: 44px; display: grid; place-items: center; }
 .player .seg button { flex: 1 1 0; padding: 6px 2px; } .player .seg + .seg button { font-size: 15px; min-height: 40px; }
@@ -167,7 +174,7 @@ dialog .start { flex: 1 1 0; min-height: 62px; font-size: 22px; line-height: 1.1
 .starts { display: flex; gap: 12px; margin-top: 16px; } .fine { margin-top: 8px; text-align: center; font-size: 15px; color: #6b5546; }
 .more { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } dialog .more button { flex: 1 1 0; font-size: 16px; padding-inline: 6px; } dialog .more button[aria-expanded=true] { background: #ead9b4; }
 @media (max-width: 700px) {
-  .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; border: 0; border-right: 2px solid var(--edge); }
+  .players.players { grid-template-columns: minmax(0, 1fr); gap: 10px; } dialog .fourth { display: flex; justify-content: center; align-items: center; min-height: 48px; font-size: 17px; } .fourth b { font-size: 24px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; border: 0; border-right: 2px solid var(--edge); }
   .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; } .starts { flex-direction: column; gap: 8px; }
 }
 .seg { display: flex; }
@@ -288,6 +295,7 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 .phone.lit { --back: linear-gradient(#8a1d22, #4b0d11); --key: var(--btn); --rim: #c99a3c; background: #4b0d11; }
 .phone.lit[data-side="1"] { --back: linear-gradient(#1f4f9b, #0c2350); --key: #0b2350; background: #0c2350; }
 .phone.lit[data-side="2"] { --back: linear-gradient(#6f6656, #39332a); --key: #38322a; background: #39332a; }
+.phone.lit[data-side="3"] { --back: linear-gradient(#1b6b41, #07301a); --key: #06301a; background: #07301a; }
 .phone #map { position: fixed; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
 .phone #zoom, .phone #hud, .phone #act, .phone #say { display: none !important; }
 .phone #game { position: fixed; inset: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden auto; max-width: 560px; margin: auto; padding: calc(16px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom)); background: var(--back); border: 3px solid var(--side); border-radius: 14px; }
@@ -371,7 +379,7 @@ body[data-map=china] { --gold: #e8bf68; --wine: #7c1613; --cream: #fff3dc; --ink
 [data-map=china] .shield text { fill: #4a2a1c; stroke: #fff4da; stroke-width: .8px; stroke-opacity: .7; paint-order: stroke; stroke-linejoin: round; }
 [data-map=china] .shield .rn { font-size: 4.7px; letter-spacing: .2px; } [data-map=china] .shield .rb { font-size: 8.2px; }
 /* A whole region held: its bonus takes the colour of that player. */
-[data-map=china] .shield.held text { stroke-width: 1.3px; stroke-opacity: 1; } [data-map=china] .shield[data-side="0"] text { fill: #a3121f; } [data-map=china] .shield[data-side="1"] text { fill: #143f86; } [data-map=china] .shield[data-side="2"] text { fill: #fffdf4; stroke: #33191f; }
+[data-map=china] .shield.held text { stroke-width: 1.3px; stroke-opacity: 1; } [data-map=china] .shield[data-side="0"] text { fill: #a3121f; } [data-map=china] .shield[data-side="1"] text { fill: #143f86; } [data-map=china] .shield[data-side="2"] text { fill: #fffdf4; stroke: #33191f; } [data-map=china] .shield[data-side="3"] text { fill: #0d5a30; }
 [data-map=china] .nm { fill: #2c1713; stroke: #fbeed0; stroke-width: 2.1px; stroke-opacity: 1; } [data-map=china] .p { stroke: #fbf0d4; stroke-width: .95; } [data-map=china] .route { stroke: #8d1f1c; stroke-width: 1.3; stroke-dasharray: 3.4 2.2; }
 [data-map=china] .sea-name { font-family: "Kaushan Script", Georgia, serif; font-weight: 400; letter-spacing: .3px; fill: #1f4a46; fill-opacity: .9; } [data-map=china] .wild { fill: #6d5033; }
 /* The frame: gold lines and a band in the colour of the player to move, around the screen; gold corners on the panel. */
@@ -383,9 +391,9 @@ body[data-map=china] .spqr { font: 400 28px/1 "Kaushan Script", Georgia, serif; 
 body[data-map=china] #steps ol { font-family: "Kaushan Script", Georgia, serif; font-weight: 400; } body[data-map=china] #steps li { background: #2c0709a0; color: #e6c9a0; } body[data-map=china] #steps li.on { background: linear-gradient(#f3d58a, #d9a548); color: #4a0c0d; }
 body[data-map=china] #scores .score.on { background: #2c0709b0; box-shadow: inset 0 0 0 1.5px #d9a94e; }
 body[data-map=china]:not(.phone) dialog { border-radius: 5px; border: 3px solid #2c0d0b; box-shadow: inset 0 0 0 2px #c9953f, inset 0 0 0 7px #7c1613, inset 0 0 0 8.5px #c9953f, 0 20px 60px #000a; }
-/* The three leaders stand on the map: Kuaiji, Yanmen, Chengdu. */
-body[data-map=china] .stand::before { background: url(../img/china/relief.jpg) -870px -640px / 1875px 1125px; } body[data-map=china] .side1 .stand::before { background-position: -640px -100px; } body[data-map=china] .side2 .stand::before { background-position: -290px -480px; }
-body[data-map=china] .stand i { width: 168px; height: 168px; margin-left: -84px; bottom: -9px; background: url(../img/china/chef-0.webp) center / contain no-repeat; } body[data-map=china] .side1 .stand i { background-image: url(../img/china/chef-1.webp); } body[data-map=china] .side2 .stand i { background-image: url(../img/china/chef-2.webp); background-position: center; }
+/* The leaders stand on the map: Kuaiji, Yanmen, Chengdu, Luoyang. */
+body[data-map=china] .stand::before { background: url(../img/china/relief.jpg) -870px -640px / 1875px 1125px; } body[data-map=china] .side1 .stand::before { background-position: -640px -100px; } body[data-map=china] .side2 .stand::before { background-position: -290px -480px; } body[data-map=china] .side3 .stand::before { background-position: -545px -335px; }
+body[data-map=china] .stand i { width: 168px; height: 168px; margin-left: -84px; bottom: -9px; background: url(../img/china/chef-0.webp) center / contain no-repeat; } body[data-map=china] .side1 .stand i { background-image: url(../img/china/chef-1.webp); } body[data-map=china] .side2 .stand i { background-image: url(../img/china/chef-2.webp); background-position: center; } body[data-map=china] .side3 .stand i { background-image: url(../img/china/chef-3.webp); }
 .dimmed .peak { opacity: .8; }
 /* Its free corner is at the bottom right: the panel is narrow and tall there, and the zoom stands above it. */
 @media (min-aspect-ratio: 129/100) {
@@ -397,7 +405,7 @@ body[data-map=china] .stand i { width: 168px; height: 168px; margin-left: -84px;
   body[data-map=china] .keys { grid-area: auto; gap: 5px; } body[data-map=china] #main { flex: 1; width: auto; padding-inline: 6px; font-size: 16px; } body[data-map=china] #menu, body[data-map=china] #back, body[data-map=china] #undo { width: 42px; padding-inline: 8px; } body[data-map=china] #cards { padding-inline: 8px; }
   body[data-map=china] #act.right { left: calc(var(--f) + 4px + var(--l)); right: auto; bottom: auto; top: calc(var(--f) + 4px + var(--t)); }
   body[data-map=china]:not(.board) #act { padding: 14px 15px; } body[data-map=china]:not(.board) #act:not(.right) { left: calc(var(--f) + 4px + var(--l)); bottom: calc(var(--f) + 4px + var(--b)); }
-  body[data-map=china] #zoom, body[data-map=china] #act.right:not([hidden]) ~ #zoom { left: auto; right: calc(var(--f) + 6px + var(--r)); bottom: calc(300px + var(--b)); flex-direction: column; }
+  body[data-map=china] #zoom, body[data-map=china] #act.right:not([hidden]) ~ #zoom { left: auto; right: calc(var(--f) + 6px + var(--r)); bottom: calc(300px + var(--b)); flex-direction: column; } body[data-map=china] #hud:has(.four) ~ #zoom, body[data-map=china] #hud:has(.four) ~ #act.right:not([hidden]) ~ #zoom { bottom: calc(334px + var(--b)); }
 }
 @media (max-aspect-ratio: 129/100) { body[data-map=china]:not(.board) { --f: 8px; } body[data-map=china]:not(.board) :is(#hud, #act) { position: relative; inset: auto; margin-inline: 14px; padding: 13px 14px 14px; } body[data-map=china]:not(.board) #zoom, body[data-map=china]:not(.board) #act.right:not([hidden]) ~ #zoom { left: auto; right: 14px; top: calc(100vw * var(--tall) - 6px + var(--t)); transform: translateY(-100%); flex-direction: column; } }
 @media (min-aspect-ratio: 129/100) and (max-height: 480px) { body[data-map=china] .spqr { display: none; } body[data-map=china] { --f: 8px; } body[data-map=china] #hud { width: max(226px, 23.5vw); padding: 9px 10px 10px; gap: 5px; } body[data-map=china] #steps ol { font-size: 10px; } body[data-map=china] #scores .score { min-height: 28px; } body[data-map=china] .keys button { min-height: 44px; } body[data-map=china] #zoom { bottom: calc(100% - 120px); }
