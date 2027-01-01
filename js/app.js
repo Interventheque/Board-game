@@ -1072,8 +1072,9 @@ function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
   const old = load();
-  if (!old) names = [...MAPS[wish.map].plain];   // the map behind this screen follows the chosen game
-  choosing = true; useWorld(wish.map);
+  choosing = true;
+  if (!old && s.map !== wish.map) { names = [...MAPS[wish.map].plain]; s = G.newGame(random, { map: wish.map }); draw(); }   // the board behind this screen follows the chosen game
+  useWorld(wish.map);
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
   const player = side => {
