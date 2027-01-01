@@ -18,13 +18,13 @@
 <body>
 <main class="game">
   <section class="board" id="board" aria-label="Plateau"><canvas id="ground"></canvas><canvas id="pieces"></canvas><svg id="marks" aria-hidden="true"></svg><div id="held" hidden></div></section>
-  <section class="panel">
+  <section class="panel" id="panel">
     <div class="top"><h1>Block-S</h1><button data-full aria-label="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button data-menu aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
     <div class="chips" id="chips"></div>
     <p class="say" id="say" aria-live="polite"></p>
     <div class="drawer" id="drawer"></div>
   </section>
-  <aside class="other"></aside>
+  <div class="tools corner" id="corner" hidden></div>
 </main>
 <dialog id="dlg"></dialog>
 <script type="module" src="js/app.js"></script>
