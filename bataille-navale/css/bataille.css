@@ -1,0 +1,48 @@
+* { box-sizing: border-box; min-width: 0; }
+:root { --nuit: #122536; --rouge: #e0443a; --bleu: #3b8ae6; --puce: #ffffff1c; --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); background: #02304d url(../img/mer.webp) 50% / cover; }
+html, body { height: 100%; }
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+body { margin: 0; overflow: hidden; color-scheme: dark; color: #fff; font: 700 20px/1.25 "Alegreya Sans", Optima, sans-serif; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+h1, h2 { font: 700 34px/1.12 Cinzel, Georgia, serif; margin: 0; } p { margin: 0; } img { display: block; -webkit-user-drag: none; pointer-events: none; }
+button { font: 800 21px/1.1 "Alegreya Sans", Optima, sans-serif; color: inherit; background: var(--puce); border: 0; border-radius: 14px; min-height: 50px; padding: 8px 16px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+[hidden] { display: none !important; }
+#annonce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+main { position: fixed; inset: var(--t) var(--r) var(--b) var(--l); }
+/* Le cadre de la couleur de qui joue, sur tout l'écran. */
+main::after { content: ''; position: fixed; inset: 0; border: 7px solid var(--c, transparent); pointer-events: none; transition: border-color .4s; z-index: 5; } @media (max-width: 700px), (max-height: 500px) { main::after { border-width: 4px; } }
+
+/* Une mer : --u est le côté d'une case, donné par app.js. */
+.mer { position: absolute; width: calc(var(--u) * 10); height: calc(var(--u) * 10); background: linear-gradient(#ffffff3d 1.5px, transparent 1.5px) 0 -1px / 100% var(--u), linear-gradient(90deg, #ffffff3d 1.5px, transparent 1.5px) -1px 0 / var(--u) 100%, #02304d40; box-shadow: 0 0 0 3px var(--c), 0 0 22px #0008; touch-action: none; transition: filter .4s; }
+#combat .mer:not(.cible) { filter: brightness(.74); } .mer.cible { cursor: crosshair; }
+.navire { position: absolute; width: calc(var(--u) * var(--long)); height: calc(var(--u) * 1.2); margin: calc(var(--u) * -.1) 0 0; } .navire.v { width: calc(var(--u) * 1.2); height: calc(var(--u) * var(--long)); margin: 0 0 0 calc(var(--u) * -.1); } .navire img { position: relative; width: 100%; height: 100%; }
+.navire::before { content: ''; position: absolute; inset: 25% 1%; border-radius: 50%; background: #d8f4ff66; filter: blur(calc(var(--u) * .1)); } .navire.v::before { inset: 1% 25%; }
+.navire.neuf { animation: paraitre .5s .25s backwards; } @keyframes paraitre { from { opacity: 0; } }
+.eau { position: absolute; width: var(--u); height: var(--u); background: radial-gradient(#fff 0 13%, #fff0 16% 24%, #ffffffa0 30%, #fff0 38%); } .eau.neuf { animation: paraitre .5s .7s backwards; }
+.bande { position: absolute; background: #ffffff26; pointer-events: none; } .rond { position: absolute; width: calc(var(--u) * 1.12); height: calc(var(--u) * 1.12); margin: calc(var(--u) * -.06); border: 3.5px solid #fff; border-radius: 50%; box-shadow: 0 0 14px #fff9, inset 0 0 10px #fff6; pointer-events: none; } .vise-non .rond { border-color: #ff7466; box-shadow: none; opacity: .8; }
+.aide { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 12px; font-size: clamp(17px, calc(var(--u) * .46), 27px); text-shadow: 0 1px 8px #001522, 0 0 3px #001522; pointer-events: none; }
+/* La flotte en petit : ce qui reste à flot. Un navire coulé se devine sous l'eau. */
+.flotte { position: absolute; display: flex; align-items: center; justify-content: space-between; } .flotte img { width: calc(var(--k) * var(--long)); } .flotte.tete { transform: rotate(180deg); }
+#scene { position: absolute; inset: 0; } #toile { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+#outils { position: absolute; display: flex; gap: 8px; z-index: 6; } #outils button { width: 50px; height: 50px; padding: 11px; background: #041c2dcc; }
+svg.trait { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Placer sa flotte. */
+#placer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 42px; padding: 24px 40px; } #placer .mer { position: relative; flex: none; } #placer .mots { flex: 0 1 330px; align-self: stretch; display: flex; flex-direction: column; gap: 16px; padding: 24px 0; } #placer .mots p { font-weight: 500; font-size: 24px; }
+#placer .navire { cursor: grab; touch-action: none; transition: left .18s, top .18s; } #placer .navire.pris { transition: none; z-index: 3; cursor: grabbing; } #placer .navire.pris img { transform: scale(1.07); filter: drop-shadow(0 10px 8px #0009); } #placer .navire.pris::before { display: none; }
+#ici { position: absolute; background: #ffffff4d; box-shadow: 0 0 0 2.5px #fff; pointer-events: none; }
+.actions { margin-top: auto; display: flex; gap: 12px; } .blanc { background: #fff; color: var(--nuit); min-height: 66px; font-size: 24px; } .actions .blanc { flex: 1; } .actions #melanger { flex: 0 0 66px; padding: 14px; }
+.debout #placer { flex-direction: column; gap: 16px; padding: 14px 10px; } .debout #placer .mots { flex: 0 0 auto; align-self: center; width: min(100%, 560px); gap: 8px; padding: 0; } .debout #placer .actions { margin-top: 10px; }
+.petit #placer { gap: 18px; } .petit #placer .mots { gap: 8px; padding: 6px 0; } .petit h1 { font-size: 24px; } .petit #placer .mots p { font-size: 18px; } .petit .actions .blanc { min-height: 54px; } .petit .actions #melanger { flex-basis: 54px; padding: 11px; }
+#passer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; text-align: center; padding: 20px; } body:has(#passer)::before { content: ''; position: fixed; inset: 0; background: #02182ab8; }
+#passer h1 { font-size: clamp(32px, 5.4vw, 58px); } #passer button { background: var(--c); min-height: 70px; padding: 0 38px; font-size: 26px; }
+
+dialog { width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 0; border-radius: 20px; padding: 22px; background: #0d2a41; color: inherit; box-shadow: 0 0 0 1.5px #ffffff38, 0 24px 60px #000a; } dialog::backdrop { background: #010d17a6; }
+dialog > * + * { margin-top: 14px; } dialog p, dialog li { font-weight: 500; font-size: 20px; } dialog ul { margin-bottom: 0; padding-left: 22px; } dialog li + li { margin-top: 7px; }
+.gros { width: 100%; min-height: 66px; font-size: 24px; } .gros.blanc { background: #fff; color: var(--nuit); } .rang { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+[aria-pressed=true] { background: #fff; color: var(--nuit); }
+.siege { padding: 9px 11px; border-radius: 12px; background: #0003; border-left: 8px solid var(--c); } input { font: 700 20px "Alegreya Sans", sans-serif; width: 100%; height: 50px; padding: 0 12px; border: 0; border-radius: 10px; background: #0004; color: inherit; -webkit-user-select: text; user-select: text; }
+.lien { display: grid; place-items: center; min-height: 50px; border-radius: 14px; background: var(--puce); color: inherit; text-decoration: none; font-weight: 800; } .fin { font-size: 17px !important; opacity: .8; text-align: center; } .fin:empty { display: none; }
+@media (max-width: 480px) { dialog { padding: 14px; } button { padding: 8px 10px; } }
+@media (max-height: 500px) { dialog { padding: 14px 18px; } dialog > * + * { margin-top: 9px; } .gros { min-height: 52px; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
