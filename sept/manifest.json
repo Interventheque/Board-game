@@ -1,5 +1,5 @@
 {
-  "id": "./", "name": "Sept", "short_name": "Sept", "lang": "fr",
+  "id": "./", "name": "Siete", "short_name": "Siete", "lang": "fr",
   "start_url": "./", "scope": "../", "display": "fullscreen", "orientation": "any",
   "background_color": "#2c3f4d", "theme_color": "#22323f",
   "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]

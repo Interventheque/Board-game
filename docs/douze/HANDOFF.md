@@ -1,4 +1,4 @@
-# Douze (Skip-Bo style): where the work stands
+# Doce, once called Douze (Skip-Bo style): where the work stands
 
 Online since January 1, 2027 (765c12c, with Sept).
 
