@@ -5,7 +5,7 @@
 const FICHIERS = {
  "../js/music.js": "1a5368a91a6e77a4",
  "../js/qr.js": "6e10fa8451a5ce80",
- "css/trains.css": "65ef8ef2aeb21531",
+ "css/trains.css": "1184d7766cf841cf",
  "fonts/alegreya-sans-500.woff2": "dedb7e4dce28b07c",
  "fonts/alegreya-sans-700.woff2": "1a2f3006ecc70434",
  "fonts/alegreya-sans-800.woff2": "0edde0f55307d85e",
@@ -65,21 +65,21 @@ const FICHIERS = {
  "js/local.js": "a1ed57862132e983",
  "js/nouvelles.js": "4bb38903d8276772",
  "js/parcours.js": "5795614323f4f307",
- "js/plateau.js": "95081f3f68b1a7f0",
+ "js/plateau.js": "393d66cd0978d973",
  "js/regles.js": "218145ffb421da26",
  "js/reseau.js": "13426aded82ccd1c",
  "js/robots.js": "36ef9506392d0e44",
  "js/salle.js": "9dad50dc279c29ce",
  "js/solo.js": "3b4e6c9218546d79",
  "js/sons.js": "0ab499324413ceb7",
- "js/table.js": "3d458e05b4830f62",
+ "js/table.js": "fb7dfbe4ebc070e4",
  "js/teinte.js": "008585ae8bf6e5e5",
  "js/telephone.js": "e74c3a1db99eab10",
  "js/trace.js": "083ebd3949ddb6a3",
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "69569abd27eef100"
 };
-const VERSION = '8bc0da3f91c88cd4';
+const VERSION = '859adba39ecd15c3';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

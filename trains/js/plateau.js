@@ -22,7 +22,7 @@ const texte = (x, y, t, s, f = '#fff', w = 800, a = 'middle', plus = '') => `<te
 export const DEFS = `<defs><linearGradient id="pan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d5f5b"/><stop offset="1" stop-color="#0e3634"/></linearGradient>${FOND.map(([a, b], j) => `<linearGradient id="pj${j}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}</defs>`;
 
 // Les endroits sans ville ni voie, où les cartes payées peuvent tomber.
-export const LIBRES = [[735, 250], [430, 930], [1140, 915], [1085, 190], [560, 175]];
+export const LIBRES = [[735, 250], [430, 930], [1140, 915], [1085, 190], [560, 175], [1140, 850], [470, 850], [92, 250], [735, 175]];
 export const ville = (g, c) => versEcran(g, V[c].x, V[c].y);
 
 // ---------- les voies
@@ -61,7 +61,7 @@ export function lignes(g, liste) {
 }
 // Le barème, dans un coin vide de la carte : combien de points pour une voie de 1 à 6 wagons.
 export function bareme(g) {
-  const w = 34, x0 = 252 - 3 * w, y0 = 914; let s = `<g opacity=".92"><rect x="${x0 - 8}" y="${y0 - 6}" width="${6 * w + 16}" height="62" rx="9" fill="#fbf3df" fill-opacity=".8" stroke="#a78449" stroke-width="1.3"/>`;
+  const w = 34, x0 = 252 - 3 * w, y0 = 909; let s = `<g opacity=".92"><rect x="${x0 - 8}" y="${y0 - 6}" width="${6 * w + 16}" height="62" rx="9" fill="#fbf3df" fill-opacity=".8" stroke="#a78449" stroke-width="1.3"/>`;
   for (let n = 1; n < 7; n++) s += `<g transform="translate(${x0 + (n - .5) * w} ${y0})">${n > 1 ? `<path d="M${-w / 2} 2V48" stroke="#a78449" stroke-opacity=".5"/>` : ''}${texte(-6, 17, n, 16, '#6a3a16')}${icone('wagon', 6.5, 11, 13, '#6a3a16')}${texte(0, 39, '+' + POINTS[n], 20, '#7a2030', 900)}${texte(0, 51, n > 1 ? 'points' : 'point', 9.5, '#8a6a48', 700)}</g>`;
   return carte(g, s + '</g>');
 }

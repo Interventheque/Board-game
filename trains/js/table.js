@@ -104,7 +104,7 @@ export class Table {
       else if (x.t === 'debut') await this.commencer(x.j);
       else if (x.t === 'changees') { await this.annoncer('Trois locomotives : on change les cartes', TEMPS * 9 * Math.max(a, .5)); await this.etaler(e.state.table, a); }
       else if (x.t === 'melange') jouerSon('melange');
-      else if (x.t === 'dernier') { const w = e.state.J[x.j].w, moi = this.solo && !x.j, nom = echappe(this.places[x.j].nom); jouerSon('cloche'); await this.affiche(x.j, 'Dernier tour !', `${moi ? 'Il vous reste' : `Il reste à ${nom}`} ${w ? `${w} wagon${w > 1 ? 's' : ''}` : 'aucun wagon'}. Chacun joue encore une fois${moi ? ', vous aussi' : ''}.`, this.quart, TEMPS * 19); }
+      else if (x.t === 'dernier') { const w = e.state.J[x.j].w, moi = this.solo && !x.j, nom = echappe(this.places[x.j].nom); jouerSon('cloche'); await this.affiche(x.j, 'Dernier tour !', `${w ? `Il ${moi ? 'vous ' : ''}reste ${w} wagon${w > 1 ? 's' : ''}${moi ? '' : ` à ${nom}`}` : `${moi ? 'Vous n’avez' : `${nom} n’a`} plus de wagons`}. Chacun joue encore une fois${moi ? ', vous aussi' : ''}.`, this.quart, TEMPS * 19); }
     }
   }
   // Où va une carte prise par ce joueur.
@@ -148,9 +148,9 @@ export class Table {
     });
   }
   // L'endroit libre de la carte le plus près de ce joueur, qui ne cache aucun des points gardés.
-  libre(garde, large, haut, de, zones = P.LIBRES) {
-    const g = this.g, ecart = ([x, y]) => Math.min(...garde.map(([u, w]) => Math.hypot(Math.max(0, Math.abs(u - x) - large / 2), Math.max(0, Math.abs(w - y) - haut / 2)))), Z = zones.map(([x, y]) => P.versEcran(g, x, y)).filter(([x, y]) => x > large / 2 + 30 && x < g.W - large / 2 - 30 && y < g.H - 70), loin = Z.filter(z => ecart(z) > 46);
-    return (loin.length ? loin : Z).reduce((m, z) => { const note = loin.length ? -Math.hypot(z[0] - de.x, z[1] - de.y) : ecart(z); return !m || note > m.note ? { z, note } : m; }, null).z;
+  libre(garde, l, h, de, zones = P.LIBRES) {
+    const g = this.g, [large, haut] = this.quart % 2 ? [h, l] : [l, h], ecart = ([x, y]) => Math.min(...garde.map(([u, w]) => Math.hypot(Math.max(0, Math.abs(u - x) - large / 2), Math.max(0, Math.abs(w - y) - haut / 2)))), Z = zones.map(([x, y]) => P.versEcran(g, x, y)).filter(([x, y]) => x > large / 2 + 30 && x < g.W - large / 2 - 30 && y > haut / 2 + 30 && y < g.H - haut / 2 - 30), loin = Z.filter(z => ecart(z) > 46);
+    return (loin.length ? loin : Z.length ? Z : zones.map(([x, y]) => P.versEcran(g, x, y))).reduce((m, z) => { const note = loin.length ? -Math.hypot(z[0] - de.x, z[1] - de.y) : ecart(z); return !m || note > m.note ? { z, note } : m; }, null).z;
   }
   // Les cartes payées, lancées sur la table depuis la place du joueur, puis ramassées vers le paquet. Elles tombent là où elles ne cachent
   // ni la voie, ni ses villes, ni la locomotive qui avance.
@@ -204,19 +204,19 @@ export class Table {
   ouvrirBillet(j) { jouerSon('touche'); this.ouvert = this.ouvert === j ? -1 : j; this.dessus(); clearTimeout(this.ferme); this.ferme = setTimeout(() => { this.ouvert = -1; if (this.v && !this.mort) this.dessus(); }, 5000); }
   // Un trajet jugé : son billet se pose près du joueur, puis reçoit le coup de tampon, ou se froisse.
   juger(j, { a, b, p }, ok, ms) {
-    const g = this.g, A = P.ville(g, a), B = P.ville(g, b), e = document.createElement('div'), [x, y] = this.libre([A, B, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], 290, 150, this.solo ? { x: g.W / 2, y: 0 } : this.cible(j), [[735, 250], [600, 945], [1140, 915]]), t = calme() ? 0 : Math.min(1, ms / (TEMPS * 8));
+    const g = this.g, A = P.ville(g, a), B = P.ville(g, b), e = document.createElement('div'), [x, y] = this.libre([A, B, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], 290, 116, this.solo ? { x: g.W / 2, y: 0 } : this.cible(j), [[735, 250], [600, 890], [1140, 905], [470, 850], [1140, 850]]), t = calme() ? 0 : Math.min(1, ms / (TEMPS * 8));
     e.className = `verdict ${ok ? 'oui' : 'non'}`; e.innerHTML = `<small>${this.solo && !j ? 'Votre trajet' : echappe(this.places[j].nom)}</small><strong>${G.NOM[a]} – ${G.NOM[b]}</strong><em>${ok ? '+' : '−'}${p}</em><i>${ok ? 'Réussi' : 'Raté'}</i>`;
     for (const [n, v] of Object.entries({ '--j': JOUEUR[j], '--tour': this.quart * 90 + 'deg', '--t': t })) e.style.setProperty(n, v); e.style.left = x + 'px'; e.style.top = y + 'px'; this.vol.append(e);
     const coup = setTimeout(() => jouerSon(ok ? 'tampon' : 'froisse'), TEMPS * 3.1 * t); return () => { clearTimeout(coup); if (calme()) return e.remove(); const x2 = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TEMPS, fill: 'forwards' }); x2.finished.catch(() => {}).then(() => e.remove()); };
   }
   // À la fin : chaque trajet se montre sur la carte, et la locomotive avance ou recule d'autant. Un toucher passe au suivant, deux de suite passent tout.
   async finale() {
-    const S = this.v.score, v = this.v, pas = ms => this.pause(ms * (vite ? .5 : 1)); this.occupe = true; this.presse = false; this.pos = v.J.map(x => x.pts); this.placer(); this.avis = 'Les trajets secrets'; this.dessus(); await pas(TEMPS * 7);
-    for (const j of [...S.ordre].reverse()) for (const { k, ok } of S.J[j].t.slice().sort((a, b) => a.ok - b.ok)) {
-      if (this.mort || this.presse === 2) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.avis = `${this.places[j].nom} : ${ok ? 'réussi, +' : 'raté, −'}${p}`; this.dessus(); const ms = TEMPS * 10 * (vite ? .5 : 1), oter = this.juger(j, { a, b, p }, ok, ms);
+    const S = this.v.score, v = this.v, pas = ms => this.pause(ms * (vite ? .5 : 1)); this.occupe = true; this.presse = false; this.pos = v.J.map(x => x.pts); this.placer(); this.note = 'Les trajets secrets'; this.dessus(); await pas(TEMPS * 7);
+    for (const j of [...S.ordre].reverse()) for (const { k, ok } of S.J[j].t.slice().sort((a, b) => b.ok - a.ok)) {
+      if (this.mort || this.presse === 2) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.note = `Les trajets secrets : ${this.solo && !j ? 'vous' : this.places[j].nom}`; this.dessus(); const ms = TEMPS * 10 * (vite ? .5 : 1), oter = this.juger(j, { a, b, p }, ok, ms);
       await this.pause(ms * .42); const r = this.rouler(j, this.pos[j] + (ok ? p : -p), this.presse ? .2 : vite ? .5 : .8, false); await this.pause(ms * .58); if (!this.presse) await r; oter();
     }
-    this.trajet = null; this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); for (const r of this.roule.values()) await r.fini; if (!this.mort) this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); const egaux = S.J.filter(x => x.bonus).length;
+    this.trajet = null; this.note = ''; this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); for (const r of this.roule.values()) await r.fini; if (!this.mort) this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); const egaux = S.J.filter(x => x.bonus).length;
     for (const j of S.ordre) if (S.J[j].bonus && !this.mort && this.presse !== 2) {
       this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.avis = `${egaux > 1 ? 'Égalité, le bonus va aussi à' : 'Plus longue ligne :'} ${this.places[j].nom}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('tampon'); this.presse = false; const r = this.rouler(j, this.pos[j] + S.J[j].bonus); await pas(TEMPS * 14); if (!this.presse) await r;
     }
