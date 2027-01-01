@@ -38,7 +38,7 @@ async function go() {
   const t0 = Date.now();
   while (played < moves) {
     if (Date.now() - t0 > (+q.get('max') || 55) * 1000) { note = 'TEMPS'; break; }
-    const over = d.querySelector('[data-do=again]'); if (over) { rounds++; const h2 = d.querySelector('h2').textContent; note = h2; if (+q.get('target') && /manche/.test(h2)) { press(over); await nap(300); continue; } break; }
+    const over = d.querySelector('dialog[open] [data-do=again]'); if (over) { rounds++; const h2 = d.querySelector('dialog h2').textContent; note = h2; if (+q.get('target') && /manche/.test(h2)) { press(over); await nap(300); continue; } break; }
     const s = state(); if (!s || s.over || s.fresh) { await nap(40); continue; } const pl = s.players[s.turn];
     // The word, at its place: on the phone of its player, or beside the hand.
     const call = Object.values(phones).map(f => doc(f).querySelector('[data-do=say], [data-do=catch]')).find(Boolean) ?? d.querySelector('[data-t=say], [data-t=catch]');
