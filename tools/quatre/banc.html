@@ -25,9 +25,14 @@ const press = (el, what = '') => { if (!el) throw new Error(`bouton absent ${wha
 const state = () => JSON.parse(localStorage.getItem('quatre-partie')), phones = {}, phone = (s, who) => phones[SIDES.indexOf(s.players[who].side)];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 async function go() {
-  await until(() => doc(ipad).querySelector('[data-do=new]'), 'menu'); await nap(400); const d = doc(ipad);
+  await until(() => doc(ipad).querySelector('[data-do=new]'), 'menu'); await nap(400); let d = doc(ipad);
   if (q.has('menu')) { note = 'menu'; return out(); } if (q.has('regles')) { press(d.querySelector('[data-do=rules]')); note = 'regles'; return out(); }
-  press(d.querySelector('[data-do=new]')); const s0 = await until(state, 'partie');
+  // pose=12: the first player holds 12 cards, two jokers among them, in a game already begun; pose=1 shows the button of the last card.
+  if (q.has('pose')) { const v = q.get('v') ?? 'classique', sides = n === 2 ? ['bas', 'haut'] : n === 3 ? ['bas', 'gauche', 'droite'] : SIDES, g = R.newGame(['Jay', 'Marie', 'Alex', 'Zoé'].slice(0, n).map((name, i) => ({ name: i >= n - bots ? `Robot ${i + 1}` : name, bot: i >= n - bots ? 'normal' : null, side: mode === 'phones' ? sides[i] : null })), { version: v, rules: Object.fromEntries(on.map(x => [x, true])), target: +q.get('target') || 0 }), k = +q.get('pose'), all = [...R.DECKS[R.VERSIONS[v].deck]], pick = f => all.splice(all.findIndex(f), 1)[0], rnd = () => all.splice(Math.floor(Math.random() * all.length), 1)[0], of = (c, v) => id => R.CARDS[id].c === c && R.CARDS[id].v === v;
+    g.give = null; g.pile = [pick(of(0, 5))]; g.colour = 0; g.turn = 0; if (k === 1) { g.players[0].hand = [rnd()]; g.turn = 1; g.last = { who: 0, said: false }; } else { g.players[0].hand = [pick(of(null, 'joker')), pick(of(null, v === 'equipes' ? 'relais' : 'plus4')), pick(of(3, 7)), pick(of(3, 'passe')), pick(of(2, 'tour')), pick(of(1, 'plus2')), pick(of(1, 9))].slice(0, k); while (g.players[0].hand.length < k) g.players[0].hand.push(rnd()); }
+    if (stop === 'other') g.players[0].hand.push(pick(of(0, 7))); g.players[0].hand.sort((a, b) => (R.CARDS[a].c ?? 9) * 200 + a - (R.CARDS[b].c ?? 9) * 200 - b); g.players.slice(1).forEach((p, i) => { p.hand = Array.from({ length: [4, 12, 21][i] }, rnd).sort((a, b) => a - b); }); g.deck = all; Object.assign(g, { phones: mode === 'phones', angle: 0 }); if (q.has('due')) { g.due = { n: 6, v: 'plus2' }; }
+    localStorage.setItem('quatre-partie', JSON.stringify(g)); ipad.contentWindow.location.reload(); await nap(600); await until(() => doc(ipad).querySelector('[data-do=resume]'), 'reprendre'); }
+  press(doc(ipad).querySelector(q.has('pose') ? '[data-do=resume]' : '[data-do=new]')); const s0 = await until(state, 'partie'); d = doc(ipad);
   if (mode === 'phones' && s0.phones) {
     await until(() => d.querySelectorAll('svg.qr').length === n - bots, 'codes'); if (q.has('codes')) { note = 'codes'; return out(); }
     const keys = JSON.parse(localStorage.getItem('quatre-salle')).keys; let i = 0;
@@ -35,6 +40,7 @@ async function go() {
     if (i > 3) Object.assign(phones[SIDES.indexOf(s0.players[3].side)].style, { left: `${14 + w * k + 250}px`, top: '240px' });
     await until(() => d.getElementById('join').hidden, 'tous là');
   } else if (mode === 'phones') trouble('pas de mode téléphones');
+  if (stop === 'pose') { await nap(2200); note = 'pose'; return out(); }
   const t0 = Date.now();
   while (played < moves) {
     if (Date.now() - t0 > (+q.get('max') || 55) * 1000) { note = 'TEMPS'; break; }
@@ -54,12 +60,12 @@ async function go() {
     }
     if (R.stuck(s)) { const see = d.querySelector('[data-t=see]'); if (see) press(see); if (stop === 'stuck') { await nap(300); note = 'stuck'; return out(); } await nap(30); stuck(s); continue; }
     if (pl.bot || s.due && !R.mayAnswer(s)) { await nap(30); continue; }
-    const m = botMove(s, 'normal'), f = s.phones && doc(phone(s, s.turn)), root = s.phones ? f : d;
+    let m = botMove(s, 'normal'); if (q.has('pose') && stop === 'colour') { const j = pl.hand.find(id => R.CARDS[id].v === 'joker'); if (j !== undefined) m = { play: j, colour: 2 }; } if (q.has('pose') && stop === 'other') m = { play: pl.hand.find(id => R.CARDS[id].v === 7 && R.CARDS[id].c === 0), other: 1 }; const f = s.phones && doc(phone(s, s.turn)), root = s.phones ? f : d;
     if (s.phones) { if (!(f.querySelector('.tel.on') && same([...f.querySelectorAll('.hand > [data-id]')].map(b => +b.dataset.id), pl.hand))) { await nap(25); if (state()?.n === s.n) stuck(s); continue; } }
     else { const see = d.querySelector('[data-t=see]'); if (see) { if (stop === 'see') { note = 'see'; return out(); } press(see); await nap(20); } if (!same([...d.querySelectorAll('[data-t=hand]')].map(b => +b.dataset.i).sort((a, b) => a - b), [...pl.hand].sort((a, b) => a - b))) { await nap(25); stuck(s); continue; } }
     if (stop === 'due' && s.due || stop === 'drawn' && s.drawn !== null || stop === 'last' && s.last && !s.last.said || +q.get('carte') === pl.hand.length) { note = stop; return out(); }
     const card = id => s.phones ? f.querySelector(`[data-id="${id}"]`) : d.querySelector(`[data-t=hand][data-i="${id}"]`);
-    if (Math.random() < .15) { const bad = pl.hand.find(id => !R.may(s, s.turn, id)); if (bad !== undefined) { press(card(bad), `mauvaise ${bad}`); await nap(60); count('refus'); if (state().n !== s.n) trouble('carte refusée jouée'); if (stop === 'refus') { note = 'refus'; return out(); } } }
+    if (Math.random() < .15 && !q.has('pose') || stop === 'refus') { const bad = pl.hand.find(id => !R.may(s, s.turn, id)); if (bad !== undefined) { press(card(bad), `mauvaise ${bad}`); await nap(60); count('refus'); if (state().n !== s.n) trouble('carte refusée jouée'); if (stop === 'refus') { note = 'refus'; return out(); } } }
     if (m.play !== undefined) { press(card(m.play), `carte ${m.play}`); const ask = R.asks(R.table(s), pl.hand, m.play); if (ask) { await until(() => root.querySelector('.ask'), 'choix'); if (stop === ask) { note = ask; return out(); } const sel = { colour: s.phones ? `[data-colour="${m.colour}"]` : `[data-t=colour][data-i="${m.colour}"]`, other: s.phones ? `[data-other="${m.other}"]` : `[data-t=other][data-i="${m.other}"]` }[ask]; press(root.querySelector(sel), sel); count(ask); } }
     else if (m.keep) { press(root.querySelector(s.phones ? '[data-do=keep]' : '[data-t=keep]')); count('keep'); } else { press(s.phones && Math.random() < .5 ? f.querySelector('[data-do=draw]') : d.querySelector('[data-t=deck]'), 'piger'); count('draw'); }
 let went = false; for (let t = 0; t < 1200 && !went; t += 20) { await nap(20); const x = state(); went = !x || x.n !== s.n; } if (went) { played++; out(); } else { count('reprise'); stuck(s); }   // a phone waits for the iPad's answer before it takes another touch
