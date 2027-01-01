@@ -2,7 +2,7 @@
 import { MURS, N, destinations, jouer, nouvelle, refus } from './regles.js';
 import { choisir } from './robot.js';
 import * as offline from '../../js/offline.js';
-import { BORD, CASE, COULEURS, JOINT, PAS, SOMBRES, TAILLE, centre, defs, essai, fond, mur, pion, point } from './plateau.js';
+import { BORD, CASE, COULEURS, JOINT, PAS, SOMBRES, TAILLE, centre, defs, essai, fond, latte, mur, pion, point } from './plateau.js';
 const $ = id => document.getElementById(id), svg = $('plateau'), fen = $('fenetre'), CLE = 'corridor';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) ?? {}; } catch { return {}; } };
@@ -18,7 +18,7 @@ const face = () => voeu.place === 'face' && !gens.some(g => g.robot);
 const REFUS = { occupe: 'Il y a déjà un mur ici.', enferme: 'Ce mur ne laisserait plus de chemin.', plus: 'Tu n’as plus de murs.', dehors: 'Le mur ne va pas ici.' };
 
 svg.setAttribute('viewBox', `0 0 ${TAILLE} ${TAILLE}`);
-svg.innerHTML = `${defs}<g id="fond"></g><g id="points"></g><g id="murs"></g><g id="pions"></g><g id="essai"></g>`;
+svg.innerHTML = `${defs}<g id="fond"></g><g id="points"></g><g id="murs"></g><g id="eclat"></g><g id="pions"></g><g id="essai"></g>`;
 
 // Face à face, tout l'écran est bâti comme une tablette debout : sur une tablette couchée, il est tourné d'un quart.
 // Le plateau garde donc la même place du début à la fin, et chacun lit son espace à l'endroit.
@@ -41,7 +41,7 @@ function dessiner() {
   if (!s) return;
   const non = prevu?.type === 'mur' ? refus(s, prevu) : '', coince = humain() && !destinations(s).length, cote = $('jeu').classList.contains('cote');
   $('fond').innerHTML = fond(s);
-  $('murs').innerHTML = s.murs.map(m => mur(m, m.par)).join('');
+  $('murs').innerHTML = s.murs.map(m => mur(m)).join('');
   $('points').innerHTML = humain() ? destinations(s).map(([l, c]) => point(l, c, s.tour)).join('') : '';
   // Les pions restent les mêmes éléments, pour glisser d'une case à l'autre.
   const pions = $('pions'); if (pions.childElementCount !== s.joueurs.length) pions.innerHTML = s.joueurs.map((p, i) => pion(p.l, p.c, i)).join('');
@@ -50,7 +50,7 @@ function dessiner() {
   s.joueurs.forEach((p, i) => {
     const e = $(`espace${i}`), tour = i === s.tour && s.gagnant === null, reste = p.murs - (tour && prevu?.type === 'mur' ? 1 : 0);
     e.className = `espace ${tour ? 'tour' : ''}`; e.style.cssText = `--c:${COULEURS[i]};--s:${SOMBRES[i]}`;
-    const un = cote ? `<svg viewBox="0 0 174 20"><rect width="174" height="20" rx="7" fill="url(#verre${i})"/><rect x="5" y="4" width="164" height="4" rx="2" fill="#fff" opacity=".5"/></svg>` : `<svg viewBox="0 0 20 174"><rect width="20" height="174" rx="7" fill="url(#verre${i})"/><rect x="4" y="5" width="4" height="164" rx="2" fill="#fff" opacity=".5"/></svg>`;
+    const un = cote ? `<svg viewBox="0 0 174 20">${latte(COULEURS[i])}</svg>` : `<svg viewBox="0 0 20 174"><g transform="translate(20 0) rotate(90)">${latte(COULEURS[i])}</g></svg>`;
     e.innerHTML = `<div class="mots"><h2><i></i><u>${esc(nom(i))}</u></h2><p ${tour ? 'aria-live="polite"' : ''}>${esc(consigne(i))}</p>${tour && coince && !prevu ? '<button data-passe>Passer</button>' : ''}</div>
       <div class="murs" role="img" aria-label="${p.murs} murs">${Array.from({ length: MURS[2] }, (_, k) => k < reste ? un : un.replace('<svg', '<svg class="pris"')).join('')}</div>`;
   });
@@ -61,7 +61,8 @@ function dessiner() {
   b.style.left = `${Math.max(large, Math.min(TAILLE * u - large, x * u))}px`; b.style.top = `${y * u + (haut ? -loin : loin)}px`;
   b.className = face() && s.tour === 1 ? 'envers' : ''; $('tourner').hidden = prevu.type !== 'mur'; $('valider').disabled = !!non;
 }
-function joue(coup) { s = jouer(s, coup); prevu = null; garder(); dessiner(); if (s.gagnant !== null) setTimeout(finir, 700); else robot(); }
+// Les murs posés sont tous pareils, car ils bloquent tout le monde. Le dernier s'allume un instant à la couleur de qui l'a mis.
+function joue(coup) { const qui = s.tour; s = jouer(s, coup); $('eclat').innerHTML = coup.type === 'mur' ? mur(coup, COULEURS[qui]) : ''; prevu = null; garder(); dessiner(); if (s.gagnant !== null) setTimeout(finir, 700); else robot(); }
 function robot() {
   clearTimeout(minuterie); if (!s || s.gagnant !== null || humain() || fen.open) return;
   minuterie = setTimeout(() => { if (!fen.open && s && !humain() && s.gagnant === null) joue(choisir(s, gens[s.tour].niveau)); }, 850);
@@ -123,10 +124,10 @@ function debut() {
     garder(); debut();
   }, false);
 }
-function commencer() { gens = [{ nom: voeu.noms[0] }, { nom: voeu.noms[1], robot: voeu.robot, niveau: voeu.niveau }]; s = nouvelle({ premier: Math.floor(Math.random() * 2) }); prevu = null; sens = 'h'; $('pions').innerHTML = ''; garder(); ranger(); fermer(); }
+function commencer() { gens = [{ nom: voeu.noms[0] }, { nom: voeu.noms[1], robot: voeu.robot, niveau: voeu.niveau }]; s = nouvelle({ premier: Math.floor(Math.random() * 2) }); prevu = null; sens = 'h'; $('pions').innerHTML = $('eclat').innerHTML = ''; garder(); ranger(); fermer(); }
 const regles = retour => ouvrir(`<h2>Règles</h2><p>Sois le premier à atteindre le bord de ta couleur, en face de toi.</p><ul>
   <li>À ton tour, fais une seule chose : avance ton pion d’une case, ou pose un mur.</li>
-  <li>Un mur barre le passage entre deux paires de cases. Il reste en place jusqu’à la fin.</li>
+  <li>Un mur bloque les deux joueurs, peu importe qui l’a posé. Il ferme deux cases de large et reste là jusqu’à la fin.</li>
   <li>Tu peux allonger le chemin de quelqu’un, mais il doit toujours lui en rester un.</li>
   <li>Un pion te bloque ? Saute par-dessus. S’il y a un mur ou un autre pion derrière lui, passe à côté.</li>
   <li>Chacun a ${MURS[2]} murs.</li></ul>
