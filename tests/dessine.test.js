@@ -8,7 +8,7 @@ test('the lists of words are large, and no word comes twice', () => {
 });
 test('every word of a level comes out before one comes back', () => {
   let vus = []; const sortis = []; for (let i = 0; i < MOTS.facile.length; i++) { const r = piocher('facile', vus); vus = r.vus; sortis.push(r.mot); } assert.equal(new Set(sortis).size, MOTS.facile.length);
-  const r = piocher('facile', vus); assert.notEqual(r.mot, sortis.at(-1)); assert.equal(r.vus.length, 1); assert.ok(NIVEAUX.some(n => MOTS[n].includes(piocher('melange').mot)));
+  const r = piocher('facile', vus); assert.notEqual(r.mot, sortis.at(-1)); assert.equal(r.vus.length, 1); const melange = piocher('melange').mot; assert.ok(NIVEAUX.some(n => MOTS[n].includes(melange)));
 });
 test('points: alone, in teams, and two together', () => {
   let s = suite(nouvelle('chacun', 3, 1, 2), 0); assert.deepEqual([s.points, s.tour], [[1, 0, 1], 0]); s = suite(s, null); assert.deepEqual(s.points, [1, 0, 1]); assert.ok(valable(s)); s = suite(s, 0); assert.ok(finie(s) && !valable(s)); assert.deepEqual(gagnants(s), [0]);

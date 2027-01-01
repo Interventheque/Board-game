@@ -353,6 +353,12 @@ dialog:has(.triumph) { width: min(660px, 94vw); border-color: #d9a52f; outline: 
 }
 @media (max-height: 640px) { .num { font-size: 76px; } .large { min-height: 56px; } .versus .tok { width: 72px; height: 72px; } .mid h2 { font-size: 23px; } }
 @media (max-height: 480px) { .phone #game { gap: 8px; padding-block: 10px; } .foot, #hold:not([hidden]) { gap: 8px; } #hold:not([hidden]) { padding-top: 8px; } .small button, #peek { min-height: 44px; font-size: 16px; } #trade { min-height: 44px; } .large { min-height: 50px; font-size: 20px; } #pad .link { min-height: 32px; padding: 2px; } .roll { height: 170px; } .count1 b { font-size: 48px; } .mid { gap: 8px; } .stops { max-height: 44vh; } .pack i { height: 40px; } }
+/* A phone held sideways, as in the train game: the name and the menu across the top, and the whole hand on one row while the button is held. */
+@media (min-aspect-ratio: 1/1) and (max-height: 500px) {
+  .phone #game { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1.6fr) minmax(250px, 1fr); } #pad header { grid-area: 1 / 1 / 2 / 3; } #pad .lost { grid-area: 1 / 1 / 2 / 3; justify-self: center; max-width: 60%; } .phone .mid { grid-area: 2 / 1 / -1 / 2; }
+  .mid p { max-width: 400px; } .mid.low { align-content: center; } .versus .tok { width: 80px; height: 80px; }
+  #hand:not([hidden]) { position: fixed; left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); width: fit-content; max-width: calc(100vw - 2 * max(20px, env(safe-area-inset-left))); margin-inline: auto; top: calc(62px + env(safe-area-inset-top)); bottom: auto; max-height: none; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 112px); justify-content: center; } #hand .card { font-size: 11px; overflow-wrap: anywhere; }
+}
 .pass { text-align: center; } .pass svg { width: 84px; height: 84px; margin-bottom: 8px; }
 .board #act { position: absolute; display: block; pointer-events: none; } .board #act > :not(.dice):not(h3) { display: none; } .board #act h3 { font-size: 15px; margin-bottom: 6px; } .board #act .dice { justify-content: center; } .board #say:not([hidden]) { z-index: 1; } body:has(#seats:not([hidden])) #hud { visibility: hidden; }
 
