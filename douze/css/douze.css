@@ -1,0 +1,29 @@
+/* Everything on the iPad is laid out in a space whose short side is 820, then scaled as a whole: see layout() in app.js. */
+#game { position: fixed; inset: 0; overflow: hidden; }
+#stage { position: absolute; transform-origin: 0 0; } #stage > * { position: absolute; }
+.joker .field { background: var(--grain), linear-gradient(135deg, #3a4fb8, #0c7f86 27%, #3c8226 45%, #b17f00 63%, #c52c20 82%, #9a1745) !important; box-shadow: inset 0 0 0 max(2px, .034em) #f8f2e4b0 !important; }
+#stage button { background: none; padding: 0; min-height: 0; border-radius: 8px; display: block; position: relative; touch-action: manipulation; }
+/* A player's place: what is left to empty, its top card, and the four rows. The player to move is bigger, and shows the cards under the top ones. */
+.spot { width: 690px; height: 180px; margin: -90px 0 0 -345px; border-radius: 16px; background: #0e171ecc; box-shadow: inset 0 0 0 2px #ffffff18; transition: transform .28s ease-out, left .28s ease-out, top .28s ease-out, background .28s; display: flex; align-items: center; padding: 0 13px; gap: 12px; }
+.spot.on { background: color-mix(in srgb, var(--c) 34%, #0e171e); box-shadow: inset 0 0 0 4px var(--c); }
+.spot .who { flex: 0 0 138px; line-height: 1; } .spot .who span { display: inline-block; max-width: 138px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 7px 12px; border-radius: 9px; background: var(--c); color: var(--on); font-size: 22px; font-weight: 800; } .spot .who strong { display: block; font-size: 52px; margin: 8px 0 1px; font-weight: 800; } .spot .who small { font-size: 18px; }
+#stage .stock { margin-right: 12px; } #stage .stock, #stage .row4 { width: 90px; height: 126px; flex: none; }
+.stock > *, .row4 > *, .pile > * { position: absolute !important; left: 0; top: 0; }
+.stock .card:first-child:not(:last-child) { left: -5px; top: 4px; } .stock::after { content: ''; position: absolute; inset: -4px; border: 4px solid #f5c542; border-radius: 10px; }
+#stage .row4:empty, .gap { box-shadow: inset 0 0 0 2px #ffffff30; } .on .row4.two { top: -11px; } .on .row4.three { top: -22px; }
+.picked { outline: 5px solid #fff; outline-offset: 1px; border-radius: 8px; z-index: 2; } #stage .stock.picked, #stage .row4.picked { outline-offset: 3px; }
+#stage .pile { border-radius: 10px; } .gap { display: grid; place-items: center; border-radius: 10px; color: #ffffff55; font-weight: 800; width: 100%; height: 100%; }
+.deck > * { position: absolute; } .line { text-align: center; font-size: 23px; color: #fff; text-shadow: 0 1px 3px #000a; pointer-events: none; }
+#stage .tool { width: 52px; height: 52px; border-radius: 12px; background: #0e171ecc; display: grid; place-items: center; }
+#stage .mine { transition: transform .12s; } #stage .mine.picked { transform: translateY(-16px); } #stage .done { background: #fff; color: #1b232c; padding: 12px 26px; font-size: 24px; transform: translate(-50%, -50%); z-index: 3; }
+.fly { z-index: 9; pointer-events: none; will-change: transform; } .hid { visibility: hidden; }
+#cover { position: absolute; inset: 0; z-index: 6; background: #10161cf4; display: grid; place-content: center; justify-items: center; gap: 26px; text-align: center; } #cover h1 { font-size: 46px; color: var(--c); } #cover p { font-size: 24px; } #cover button { background: #fff; color: #1b232c; font-size: 26px; min-height: 72px; padding: 10px 40px; }
+#join { z-index: 5; }
+/* A phone. */
+.tel { position: absolute; inset: var(--t) var(--r) var(--b) var(--l); padding: 16px; display: flex; align-items: stretch; gap: 16px; } .tel::after { content: ''; position: absolute; inset: 4px; border: 2px solid #ffffff1c; border-radius: 16px; pointer-events: none; } .tel.on::after { border: 4px solid var(--c); }
+.tel .info { flex: 0 0 21%; align-self: center; } .tel .name { display: inline-block; padding: 8px 14px; border-radius: 9px; background: var(--c); color: var(--on); font-size: 22px; font-weight: 800; } .tel .name[hidden] { display: none; } .tel .say { display: block; margin-top: 12px; font-size: 21px; line-height: 1.2; }
+.tel .hand { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; align-content: center; justify-content: center; } .tel .hand button { background: none; padding: 0; min-height: 0; border-radius: 8px; transition: transform .12s; } .tel .hand button:disabled { opacity: 1; } .tel:not(.on) .hand { filter: brightness(.6); } .tel .hand .sel { transform: translateY(-14px); outline: 5px solid #fff; }
+.tel .full { position: absolute; left: 14px; bottom: 14px; }
+@media (orientation: portrait) { .tel { flex-direction: column; } .tel .info { flex: 0 0 150px; text-align: center; align-self: stretch; padding-top: 14px; } .tel .say { font-size: 24px; } .tel .hand { align-content: center; } }
+.fine { font-size: 16px; margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .spot { transition: none; } }

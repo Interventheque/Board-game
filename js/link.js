@@ -35,5 +35,6 @@ export class Link {
   }
   send(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
   say(m) { if (this.on) this.send({ t: 'dis', m }); }
+  whisper(to, m) { if (this.on) this.send({ t: 'dis', to, m }); }   // from the iPad to one side only
   close() { this.done = true; this.on = false; clearTimeout(this.again); clearTimeout(this.pong); clearInterval(this.beat); for (const [o, e] of this.off) o.removeEventListener(e, this.wake); const old = this.ws; this.ws = null; try { old?.close(); } catch {} }
 }
