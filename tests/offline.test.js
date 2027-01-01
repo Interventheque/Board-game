@@ -19,8 +19,8 @@ test('each game of the list has its page and its picture, and everything they as
     for (const [, path] of read(`${id}/index.html`).matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(new URL(path, `https://x/${id}/`).pathname.slice(1) in files, `${id}: ${path}`);
   }
 });
-test('the home page shows the four games, and the way to each is kept', () => {
-  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', 'Conquête', 'Trains du Canada']);
+test('the home page shows the five games, and the way to each is kept', () => {
+  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', 'Bataille navale', 'Conquête', 'Trains du Canada']);
   for (const g of ALL) { assert.ok(g.picture in files, g.picture); assert.ok(g.id === 'trains' || g.page in files, g.page); }
 });
 test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
@@ -31,5 +31,5 @@ test('one Home Screen icon covers the home page and every game', () => {
   const m = JSON.parse(read('manifest.json')), at = 'https://x/manifest.json', start = new URL(m.start_url, at), scope = new URL(m.scope ?? '.', start).href;
   assert.equal(start.href, 'https://x/'); assert.ok(['fullscreen', 'standalone'].includes(m.display));
   for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
-  for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
+  for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html', 'bataille-navale/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
 });

@@ -73,7 +73,7 @@ function combat() {
     places = [[x, y], [2 * x + m, y]]; f = [[x, y - 9 - 40, m, 40], [2 * x + m, y + m + 9, m, 40]]; }
   const k = i => Math.min(28, f[i][2] / 20);
   jeu.innerHTML = `<section id="combat" style="--u:${u}px"><div id="scene">${[0, 1].map(j => `<div class="flotte ${j ? 'tete' : ''}" id="flotte${j}" style="left:${f[j][0]}px;top:${f[j][1]}px;width:${f[j][2]}px;height:${f[j][3]}px;--k:${k(j)}px"></div><div class="mer" id="mer${j}" role="application" aria-label="Mer de ${esc(nom(j))}" style="left:${places[j][0]}px;top:${places[j][1]}px;--c:${COULEURS[j]}"></div>`).join('')}<canvas id="toile"></canvas></div>
-    <div id="outils" style="left:${petit && debout ? 10 : Math.max(10, places[0][0])}px;bottom:${petit && !debout ? 2 : Math.max(8, petit ? 8 : 18)}px"><button id="menu" aria-label="Menu">${trait('M4 6.500h16M4 12h16M4 17.500h16')}</button><button data-full aria-label="Plein écran">${ICON}</button></div></section>`;
+    <div id="outils" style="left:${debout ? (petit ? 10 : 20) : Math.max(10, places[0][0])}px;bottom:${petit && !debout ? 2 : Math.max(8, petit ? 8 : 18)}px"><button id="menu" aria-label="Menu">${trait('M4 6.500h16M4 12h16M4 17.500h16')}</button><button data-full aria-label="Plein écran">${ICON}</button></div></section>`;
   if (petit && !debout) for (const b of document.querySelectorAll('#outils button')) b.style.cssText = 'width:40px;height:38px;min-height:38px;padding:8px';
   fx = effets($('toile'), 'img/', son.jouer); fx.tailler(); $('menu').onclick = () => s.gagnant === null ? menu() : finir();
   for (const j of [0, 1]) $(`mer${j}`).onpointerdown = e => pointer(e, j);
