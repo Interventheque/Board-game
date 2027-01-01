@@ -6,7 +6,7 @@ const ROOM = 'douze-salle', read = () => { try { return JSON.parse(localStorage.
 export const net = { on: false };
 export async function look() { const was = net.on; net.on = await online(); return net.on !== was; }
 export const slotOf = side => SIDES.indexOf(side);
-// take(slot, i, n): a phone has touched the card i of its hand.  changed(): a phone or the connection came or went.
+// take(slot, i, card): a phone has touched the card at place i of its hand.  changed(): a phone or the connection came or went.
 export class Table {
   constructor(take, changed) { Object.assign(this, { take, changed, here: [], link: null, room: null, said: {}, views: {}, closed: false }); this.open(read()); }
   async open(room) {
@@ -16,7 +16,7 @@ export class Table {
     this.link = new Link(room.code, room.token, m => {
       if (m.t === 'inconnu') { keep(null); this.room = this.link = null; this.here = []; this.open(); return this.changed(); }
       if (m.t === 'ici') { for (const k of m.here) if (!this.here.includes(k)) delete this.said[k]; this.here = m.here; this.send(); this.changed(); }
-      if (m.t === 'dis' && Number.isInteger(m.m?.take)) this.take(m.side, m.m.take, m.m.n);
+      if (m.t === 'dis' && Number.isInteger(m.m?.take)) this.take(m.side, m.m.take, m.m.card);
       if (m.t === 'dis' && m.m?.hello) this.repeat(m.side);
     }, () => { this.said = {}; this.send(); this.changed(); });
     this.changed();

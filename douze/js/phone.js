@@ -28,7 +28,7 @@ const link = new Link(code, key, m => {
   if (m.t === 'dis' && m.side === TABLE) { view = m.m; sel = undefined; }
   draw();
 }, on => { sel = undefined; if (on) link.say({ hello: 1 }); draw(); });
-hand.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !view?.on || !link.on) return; const i = +b.dataset.i; sel = view.pick === i ? null : i; link.say({ take: i, n: view.n }); draw(); });
+hand.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !view?.on || !link.on) return; const i = +b.dataset.i; sel = view.pick === i ? null : i; link.say({ take: i, card: view.hand[i] }); draw(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(draw, 120); });
 // The phone stays lit during the game.

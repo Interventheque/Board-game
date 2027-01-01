@@ -194,8 +194,9 @@ function publish() {
   s.players.forEach((p, who) => { if (!away(who)) return; const on = human() && who === s.turn && who === turning(); views[key(who)] = { n: s.n, name: p.name, colour: p.colour, hand: p.hand, on, say: told(who), ...on && pick?.k === 'hand' && { pick: pick.i } }; });
   table.tell(views); watch();
 }
-function took(side, i, n) {
-  if (!human() || !away(s.turn) || key(s.turn) !== side || joining || dlg.open || n !== s.n || me().hand[i] === undefined) { table.repeat(side); return; }
+// The phone says which card it means: a touch made just before the hand changed is refused, and the phone shows its hand again.
+function took(side, i, c) {
+  if (!human() || !away(s.turn) || key(s.turn) !== side || joining || dlg.open || c === undefined || me().hand[i] !== c) { table.repeat(side); return; }
   pick = chosen('hand', i) ? null : { k: 'hand', i }; draw(); publish();
 }
 const missing = () => s.players.filter((p, who) => away(who) && !table?.has(key(who)));
