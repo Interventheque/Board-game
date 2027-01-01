@@ -5,13 +5,4 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   // Writes sw.js and version.json, the list of files kept on the iPad to play without Internet.
-  "build": { "command": "node tools/offline/build.mjs && node tools/trains-horsligne.mjs", "watch_dir": ["css", "fonts", "img", "js", "block-s", "corridor", "quatre-en-ligne", "bataille-navale", "tools/offline"] },
-  // The address board-game.<account>.workers.dev stays on after every deployment.
-  "workers_dev": true,
-  // Everything in this folder is public except what .assetsignore lists.
-  "assets": { "directory": ".", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "PARTIES", "class_name": "Partie" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Partie"] }],
-  // Each pull request gets a test address of its own, with its own games, apart from the real ones.
-  "previews": { "durable_objects": { "bindings": [{ "name": "PARTIES", "class_name": "Partie" }] } }
-}
+  "build": { "command": "node tools/offline/build.mjs && node tools/trains-horsligne.mjs", "watch_dir": ["css", "fonts", "img", "js", "block-s", "corridor", "quatre-en-ligne", "crokinole", "bataille-navale", "tools/offline"] },

@@ -20,16 +20,4 @@ test('each game of the list has its page and its picture, and everything they as
   }
 });
 test('the home page shows the games, and the way to each is kept', () => {
-  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', '4 en ligne', 'Bataille navale', 'Conquête', 'Trains du Canada']);
-  for (const g of ALL) { assert.ok(g.picture in files, g.picture); assert.ok(g.id === 'trains' || g.page in files, g.page); }
-});
-test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
-test('the other game, the server and the tools stay out', () => assert.ok(!Object.keys(files).some(p => /^(trains|server|tools|tests|docs)\//.test(p))));
-test('the worker is complete', () => { new Function(worker); assert.ok(worker.includes(version) && !/__[A-Z]+__/.test(worker)); });
-// An icon added to the Home Screen opens the home page and keeps every game inside it, full screen: its scope is the folder of start_url.
-test('one Home Screen icon covers the home page and every game', () => {
-  const m = JSON.parse(read('manifest.json')), at = 'https://x/manifest.json', start = new URL(m.start_url, at), scope = new URL(m.scope ?? '.', start).href;
-  assert.equal(start.href, 'https://x/'); assert.ok(['fullscreen', 'standalone'].includes(m.display));
-  for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
-});
-  }
+<<<<<<< HEAD
