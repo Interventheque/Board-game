@@ -1,5 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="../css/fonts.css"><link rel="stylesheet" href="../css/cards.css"><link rel="stylesheet" href="css/douze.css"><style>body{margin:0;overflow:hidden}#a{position:fixed;left:0;top:0;overflow:hidden}#a>*{position:absolute}</style><div id="a" class="felt"></div>
-<script type="module">import { card, reverse } from './js/look.js'; const q = new URLSearchParams(location.search).get('q') ?? 'carte', a = document.getElementById('a'), at = (x, y, h) => `<div style="left:${x}px;top:${y}px">${h}</div>`;
-if (q === 'carte') { a.style.cssText = 'width:1200px;height:900px;background-size:300px 300px,cover'; const w = 262, rows = [[3, 9, 5, 7], ['b', 1, 12, 0], [8, 2, 11, 6]];   // the home page shows the middle row, more or less of the others
-  a.innerHTML = rows.flatMap((l, r) => l.map((c, i) => at(38 + i * 287, 266 + (r - 1) * 396, c === 'b' ? reverse(w) : card(c, w)))).join(''); }
-else { a.style.cssText = 'width:512px;height:512px;'; a.innerHTML = at(-94, -234, reverse(700)); }</script>
