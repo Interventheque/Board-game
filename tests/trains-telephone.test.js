@@ -96,6 +96,15 @@ test('inclinaison : un téléphone qui tremble ne clignote pas, et montrer atten
     H.tenir(I, 5, 300); H.tenir(I, 80, 150); assert.ok(!I.voit, 'un geste trop bref ne montre rien'); H.tenir(I, 5, 400); H.changements = 0;
     H.tenir(I, montre, 4000, { bruit: t => 4 * Math.sin(t / 9) + 3 * Math.sin(t / 47) }); assert.ok(H.changements <= 1, `${H.changements} changements au seuil`); H.tenir(I, montre + 12, 600); assert.ok(I.voit); H.changements = 0; H.tenir(I, montre, 4000, { bruit: t => 5 * Math.sin(t / 11) }); assert.equal(H.changements, 0); I.detruire(); }
 });
+test('inclinaison : baisser un peu le téléphone cache tout de suite, même encore bien relevé', () => {
+  for (const pose of [50, 65, 80]) { const H = capteur(), I = neuf(H), bouge = t => 3 * Math.sin(t / 300) + 2 * Math.sin(t / 40);
+    H.tenir(I, pose, 5000, { bruit: bouge }); assert.ok(I.voit); H.changements = 0; H.tenir(I, pose, 20000, { bruit: bouge }); assert.equal(H.changements, 0, 'une main qui bouge un peu garde ses cartes');
+    H.tenir(I, pose - 20, 300); assert.ok(!I.voit, `baissé de ${pose} à ${pose - 20}°`); H.tenir(I, pose - 20, 5000, { bruit: t => 2 * Math.sin(t / 40) }); assert.ok(!I.voit, 'reste caché tant qu’on ne le relève pas');
+    H.tenir(I, pose, 700); assert.ok(I.voit, 'relevé comme avant');
+    for (let a = pose; a > pose - 22; a--) H.tenir(I, a, 100); assert.ok(!I.voit, 'baissé doucement, en deux secondes'); I.detruire(); }
+  const H = capteur(), I = neuf(H); H.tenir(I, 85, 250); H.tenir(I, 65, 1500); assert.ok(I.voit); H.changements = 0; for (let a = 65; a > 47; a--) H.tenir(I, a, 1500); assert.ok(I.voit, 'une posture qui change très lentement ne cache rien');
+  H.tenir(I, 130, 1500); H.tenir(I, 88, 1500); assert.ok(I.voit, 'couché puis rassis'); I.detruire();
+});
 test('inclinaison : refus, pas de capteur ou capteur muet, tout reste caché', async () => {
   for (const reponse of ['denied', 'erreur']) { const H = capteur({ iphone: true, reponse }), I = neuf(H); await I.permission(); assert.equal(I.etat, reponse === 'denied' ? 'refuse' : 'demander'); H.tenir(I, 80, 800); assert.ok(!I.voit); I.detruire(); }
   { const H = capteur({ sans: true }), I = neuf(H); assert.equal(I.etat, 'absent'); assert.ok(!I.voit); I.detruire(); }

@@ -3,13 +3,15 @@
 // 0° : à plat, écran vers le haut. 90° : debout. 180° : à plat, écran vers la table. Passé DOS, tout se cache aussi.
 // iPhone et Android donnent la même mesure avec des signes contraires : sens la remet à l'endroit.
 // Montrer attend un court instant, cacher est immédiat, et les deux angles sont différents pour que l'écran ne clignote pas.
+// Baisser un peu le téléphone suffit à cacher : BAISSE degrés sous la position tenue (tenu), même s'il reste bien relevé. Pour revoir la main, on le relève de REMONTE degrés depuis le plus bas (bas).
+// La position tenue suit la main : vite en montant (MONTE), lentement en descendant (DESCEND), pour qu'un lent changement de posture ne cache rien.
 export const CRANS = [{ nom: 'Peu relevé', montre: 30, cache: 21 }, { nom: 'Normal', montre: 42, cache: 32 }, { nom: 'Bien relevé', montre: 56, cache: 46 }];
-const ATTENTE = 260, LISSAGE = 90, SILENCE = 1500, PAS = 30, DOS = 150, CLE = 'trains-inclinaison';
+const ATTENTE = 260, LISSAGE = 90, SILENCE = 1500, PAS = 30, DOS = 150, BAISSE = 15, REMONTE = 8, MONTE = 700, DESCEND = 6000, CLE = 'trains-inclinaison';
 export class Inclinaison {
   // quand() : la main vient de se montrer ou de se cacher. suivre(angle) : chaque lecture, pour le réglage.
   constructor(quand, heure = () => performance.now()) {
     let r = {}; try { r = JSON.parse(localStorage.getItem(CLE)) ?? {}; } catch {}
-    Object.assign(this, { quand, heure, actif: r.actif !== false, cran: CRANS[r.cran] ? r.cran : 1, permis: r.permis === true, releve: false, angle: null, g: null, depuis: null, lu: 0, suivre: null });
+    Object.assign(this, { quand, heure, actif: r.actif !== false, cran: CRANS[r.cran] ? r.cran : 1, permis: r.permis === true, releve: false, angle: null, g: null, depuis: null, tenu: 0, bas: null, lu: 0, suivre: null });
     const M = globalThis.DeviceMotionEvent; this.demande = typeof M?.requestPermission === 'function'; this.sens = this.demande || /iP(hone|ad|od)/.test(globalThis.navigator?.userAgent ?? '') ? -1 : 1;
     this.etat = !M ? 'absent' : this.demande ? 'demander' : 'attente';   // puis « ok » quand le capteur répond, « refuse » si la personne dit non
     this.lire = e => this.lecture(e.accelerationIncludingGravity); this.garde = setInterval(() => this.verifier(), 500); this.garde.unref?.();
@@ -26,15 +28,21 @@ export class Inclinaison {
   }
   get marche() { return this.actif && this.etat === 'ok'; }
   get voit() { return this.marche && this.releve; }
-  regler(k, x) { this[k] = x; this.releve = false; this.depuis = null; this.noter(); this.quand(); }
-  cacher() { this.depuis = null; this.g = null; if (this.releve) { this.releve = false; this.quand(); } }
+  regler(k, x) { this[k] = x; this.releve = false; this.depuis = this.bas = null; this.noter(); this.quand(); }
+  cacher() { this.depuis = this.bas = null; this.g = null; if (this.releve) { this.releve = false; this.quand(); } }
   verifier() { if (this.etat === 'ok' && this.heure() - this.lu > SILENCE) { this.etat = 'attente'; this.releve = true; this.cacher(); } }   // le capteur se tait : on cache
   lecture(a) {
     if (!a || a.x === null || a.z === null || a.z === undefined || !Number.isFinite(a.x + a.y + a.z)) return; const t = this.heure(), n = Math.hypot(a.x, a.y, a.z); if (n < 3 || this.g && t - this.lu < PAS) return;   // en chute libre, pas de gravité à lire
-    const k = this.g ? 1 - Math.exp(-Math.max(1, t - this.lu) / LISSAGE) : 1, g = this.g ?? [0, 0, 0]; this.g = [g[0] + (a.x - g[0]) * k, g[1] + (a.y - g[1]) * k, g[2] + (a.z - g[2]) * k]; this.lu = t;
+    const dt = Math.max(1, t - this.lu), k = this.g ? 1 - Math.exp(-dt / LISSAGE) : 1, g = this.g ?? [0, 0, 0]; this.g = [g[0] + (a.x - g[0]) * k, g[1] + (a.y - g[1]) * k, g[2] + (a.z - g[2]) * k]; this.lu = t;
     this.angle = Math.acos(Math.max(-1, Math.min(1, this.sens * this.g[2] / (Math.hypot(...this.g) || 1)))) * 180 / Math.PI; const neuf = this.etat !== 'ok'; this.etat = 'ok';
     const { montre, cache } = CRANS[this.cran], avant = this.releve;
-    if (this.releve) { if (this.angle < cache || this.angle > DOS + 8) { this.releve = false; this.depuis = null; } } else if (this.angle > montre && this.angle < DOS) { this.depuis ??= t; if (t - this.depuis >= ATTENTE) this.releve = true; } else this.depuis = null;
+    if (this.releve) {
+      const a = Math.min(90, this.angle); this.tenu += (a - this.tenu) * (1 - Math.exp(-dt / (a > this.tenu ? MONTE : DESCEND)));   // au-delà de 90°, on est couché : revenir vers 90° n'est pas baisser
+      if (this.angle < cache || a < this.tenu - BAISSE || this.angle > DOS + 8) { this.releve = false; this.depuis = null; this.bas = this.angle; }
+    } else {
+      if (this.bas !== null) this.bas = Math.min(this.bas, this.angle);
+      if (this.angle > montre && this.angle < DOS && (this.bas === null || this.angle > Math.min(90, this.bas + REMONTE))) { this.depuis ??= t; if (t - this.depuis >= ATTENTE) { this.releve = true; this.tenu = Math.min(90, this.angle); } } else this.depuis = null;
+    }
     if (this.releve !== avant || neuf) this.quand(); this.suivre?.(this.angle, this.releve);
   }
 }

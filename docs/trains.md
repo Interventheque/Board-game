@@ -36,7 +36,7 @@ Les voies et les joueurs n'ont aucune couleur en commun : rouge, noir, blanc et 
 
 ## Le téléphone
 
-Relevé, il montre la main et les trajets; à plat ou face contre table, il les cache. Sans capteur ou si l'accès est refusé, un bouton à maintenir les montre. Tout se règle dans **Menu**, **Inclinaison**. Le serveur n'envoie jamais ces cartes aux autres appareils. Un téléphone peut servir à plusieurs joueurs : il demande alors de le passer.
+Relevé, il montre la main et les trajets; baissé d’environ 15°, à plat ou face contre table, il les cache. Il faut ensuite le relever un peu pour les revoir. Sans capteur ou si l'accès est refusé, un bouton à maintenir les montre. Tout se règle dans **Menu**, **Inclinaison**. Le serveur n'envoie jamais ces cartes aux autres appareils. Un téléphone peut servir à plusieurs joueurs : il demande alors de le passer.
 
 Versions les plus anciennes prévues, d'après la syntaxe du code : Safari 14.1, Chrome 88, Samsung Internet 15.
 
