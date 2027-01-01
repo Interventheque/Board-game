@@ -1,6 +1,6 @@
-# SPQR, la conquête
+# Jeux de société : Conquête SPQR et Conquête Dynastie
 
-Jeu de conquête au tour par tour sur une carte du monde romain, pour un à trois joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre.
+Jeu de conquête au tour par tour sur la carte du monde romain ou celle des Trois Royaumes de Chine, pour un à trois joueurs sur le même iPad. Les règles suivent celles du Risk classique. Chaque camp peut être un joueur ou un robot, et le troisième peut aussi être une armée neutre qui ne fait que se défendre.
 
 **Jouer : https://interventheque.github.io/Board-game/**
 
@@ -16,17 +16,22 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/tutorial.js` : les cinq écrans « Apprendre à jouer ».
 - `js/map-data.js` : régions, provinces, frontières et routes maritimes.
 - `js/map-shapes.js` et `img/relief.jpg` : le dessin de la carte.
-- `js/scene.js` : les animations de combat. Les pièces (`img/*.webp`), en 8 directions, sont dessinées par `tools/figurines.py`.
+- `js/scene.js` : les animations de combat. Les pièces (`img/*.webp`), en 8 directions, sont sculptées avec Blender par `tools/rome/` (`run.sh`, puis `sheets.py`).
 - `js/places.js` : l'endroit d'où tire chaque catapulte (sur la terre) et chaque galère de siège (dans l'eau), sans cacher les deux chiffres.
 - `js/sound.js` : les sons, fabriqués par le navigateur, sauf les épées, la catapulte et la galère.
 - `js/recordings.js` : les sons enregistrés, tous CC0. Épées : [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) de StarNinjas. Catapulte : montage de sons de [Kenney](https://kenney.nl) et du SFX Kit de Wyzowl.
+- `js/maps.js`, `js/china/`, `img/china/` : les deux cartes du jeu, et celle des Trois Royaumes.
+- `js/world.js` : l'aspect de chaque carte. Les couleurs des camps, les écussons, les noms et les pièces se changent ici.
+- `tools/dynastie/` : sculpte les pièces de la carte Dynastie avec Blender (`run.sh`, puis `sheets.py`). `tools/figurines_china.py` : les montagnes, avec les outils de `tools/figurines.py`, qui dessinait les premières pièces. `tools/turned.mjs` : place les noms quand la carte est tournée.
 - `js/stats.js` : les comptes de la partie pour l'écran de victoire.
 - `js/online.js` : le jeu en ligne côté iPad (créer, rejoindre, revenir). Caché quand il n'y a pas de serveur, comme sur GitHub Pages.
 - `server/room.js` : une partie en ligne, avec les places, les coups permis et ce que chacun peut voir.
 - `server/worker.js`, `wrangler.jsonc`, `.assetsignore` : le serveur pour Cloudflare. Voir [docs/cloudflare.md](docs/cloudflare.md).
 - `js/app.js`, `css/style.css`, `index.html` : l'écran de jeu.
+- `js/offline.js`, `tools/offline/` : le jeu hors ligne. Wrangler lance `build.mjs` avant chaque mise en ligne : il écrit `sw.js`, qui garde tous les fichiers sur l'appareil, et `version.json`. Rien à tenir à jour à la main. Sur un ordinateur, ajouter `?hors-ligne` à l'adresse pour l'essayer.
+- `fonts/`, `css/fonts.css` : les polices, sous licence SIL OFL.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 
 ## Sources de la carte
 
-Côtes : Natural Earth (domaine public). Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen sur AWS, d'après SRTM, GMTED2010 et ETOPO1.
+Côtes : Natural Earth (domaine public). Relief : [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen sur AWS, d'après SRTM, GMTED2010 et ETOPO1. Même origine pour la carte de Chine ; ses provinces sont simplifiées pour le jeu.

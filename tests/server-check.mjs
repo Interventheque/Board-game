@@ -29,16 +29,26 @@ class Player {
     this.ws.send(JSON.stringify({ t: 'coup', seq: this.seq, action: s.phase === 'setup' ? { type: 'autoSetup' } : botMove(s) }));
   }
 }
-await Promise.all(['neutral', 'bot', 'human'].map(async third => {
-  const { code, ...host } = await post('/api/parties', { name: 'A', third }), seats = [host], people = third === 'human' ? 3 : 2;
+await Promise.all(['rome', 'china'].flatMap(map => ['neutral', 'bot', 'human'].map(third => [map, third])).map(async ([map, third]) => {
+  const { code, ...host } = await post('/api/parties', { name: 'A', third, map }), seats = [host], people = third === 'human' ? 3 : 2;
   const early = new Player(code, host, 7);   // the host waits in the lobby
   while (seats.length < people) { const r = await post(`/api/parties/${code}/rejoindre`, { name: 'B' }); assert.equal(r.status, 200); seats.push(r); }
   assert.equal((await post(`/api/parties/${code}/rejoindre`, {})).status, 409);
   const players = [early, ...seats.slice(1).map(x => new Player(code, x, 0))];
-  await Promise.all(players.map(p => p.done));
+  await Promise.all(players.map(p => p.done)); assert.equal(early.state.map, map); assert.equal((await (await fetch(`${base}/api/parties/${code}`)).json()).map, map);
   for (const p of players) assert.deepEqual(p.state.armies, early.state.armies);
-  console.log(`${third}: finished at move ${early.seq}, winner ${early.state.winner}, ${early.back} reconnections`);
+  console.log(`${map}, ${third}: finished at move ${early.seq}, winner ${early.state.winner}, ${early.back} reconnections`);
   players.forEach(p => p.ws.close());
+}));
+// Around a table: one person against an easy and a hard robot. Should the server cut the hard one off, it would go on as a normal one: see server/worker.js.
+await Promise.all(['rome', 'china'].map(async map => {
+  const { code, token } = await post('/api/parties', { table: true, map, sides: ['human', 'bot', 'bot'], levels: ['normal', 'easy', 'hard'] }), seat = await post(`/api/parties/${code}/rejoindre`, { name: 'A' });
+  const board = new WebSocket(`${base.replace('http', 'ws')}/api/parties/${code}/ws`); let levels, slow = 0, sent = 0;
+  board.onopen = () => { board.send(JSON.stringify({ t: 'bonjour', token })); board.send(JSON.stringify({ t: 'assis' })); };
+  const player = new Player(code, seat, 9), { receive } = player;
+  player.receive = function (m) { if (sent && m.t === 'coups') slow = Math.max(slow, Date.now() - sent); if (m.levels) levels = m.levels; receive.call(this, m); sent = Date.now(); };
+  await player.done; assert.deepEqual(levels, ['normal', 'easy', 'hard'], 'the hard robot stays hard');
+  console.log(`${map}, table with a hard robot: finished at move ${player.seq}, ${player.back} reconnections, slowest answer ${slow} ms`); player.ws.close(); board.close();
 }));
 assert.equal((await fetch(base + '/api/parties/ZZZZZZZZ')).status, 404);
 for (const path of ['/server/room.js', '/package.json', '/wrangler.jsonc', '/node_modules/wrangler/package.json', '/.git/config', '/tests/room.test.js']) assert.equal((await fetch(base + path)).status, 404, path);

@@ -1,0 +1,6 @@
+/* The fonts come with the game, so that it looks the same without Internet. All under the SIL Open Font License, see fonts/. */
+@font-face { font-family: 'Alegreya Sans'; font-weight: 500; font-display: swap; src: url(../fonts/alegreya-sans-500.woff2) format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; font-display: swap; src: url(../fonts/alegreya-sans-700.woff2) format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 800; font-display: swap; src: url(../fonts/alegreya-sans-800.woff2) format('woff2'); }
+@font-face { font-family: Cinzel; font-weight: 600 700; font-display: swap; src: url(../fonts/cinzel.woff2) format('woff2'); }
+@font-face { font-family: 'Kaushan Script'; font-weight: 400; font-display: swap; src: url(../fonts/kaushan-script.woff2) format('woff2'); }

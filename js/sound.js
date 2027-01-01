@@ -2,12 +2,16 @@
 // and the catapult, which are recordings.
 // Browsers only allow sound after a touch, so the first touch turns it on.
 import { RECORDINGS } from './recordings.js';
+import { musician } from './music.js';
 
 const recorded = {}, lastPick = {};
 let ctx = null, out = null, on = true, noise = null;
 const last = {};
 
-export function setSound(value) { on = value; if (out) out.gain.value = on ? .8 : 0; }
+export function setSound(value) { on = value; if (out) { out.gain.value = on ? .8 : 0; band.play(ctx, out, on ? theme : null); } }
+// The music behind the game: 'rome', 'china' or null for none.
+let theme = null;
+export function setMusic(map) { theme = map; if (ctx) band.play(ctx, out, on ? theme : null); }
 function wake() {
   if (!on) return;
   const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return;
@@ -17,6 +21,7 @@ function wake() {
     ctx = new Audio(); out = connect(ctx); loadRecordings(ctx);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  band.play(ctx, out, on ? theme : null);
 }
 if (typeof document !== 'undefined') {
   for (const e of ['pointerup', 'click', 'keydown']) document.addEventListener(e, wake, true);
@@ -73,6 +78,36 @@ function brass(c, to, t, f, length, level = .16) {
   for (const cents of [-6, 6]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents; o.connect(filter); o.start(t); o.stop(t + length + .02); }
 }
 const tune = (c, to, t, notes, level) => notes.forEach(([at, f, length]) => brass(c, to, t + at, f, length, level));
+// A bamboo flute: a clear note with a little breath, that starts to tremble once it is held.
+function flute(c, to, t, f, length, level = .2) {
+  const g = envelope(c, to, t, .05, length + .12, level), shake = c.createOscillator(), depth = c.createGain(); shake.frequency.value = 5.5; shake.connect(depth); shake.start(t); shake.stop(t + length + .2);
+  depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(length > .4 ? 22 : 0, t + length * .7);
+  for (const [k, part, type] of [[1, 1, 'sine'], [2, .28, 'sine'], [3, .1, 'triangle']]) { const o = c.createOscillator(), p = c.createGain(); o.type = type; o.frequency.setValueAtTime(f * k * .97, t); o.frequency.exponentialRampToValueAtTime(f * k, t + .05); depth.connect(o.detune); p.gain.value = part; o.connect(p); p.connect(g); o.start(t); o.stop(t + length + .2); }
+  hiss(c, to, t, { f: f * 2, q: 3, length: length * .8, attack: .03, level: level * .25 });
+}
+// A plucked string, as on a zither: bright at first, then it rings.
+function pluck(c, to, t, f, length = .9, level = .26) {
+  for (const [k, part] of [[1, 1], [2, .5], [3, .3], [4, .16], [6, .07]]) tone(c, to, t, { f: f * k * 1.012, end: f * k, length: length / Math.sqrt(k), level: level * part, type: k === 1 ? 'triangle' : 'sine', attack: .003 });
+}
+const drum = (c, to, t, level = .6, f = 95) => { tone(c, to, t, { f: f * 1.5, end: f * .5, length: .42, level }); hiss(c, to, t, { f: 300, length: .06, level: level * .45 }); };
+const gong = (c, to, t, level = .1) => [1, 1.48, 2.03, 2.71, 3.4].forEach((k, i) => tone(c, to, t, { f: 118 * k * 1.03, end: 118 * k, length: 2.2 / (1 + i * .3), level: level / (1 + i * .35), attack: .02 }));
+// Notes of a scale of five: do ré mi sol la, 0 being the do of the middle.
+const five = n => 261.6 * 2 ** (([0, 2, 4, 7, 9][((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
+// The victory of each of the Three Kingdoms: a flute over the river for Wu, drums and horns for Wei, a zither for Shu.
+const KINGDOMS = [
+  (c, to, t) => {
+    [[0, 7, .3], [.32, 8, .3], [.64, 10, .62], [1.3, 8, .2], [1.52, 7, .2], [1.74, 5, .5], [2.28, 7, .24], [2.54, 8, .24], [2.8, 10, 1.25]].forEach(([at, n, length]) => flute(c, to, t + at, five(n), length));
+    [[0, 0], [.64, 3], [1.3, 2], [1.74, 0], [2.28, 3], [2.8, 0], [2.86, 3], [2.92, 5]].forEach(([at, n]) => pluck(c, to, t + at, five(n), 1, .15)); [0, .64, 1.74, 2.8].forEach(at => drum(c, to, t + at, .4)); gong(c, to, t + 2.8, .07);
+  },
+  (c, to, t) => {
+    [0, .18, .36, .72, .9, 1.08, 1.44, 1.62, 1.8, 1.98, 2.16].forEach((at, i) => drum(c, to, t + at, i % 3 ? .45 : .75, i % 3 ? 120 : 85));
+    tune(c, to, t, [[0, five(0), .5], [.72, five(0), .3], [1.08, five(1), .3], [1.44, five(3), .66], [2.16, five(5), 1.5]], .15); tune(c, to, t, [[0, five(-5), .5], [1.44, five(-2), .66], [2.16, five(0), 1.5], [2.16, five(3), 1.5]], .09); gong(c, to, t + 2.16, .13); drum(c, to, t + 2.7, .5); drum(c, to, t + 2.9, .7);
+  },
+  (c, to, t) => {
+    [0, 2, 3, 5, 7, 8, 7, 5, 6, 8, 10].forEach((n, i) => pluck(c, to, t + i * .19, five(n), 1, .24)); [[0, -5], [.76, -2], [1.52, -1], [2.2, -5]].forEach(([at, n]) => pluck(c, to, t + at, five(n), 1.5, .26));
+    [5, 7, 8, 10, 12, 13, 15].forEach((n, i) => pluck(c, to, t + 2.2 + i * .07, five(n), 1.5, .17)); [0, 2.2].forEach(at => drum(c, to, t + at, .45)); flute(c, to, t + 2.7, five(10), 1.1, .12); gong(c, to, t + 2.2, .07);
+  }];
+const band = musician();
 const C4 = 261.6, G4 = 392, C5 = 523.3, E5 = 659.3, G5 = 784, vary = (f, k = .1) => f * (1 - k + Math.random() * 2 * k);
 
 // name: [shortest wait between two, how to play it]
@@ -108,7 +143,8 @@ export const SOUNDS = {
     tune(c, to, t, [[0, G4, .38], [0, C4, .38], [.42, C5, .75], [.42, G4, .75]], .1);
   }],
   defeat: [1, (c, to, t) => tune(c, to, t, [[0, C5, .3], [.32, G4, .3], [.64, C4 * 1.189, .3], [.96, C4, .9]], .12)],
-  victory: [2, (c, to, t) => {
+  victory: [2, (c, to, t, kingdom) => {
+    if (KINGDOMS[kingdom]) return KINGDOMS[kingdom](c, to, t);
     tune(c, to, t, [[0, G4, .16], [.18, G4, .08], [.28, G4, .08], [.38, C5, .36], [.76, G4, .16], [.94, C5, .16], [1.12, E5, .36], [1.5, C5, .16], [1.68, E5, .16], [1.86, G5, 1.3]], .13);
     tune(c, to, t, [[.38, C4, .36], [1.12, C4, .36], [1.86, C4, 1.3], [1.86, C5, 1.3], [1.86, E5, 1.3]], .08);
     for (const at of [0, .38, 1.12, 1.86, 2.02, 2.18]) tone(c, to, t + at, { f: 110, end: 48, length: .28, level: .45 });
@@ -128,6 +164,8 @@ export function sound(name, force) {
   const [wait, make] = SOUNDS[name], t = ctx.currentTime;
   if (t - (last[name] ?? -9) < wait) return;
   last[name] = t; make(ctx, out, t + .005, force);
+  if (!FAMILIES.small[3].includes(name)) band.duck(ctx, name === 'victory' || name === 'defeat' ? 7 : 2.2);   // the music steps back
 }
 // For checking a sound without speakers.
-export async function render(name, seconds = 4) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadRecordings(c); SOUNDS[name][1](c, connect(c), 0); return c.startRendering(); }
+export async function render(name, seconds = 4, force) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); await loadRecordings(c); SOUNDS[name][1](c, connect(c), 0, force); return c.startRendering(); }
+export async function renderMusic(map, seconds) { const c = new OfflineAudioContext(1, 44100 * seconds, 44100); band.all(c, connect(c), map, seconds); return c.startRendering(); }

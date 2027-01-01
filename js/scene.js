@@ -1,8 +1,6 @@
 // Battle animations: the march, the dice, and the winner's colour spreading.
 // They only show what the rules have already decided.
-import { PROVINCES, SEA } from './map-data.js';
-import { SHAPES } from './map-shapes.js';
-import { PLACES } from './places.js';
+import { W, PROVINCES, SEA, SHAPES, PLACES } from './world.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ease = k => 1 - (1 - k) ** 3;
@@ -23,41 +21,38 @@ function add(layer, tag, attrs, inner = '') {
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
   n.innerHTML = inner; document.getElementById(layer).append(n); return n;
 }
-// The pieces: sheets made by tools/figurines.py, one per player, so that the light always
+// The pieces: sheets made by tools/rome and tools/dynastie, one per player, so that the light always
 // comes from the same side. Eight columns, one for each direction, counted from the east
 // against the clock; one row for each pose. Each piece stands on the point (0, 0).
-const file = name => new URL(`../img/${name}.webp`, import.meta.url).href;
+const file = name => new URL(`../img/${name}.webp`, import.meta.url).href, sheet = (kind, side) => new URL(`../${W.folder}${kind}-${side}.webp`, import.meta.url).href;
 // Rows of the soldier: standing, two steps, then with the spear over the shield: drawn back, on its way, at full reach.
 // Rows of the ship: at rest, then the four times of a stroke of the oars.
 const STEPS = [1, 0, 2, 0], READY = 3, THRUST = 4, REACH = 5;
-const PIECES = {
-  soldat: { w: 340, h: 250, cx: 1.6, cz: 15.5, span: 57.8, rows: 6, size: 54.4, half: 6 },
-  bateau: { w: 280, h: 252, cx: 1, cz: 12, span: 52, rows: 5, bow: 19.5, size: 46 },
-  // At rest, arm pulled back, arm going up, arm against the bar.
-  catapulte: { w: 260, h: 216, cx: 1, cz: 12, span: 46, rows: 4, size: 41, reach: 1, height: 24.9 },
-  galere: { w: 320, h: 288, cx: 1, cz: 13.5, span: 54, rows: 4, size: 50, reach: 6.3, height: 20 },
-};
+const spec = kind => W.pieces[kind];   // sizes, see world.js
 const TILT = 24 * Math.PI / 180;
 // Which of the eight pictures looks from one point to another.
 const facing = (from, to) => (Math.round(Math.atan2(from.y - to.y, to.x - from.x) / (Math.PI / 4)) + 8) % 8;
 function piece(kind, side) {
-  const { w, h, cx, cz, span, rows, size } = PIECES[kind], high = size * h / w;
+  const { w, h, cx, cz, span, rows, size } = spec(kind), high = size * h / w;
   const x = -(.5 - cx / span) * size, y = -(high / 2 + cz * Math.cos(TILT) / span * size);
-  const g = add('fx', 'g', {}, `<svg x="${x}" y="${y}" width="${size}" height="${high}"><image href="${file(`${kind}-${side}`)}" width="${w * 8}" height="${h * rows}"/></svg>`);
+  const g = add('fx', 'g', {}, `<svg x="${x}" y="${y}" width="${size}" height="${high}"><image href="${sheet(kind, side)}" width="${w * 8}" height="${h * rows}"/></svg>`);
   g.look = (way, pose = 0) => g.firstChild.setAttribute('viewBox', `${way * w} ${pose * h} ${w} ${h}`);
   return g;
 }
-if (typeof Image !== 'undefined') {
-  for (const kind of Object.keys(PIECES)) for (const side of [0, 1, 2]) new Image().src = file(`${kind}-${side}`);
+// Fetches the pictures of this map before they are needed.
+export function prepare() {
+  for (const kind of Object.keys(W.pieces)) for (const side of [0, 1, 2]) new Image().src = sheet(kind, side);
   for (const name of ['pierre', 'roue', 'planche', 'bras', 'pot', 'flamme']) new Image().src = file(name);
 }
 
 // An army of 10 or more attacks with a machine: a catapult by land, a siege galley by sea.
 export const bySea = (from, to) => SEA.some(([a, b]) => a === from && b === to || a === to && b === from);
+// A passage over a river: the soldier crosses it by boat and fights on foot. The normal ship fights only on the open sea.
+const byRiver = (from, to) => (W.rivers ?? []).some(i => SEA[i].includes(from) && SEA[i].includes(to)), afloat = (from, to) => bySea(from, to) && !byRiver(from, to);
 export const machineFor = (from, to, armies) => armies < 10 ? '' : bySea(from, to) ? 'galere' : 'catapulte';
 
 // From the middle of a ship to its ram, on the map.
-function bowOf(way, scale = 1) { const { bow, size, span } = PIECES.bateau, a = way * Math.PI / 4, r = bow * size / span * scale; return { x: Math.cos(a) * r, y: -Math.sin(a) * r * Math.sin(TILT) }; }
+function bowOf(way, scale = 1) { const { bow, size, span } = spec('bateau'), a = way * Math.PI / 4, r = bow * size / span * scale; return { x: Math.cos(a) * r, y: -Math.sin(a) * r * Math.sin(TILT) }; }
 // How much of a province's token a piece at (x, y) would cover. boxes: [half width, height, depth], at full size.
 const covers = (boxes, x, y, scale, p, r = 8.6) => boxes.reduce((sum, [w, up, down]) => sum
   + Math.max(0, Math.min(x + w * scale, p.x + r) - Math.max(x - w * scale, p.x - r)) * Math.max(0, Math.min(y + down * scale, p.y + r) - Math.max(y - up * scale, p.y - r)), 0);
@@ -70,8 +65,9 @@ function wayBetween(from, to, kind, start) {
   const A = PROVINCES[from], B = PROVINCES[to], sea = SEA.findIndex(([a, b]) => a === from && b === to || a === to && b === from), begin = start ?? { x: A.x, y: A.y + 5 };
   const path = add('fx', 'path', { fill: 'none' }), point = document.getElementById('map').createSVGPoint();
   const inside = (p, x, y) => { point.x = x; point.y = y; return document.getElementById('p' + p).isPointInFill(point); };
-  const drawn = (d, scale) => { path.setAttribute('d', d); const n = path.getTotalLength(); return { path, sea: sea >= 0, scale, n, at: k => path.getPointAtLength(n * k) }; };
-  if (sea >= 0) {
+  const river = sea >= 0 && byRiver(from, to);
+  const drawn = (d, scale) => { path.setAttribute('d', d); const n = path.getTotalLength(); const at = k => path.getPointAtLength(n * k); return { path, sea: sea >= 0 && !river, wet: river && wetPart(at), scale, n, at }; };
+  if (sea >= 0 && !river) {
     path.setAttribute('d', document.getElementById('r' + sea).getAttribute('d'));
     const forward = SEA[sea][0] === from, n = path.getTotalLength(), on = k => path.getPointAtLength(n * (forward ? k : 1 - k));
     // The ship stops where its ram touches the shore it attacks.
@@ -94,8 +90,21 @@ function wayBetween(from, to, kind, start) {
     PROVINCES.forEach((p, i) => { cost += covers(MAN, x, y, scale, p) * (i === from || i === to ? 4 : .5); });
     if (!end || cost < end.cost) end = { x, y, scale, cost };
   }
+  if (river && !start) {
+    // Along the dashed line, then to the place of the fight.
+    path.setAttribute('d', document.getElementById('r' + sea).getAttribute('d'));
+    const forward = SEA[sea][0] === from, n = path.getTotalLength(), most = Math.max(.5, 1 - 16 / n);
+    const points = Array.from({ length: 9 }, (_, i) => { const k = (i + 1) / 10, q = path.getPointAtLength(n * most * (forward ? k : 1 / most - k)), w = k ** 3; return `${q.x + (end.x - q.x) * w} ${q.y + (end.y - q.y) * w}`; });
+    return drawn(`M${begin.x} ${begin.y}L${points.join('L')}L${end.x} ${end.y}`, end.scale);
+  }
   const d = Math.hypot(end.x - begin.x, end.y - begin.y) || 1, u = [(end.x - begin.x) / d, (end.y - begin.y) / d], bend = d * .1;
   return drawn(`M${begin.x} ${begin.y}Q${(begin.x + end.x) / 2 + u[1] * bend} ${(begin.y + end.y) / 2 - u[0] * bend} ${end.x} ${end.y}`, end.scale);
+}
+// The part of a way that is on the water, from its first to its last wet point.
+function wetPart(at) {
+  const lands = [...document.querySelectorAll('#map .p')], point = document.getElementById('map').createSVGPoint(), wet = [];
+  for (let k = 0; k <= 1; k += .02) { const q = at(k); point.x = q.x; point.y = q.y; if (!lands.some(n => n.isPointInFill(point))) wet.push(k); }
+  return wet.length ? [wet[0] - .05, wet.at(-1) + .05] : null;
 }
 // Where the winner enters: the point of the target's outline nearest to the attacker.
 function entry(from, to) {
@@ -109,7 +118,7 @@ function entry(from, to) {
 export async function playCard(pack, pace) {
   flight?.finish();
   const card = document.createElement('div'), end = pack.getBoundingClientRect(), box = document.getElementById('map').getBoundingClientRect();
-  card.className = 'drawn'; card.textContent = 'SPQR'; document.getElementById('game').append(card);
+  card.className = 'drawn'; card.textContent = W.mark; document.getElementById('game').append(card);
   const w = card.offsetWidth, h = card.offsetHeight, x = box.left + box.width / 2 - w / 2, y = Math.min(innerHeight, box.bottom) / 2 - h / 2 + 40;
   const at = (dx, dy, scale, turn) => `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${turn}deg)`;
   const X = end.left + end.width / 2 - w / 2, Y = end.top + end.height / 2 - h / 2;
@@ -175,7 +184,7 @@ function flames(run, spots, ms) {
 function siege(kind, from, to, side, run, show) {
   const naval = kind === 'galere', [x, y, scale] = PLACES[`${from}-${to}`], B = PROVINCES[to], spot = { x, y, scale }, random = (a, b) => a + Math.random() * (b - a);
   const way = facing(spot, B), angle = way * Math.PI / 4, ux = Math.cos(angle), uy = -Math.sin(angle) * Math.sin(TILT), flip = ux < -.1 ? -1 : 1;
-  const { reach, height, size, span } = PIECES[kind], unit = size / span * scale, up = height * Math.cos(TILT) * unit;
+  const { reach, height, size, span } = spec(kind), unit = size / span * scale, up = height * Math.cos(TILT) * unit;
   const body = piece(kind, side); body.setAttribute('opacity', 0);
   // back: pushed away from the target. turn: rocking, in degrees.
   const put = (back = 0, turn = 0, dx = 0, at = spot, size = scale) => body.setAttribute('transform', `translate(${at.x - ux * back + dx} ${at.y - uy * back}) rotate(${turn}) scale(${size})`);
@@ -268,7 +277,7 @@ function siege(kind, from, to, side, run, show) {
 export function standing(from, to, armies) {
   const kind = machineFor(from, to, armies);
   if (kind) { const [x, y, scale] = PLACES[`${from}-${to}`]; return { x: x - 19 * scale, y: y - 24 * scale, width: 38 * scale, height: 34 * scale }; }
-  const way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'), { x, y } = way.at(1), k = way.scale; way.path.remove();
+  const way = wayBetween(from, to, afloat(from, to) ? 'bateau' : 'soldat'), { x, y } = way.at(1), k = way.scale; way.path.remove();
   return way.sea ? { x: x - 17 * k, y: y - 20 * k, width: 34 * k, height: 28 * k } : { x: x - 11 * k, y: y - 31 * k, width: 22 * k, height: 35 * k };
 }
 export async function playBattle(battle, attacker, armies, show) {
@@ -300,10 +309,10 @@ export async function playBattle(battle, attacker, armies, show) {
   let looks = 0, wake = 0, begin = .12;
   const row = t => 1 + Math.floor(t / 105) % 4;
   const march = async (ms, start) => {
-    const kind = bySea(from, to) ? 'bateau' : 'soldat';
+    const kind = afloat(from, to) ? 'bateau' : 'soldat';
     way = wayBetween(from, to, kind, start); begin = start?.scale ?? .12; show.sound(way.sea ? 'sea' : 'march');
-    troop = piece(kind, attacker);
-    return run(ms, k => {
+    troop = piece(kind, attacker); const boat = way.wet ? piece('bateau', attacker) : null, small = .62; let on = false;
+    const done = await run(ms * (way.wet ? Math.max(1.35, Math.min(2, way.n / 45)) : 1), k => {
       const e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; place(e, 0, k);
       const now = way.at(e);
       // It looks where it goes, and at the end it turns to the token it attacks.
@@ -313,7 +322,12 @@ export async function playBattle(battle, attacker, armies, show) {
         if (way.sea && k * ms - wake > 55 && k > .25 && k < .93) { wake = k * ms; const b = bowOf(looks, way.scale); foam(run, troop, now.x - b.x * .8 + Math.random() * 3 - 1.5, now.y - b.y * .8 + Math.random() * 2); }
       } else ready();
       troop.setAttribute('opacity', start ? 1 : Math.min(1, k * 8));
+      if (!boat) return;
+      const wet = e > way.wet[0] && e < way.wet[1] && k < 1; if (wet && !on) show.sound('sea'); on = wet;
+      troop.setAttribute('visibility', wet ? 'hidden' : 'visible'); boat.setAttribute('visibility', wet ? 'visible' : 'hidden');
+      if (wet) { boat.look(looks, row(k * ms * 1.5)); boat.setAttribute('transform', `translate(${now.x} ${now.y + 2}) rotate(${Math.sin(k * 17) * 3}) scale(${small})`); }
     });
+    boat?.remove(); return done;
   };
   const ready = () => { looks = facing(way.at(1), { x: B.x, y: B.y + (way.sea ? 0 : 5) }); troop.look(looks, way.sea ? 0 : READY); };
   // The fight at the end of the way. hits: when each blow lands, in milliseconds. hurt: at the end the attacker is thrown back.
@@ -344,7 +358,7 @@ export async function playBattle(battle, attacker, armies, show) {
   };
   // The next roll of the same attack: the piece is there again, without the march.
   const appear = () => {
-    way = wayBetween(from, to, bySea(from, to) ? 'bateau' : 'soldat'); troop = piece(bySea(from, to) ? 'bateau' : 'soldat', attacker); place(1); ready();
+    const kind = afloat(from, to) ? 'bateau' : 'soldat'; way = wayBetween(from, to, kind); troop = piece(kind, attacker); place(1); ready();
     return run(130, k => troop.setAttribute('opacity', k));
   };
   // Longer attacks around a table: every throw lands on the board first, then the blow falls. The first is thrown during the march.
@@ -352,7 +366,7 @@ export async function playBattle(battle, attacker, armies, show) {
   let a = armies[from], d = armies[to], kind = machineFor(from, to, a), machine = null, start;
   // In a campaign the piece of the last attack goes on from where it is, unless the way now leads over water.
   const last = kept;
-  if (last && bySea(from, to)) release();
+  if (last && (kind ? bySea : afloat)(from, to)) release();
   else if (last) {
     kept = null; start = last.spot; last.node.remove();
     if (last.machine && !kind) {
@@ -361,7 +375,7 @@ export async function playBattle(battle, attacker, armies, show) {
     }
   }
   if (kind) machine = siege(kind, from, to, attacker, run, show);
-  if (machine ? !await machine.enter(show.march, start) : !await (show.march || start ? march(bySea(from, to) ? 1100 : 900, start) : appear())) return false;
+  if (machine ? !await machine.enter(show.march, start) : !await (show.march || start ? march(afloat(from, to) ? 1100 : 900, start) : appear())) return false;
   // Around a table the piece waits there until the players' dice have been thrown and compared.
   if (show.gate) { await show.gate; if (me !== current) return false; hurry = false; }
   // 2. The dice
@@ -397,7 +411,7 @@ export async function playBattle(battle, attacker, armies, show) {
     result(); if (way.sea) show.sound(single ? 'fight' : 'sword');
     if (!await fight(last ? Math.max(each, single ? 900 : 520) : each - tumble, single && !way.sea ? [170, 330, 570] : [], undefined, last && roll.lostA > 0)) return false;
   }
-  const stays = battle.conquered && show.keep && !bySea(from, to);
+  const stays = battle.conquered && show.keep && !(machine ? bySea : afloat)(from, to);
   if (!stays) machine?.leave();
   // 3. The conquest, or the retreat
   if (battle.conquered) {

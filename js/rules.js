@@ -5,7 +5,7 @@
 //   play(state, action, rng)   -> { state, events }   (throws RuleError)
 //
 // The state is plain JSON. `rng` returns a number in [0, 1), like Math.random.
-import { REGIONS, PROVINCES, LAND, SEA } from './map-data.js';
+import { MAPS, mapId, mapOf } from './maps.js';
 
 // There are always three sides, 0 Red, 1 Blue and 2. Each is 'human', 'bot' or
 // 'neutral'. A neutral side only defends. The rules treat humans and bots alike.
@@ -16,10 +16,10 @@ export const CLASSIC = ['human', 'human', 'neutral'];
 const STARTING_ARMIES = { 2: 31, 3: 28 };
 export const WILD = -1;
 export const SYMBOLS = 3; // 0 legionary, 1 horseman, 2 catapult, 3 wild
-const N = PROVINCES.length;
+const N = MAPS.rome.PROVINCES.length;   // the same on every map
 
-export const NEIGHBOURS = PROVINCES.map(() => []);
-for (const [a, b] of [...LAND, ...SEA]) { NEIGHBOURS[a].push(b); NEIGHBOURS[b].push(a); }
+// For each province, those it can attack.
+export const neighbours = s => mapOf(s).NEIGHBOURS;
 
 export class RuleError extends Error {
   constructor(code) { super(code); this.code = code; }
@@ -66,13 +66,12 @@ export const tradeValue = (s, ids) => cardGame(s) === 'sets'
   : SOLDIER_TABLE[Math.min(10, soldiers(ids))] ?? 0;
 export const mustTrade = s => cardGame(s) === 'sets' && s.hands[s.turn].length >= 5;
 
-export const owned = (s, player) => PROVINCES.map((_, p) => p).filter(p => s.owner[p] === player);
-export const regionsHeld = (s, player) => REGIONS.map((_, r) => r)
-  .filter(r => PROVINCES.every((p, i) => p.region !== r || s.owner[i] === player));
+export const owned = (s, player) => s.owner.map((_, p) => p).filter(p => s.owner[p] === player);
+export const regionsHeld = (s, player) => mapOf(s).IN.map((_, r) => r).filter(r => mapOf(s).IN[r].every(p => s.owner[p] === player));
 export function income(s, player) {
   const provinces = owned(s, player).length, regions = regionsHeld(s, player);
   const base = Math.max(3, Math.floor(provinces / 3));
-  return { provinces, base, regions, total: regions.reduce((t, r) => t + REGIONS[r].bonus, base) };
+  return { provinces, base, regions, total: regions.reduce((t, r) => t + mapOf(s).REGIONS[r].bonus, base) };
 }
 // Regions this side held at the end of its last turn and has lost since.
 export const broken = (s, side) => (s.held?.[side] ?? []).filter(r => !regionsHeld(s, side).includes(r));
@@ -91,7 +90,7 @@ export function placeWhole(s, sides) {
 // Provinces that armies can walk to through the player's own land and sea routes.
 export function reachable(s, from) {
   const seen = new Set([from]), todo = [from];
-  while (todo.length) for (const q of NEIGHBOURS[todo.pop()])
+  while (todo.length) for (const q of neighbours(s)[todo.pop()])
     if (!seen.has(q) && s.owner[q] === s.owner[from]) { seen.add(q); todo.push(q); }
   seen.delete(from);
   return [...seen];
@@ -99,11 +98,12 @@ export function reachable(s, from) {
 export const canGoBack = s => s.phase === 'fortify' || s.phase === 'attack' && s.placed.length > 0;
 // The largest number of armies sure to be left in `from` after one more roll against `to`.
 export const mostKept = (s, from, to) => s.armies[from] - Math.min(2, s.armies[to], s.armies[from] - 1);
-export const targets = (s, from) => NEIGHBOURS[from].filter(q => s.owner[q] !== s.owner[from]);
+export const targets = (s, from) => neighbours(s)[from].filter(q => s.owner[q] !== s.owner[from]);
 
 // Options:
 //   sides  who plays each side, see CLASSIC
 //   cards  'soldiers' or 'sets'
+//   map    'rome' or 'china', see maps.js
 //   levels how well each robot plays: 'easy', 'normal' or 'hard'. Only bot.js reads it.
 // The map starts empty. The first action is 'deal'.
 // Who begins: everyone rolls one die and the highest wins; those who tie for it roll again.
@@ -116,14 +116,14 @@ export function rollOff(players, rng) {
   }
   return { first: players[0], rolls };
 }
-export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers', levels = [] } = {}) {
+export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers', levels = [], map } = {}) {
   const players = [0, 1, 2].filter(side => sides[side] !== 'neutral');
   need(players.length >= 2, 'badSides');
   const spare = STARTING_ARMIES[players.length] - N / 3;
   const { first, rolls } = rollOff(players, rng);
   return {
-    version: 1, sides: [...sides], cards, levels: sides.map((kind, i) => kind === 'bot' ? levels[i] ?? 'normal' : null), phase: 'deal', turn: first, round: 0, opening: rolls,
-    owner: PROVINCES.map(() => NOBODY), armies: PROVINCES.map(() => 0),
+    version: 1, map: mapId(map), sides: [...sides], cards, levels: sides.map((kind, i) => kind === 'bot' ? levels[i] ?? 'normal' : null), phase: 'deal', turn: first, round: 0, opening: rolls,
+    owner: Array(N).fill(NOBODY), armies: Array(N).fill(0),
     held: [[], [], []],                     // regions of each side at the end of its last turn
     pool: [spare, spare, spare],            // armies still to place during setup
     step: setupStep({ sides }),             // left to place in this setup turn
@@ -177,7 +177,7 @@ const ACTIONS = {
   // Give 11 provinces to each side at random, with one army on each.
   deal(s, _, rng) {
     need(s.phase === 'deal', 'wrongPhase');
-    s.owner = shuffle(PROVINCES.map((_, p) => p % 3), rng);
+    s.owner = shuffle(s.owner.map((_, p) => p % 3), rng);
     s.armies = s.owner.map(() => 1);
     s.phase = 'setup'; s.step = setupStep(s);
   },
@@ -256,7 +256,7 @@ const ACTIONS = {
   attack(s, { from, to, dice, all = false, floor = 2, keep = 1 }, rng, events) {
     need(s.phase === 'attack', 'wrongPhase');
     need(s.owner[from] === s.turn, 'notYours');
-    need(NEIGHBOURS[from].includes(to) && s.owner[to] !== s.turn, 'badTarget');
+    need(neighbours(s)[from].includes(to) && s.owner[to] !== s.turn, 'badTarget');
     need(s.armies[from] >= 2, 'needTwo');
     const most = () => Math.min(3, s.armies[from] - 1);
     need(Number.isInteger(floor) && Number.isInteger(keep), 'badNumber');

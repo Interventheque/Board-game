@@ -2,32 +2,31 @@
 // No network or storage code here, so the tests can run it directly.
 // A room is plain JSON. worker.js stores it and passes messages along.
 import * as G from '../js/rules.js';
-import { PROVINCES } from '../js/map-data.js';
+import { MAPS, mapId, mapOf } from '../js/maps.js';
 import { botMove } from '../js/bot.js';
 import { blank, record } from '../js/stats.js';
 import { add, forget } from '../js/news.js';
 
-const PLAIN = ['Rouge', 'Bleu', 'Blanc'], ROBOTS = ['César', 'Pompée', 'Crassus'];
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no I, L, O, 0, 1
 export const CODE = new RegExp(`^[${LETTERS}]{8}$`);
 export const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 export const newCode = () => Array.from({ length: 8 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('');
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-const cleanName = (name, side) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 12) : '') || PLAIN[side];
+const cleanName = (name, plain) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 12) : '') || plain;
 
 // third: who plays the third side, 'neutral', 'bot' or 'human'. The first two are always people.
-// level: how well the robot plays, 'easy' or 'normal'. The hard one can think for more than the 10 ms of
-// computing that Cloudflare's free plan allows a Worker, so it waits for a test on the real server.
+// level: how well the robot plays, 'easy' or 'normal'. Around a table a robot may also be 'hard' (see levels).
 // table: the map lies on the table on a device of its own, the board, which holds no seat. It never plays:
 // it passes on where people touch it, and sees no cards. sides, levels: around a table each side is chosen, so one
 // person can play alone against robots. The third side alone may be neutral, and at least one side is a person.
 export const BOARD = 3;
-export function createRoom(code, { third, cards, level, table, sides: asked, levels } = {}) {
+// map: which map the room plays on, see js/maps.js.
+export function createRoom(code, { third, cards, level, table, sides: asked, levels, map } = {}) {
   let sides = ['human', 'human', ['bot', 'human'].includes(third) ? third : 'neutral'];
   if (table === true && Array.isArray(asked) && asked.length === 3 && asked.includes('human') && asked.every((kind, side) => kind === 'human' || kind === 'bot' || kind === 'neutral' && side === 2)) sides = [...asked];
   return {
-    version: 1, code, level: level === 'easy' ? 'easy' : 'normal', levels: sides.map((_, side) => (levels?.[side] ?? level) === 'easy' ? 'easy' : 'normal'), cards: cards === 'sets' ? 'sets' : 'soldiers',
-    seats: sides.map((kind, side) => ({ kind, name: kind === 'bot' ? ROBOTS[side] : PLAIN[side], token: null, quick: false, robot: false })),
+    version: 1, code, map: mapId(map), level: level === 'easy' ? 'easy' : 'normal', levels: sides.map((kind, side) => table === true && kind === 'bot' && levels?.[side] === 'hard' ? 'hard' : (levels?.[side] ?? level) === 'easy' ? 'easy' : 'normal'), cards: cards === 'sets' ? 'sets' : 'soldiers',
+    seats: sides.map((kind, side) => ({ kind, name: mapOf({ map })[kind === 'bot' ? 'robots' : 'plain'][side], token: null, quick: false, robot: false })),
     seq: 0, state: null, stats: null, news: [], board: table === true ? newToken() : null, placed: false,
     gone: [null, null, null],   // since when each player is away; robot: a robot plays for them meanwhile
   };
@@ -36,7 +35,7 @@ export function createRoom(code, { third, cards, level, table, sides: asked, lev
 export function join(room, name) {
   const side = room.seats.findIndex(x => x.kind === 'human' && !x.token);
   if (side < 0) return null;
-  Object.assign(room.seats[side], { name: cleanName(name, side), token: newToken() });
+  Object.assign(room.seats[side], { name: cleanName(name, mapOf(room).plain[side]), token: newToken() });
   return { side, token: room.seats[side].token };
 }
 export const sideOf = (room, token) => typeof token !== 'string' || !token ? -1 : token === room.board ? BOARD : room.seats.findIndex(x => x.token === token);
@@ -44,6 +43,13 @@ export const ready = room => room.seats.every(x => x.kind !== 'human' || x.token
 export const seats = room => room.seats.map(({ kind, name, token }) => ({ kind, name, taken: kind !== 'human' || !!token }));
 const alive = s => s.sides.some((kind, side) => kind === 'human' && s.owner.includes(side));
 export const finished = room => !!room.state && room.state.phase !== 'deal' && (room.state.phase === 'over' || !alive(room.state));
+
+// The hard robot computes for up to a fifth of a second. Should the server be cut off while it thinks, see worker.js, it goes on as a normal one.
+export const thinks = room => !!room?.levels?.includes('hard') && !finished(room);
+export function soften(room) {
+  const ease = list => list?.map(l => l === 'hard' ? 'normal' : l);
+  room.levels = ease(room.levels); if (room.state) room.state = { ...room.state, levels: ease(room.state.levels) };
+}
 
 // A code shown on the board brings a player back to their own seat, from any phone. It works once, for 15 minutes.
 export function ticket(room, side) {
@@ -62,14 +68,14 @@ export function view(s, side) {
   return { ...s, hands: s.hands.map((hand, i) => i === side ? hand : hide(hand)), deck: hide(s.deck), discard: hide(s.discard) };
 }
 export const snapshot = (room, side) => ({
-  t: 'etat', code: room.code, level: room.level, levels: room.levels, side, table: !!room.board, seats: seats(room), seq: room.seq,
+  t: 'etat', code: room.code, map: mapId(room.map), level: room.level, levels: room.levels, side, table: !!room.board, seats: seats(room), seq: room.seq,
   state: room.state && view(room.state, side), stats: room.stats, news: room.news,
 });
 export const stepFor = (step, side) => ({ ...step, state: view(step.state, side) });
 
 // Empties the map for a new game. deal() is separate so that players see the empty map first.
 export function start(room, rng = random) {
-  room.state = G.newGame(rng, { sides: room.seats.map(x => x.kind), cards: room.cards, levels: room.levels ?? room.seats.map(() => room.level) });   // a game made before levels per side has only one
+  room.state = G.newGame(rng, { map: room.map, sides: room.seats.map(x => x.kind), cards: room.cards, levels: room.levels ?? room.seats.map(() => room.level) });   // a game made before levels per side has only one
   room.stats = blank(); room.news = []; room.seq++;
   for (const x of room.seats) { x.quick = x.robot = false; x.kept = null; }
 }
@@ -114,8 +120,8 @@ function clean(a) {
 }
 // What a phone shows on the board: the provinces chosen, the armies about to move, the path of a campaign.
 export function aim(m) {
-  const whole = x => Number.isInteger(x) ? x : null, land = x => PROVINCES[x] && Number.isInteger(x) ? x : null, plan = m.plan;
-  return { t: 'vise', at: whole(m.at), from: land(m.from), to: land(m.to), amount: whole(m.amount) ?? 1,
+  const whole = x => Number.isInteger(x) ? x : null, land = x => Number.isInteger(x) && MAPS.rome.PROVINCES[x] ? x : null, plan = m.plan;
+  return { t: 'vise', at: whole(m.at), from: land(m.from), to: land(m.to), amount: whole(m.amount) ?? 1, given: m.given === true,
     plan: plan && Array.isArray(plan.path) ? { start: land(plan.start) ?? 0, path: plan.path.slice(0, 33).map(p => land(p) ?? 0), taken: whole(plan.taken) ?? 0, running: plan.running === true } : null };
 }
 // Around a table the board gives a player's seat to a robot, at any time, and the robot goes on from there.

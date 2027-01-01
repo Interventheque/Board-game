@@ -102,7 +102,7 @@ test('around a table the board has a key, holds no seat, cannot play and sees no
 
 test('what a phone shows on the board keeps only known fields and real provinces', () => {
   assert.deepEqual(R.aim({ at: 4, from: 2, to: 99, amount: 3, text: '<b>', plan: { start: 2, path: [5, 'x', -1], running: 1 } }),
-    { t: 'vise', at: 4, from: 2, to: null, amount: 3, plan: { start: 2, path: [5, 0, 0], taken: 0, running: false } });
+    { t: 'vise', at: 4, from: 2, to: null, amount: 3, given: false, plan: { start: 2, path: [5, 0, 0], taken: 0, running: false } });
   assert.equal(R.aim({}).plan, null);
 });
 
@@ -173,4 +173,25 @@ test('a player gives up at any point: their armies stay as Neutres, and the last
     for (let n = 0; n < 4000 && !R.finished(room); n++) { assert.notEqual(room.state.turn, side); R.act(room, room.state.turn, botMove(room.state), rng); }
     assert.ok(R.finished(room), 'the others finish the game');
   }
+});
+
+test('a room plays on the map it was made for, and an older room is Roman', () => {
+  const rng = seeded(3), room = R.createRoom('ABCDEFGH', { third: 'bot', map: 'china' });
+  assert.deepEqual(room.seats.map(x => x.name), ['Wu', 'Wei', 'Liu Bei']); R.join(room, ''); R.join(room, 'Jay'); assert.deepEqual(room.seats.map(x => x.name), ['Wu', 'Jay', 'Liu Bei']);
+  R.start(room, rng); R.deal(room, rng); assert.equal(room.state.map, 'china'); assert.equal(R.snapshot(room, 0).map, 'china');
+  const two = R.createRoom('ABCDEFGH', { third: 'bot', map: 'china-2' }); assert.equal(two.map, 'china-2'); assert.equal(two.seats[2].name, 'Liu Bei');
+  const old = R.createRoom('ABCDEFGH', { third: 'bot', map: '__proto__' }); assert.equal(old.map, 'rome'); delete old.map;
+  R.join(old, 'A'); R.join(old, 'B'); R.start(old, rng); assert.equal(old.state.map, 'rome'); assert.equal(R.snapshot(old, 0).map, 'rome');
+});
+
+test('on the Roman map, a player without a name is called after the leader of the side', () => {
+  const room = R.createRoom('ABCDEFGH', { third: 'human' }); R.join(room, ''); R.join(room, 'Jay'); R.join(room, ' ');
+  assert.deepEqual(room.seats.map(x => x.name), ['César', 'Jay', 'Crassus']);
+});
+
+test('around a table a robot may be hard, and only a robot', () => {
+  const room = R.createRoom('ABCDEFGH', { table: true, sides: ['human', 'bot', 'bot'], levels: ['hard', 'easy', 'hard'], map: 'china' });
+  assert.deepEqual(room.levels, ['normal', 'easy', 'hard']); assert.ok(R.thinks(room));
+  const rng = seeded(7); R.join(room, 'Jay'); R.start(room, rng); R.deal(room, rng); assert.deepEqual(room.state.levels, [null, 'easy', 'hard']);
+  R.soften(room); assert.deepEqual([room.levels, room.state.levels], [['normal', 'easy', 'normal'], [null, 'easy', 'normal']]); assert.ok(!R.thinks(room));
 });

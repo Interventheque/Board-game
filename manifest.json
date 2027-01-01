@@ -1,6 +1,6 @@
 {
-  "name": "SPQR, la conquête", "short_name": "SPQR", "lang": "fr",
+  "name": "Jeux de société", "short_name": "Jeux de société", "lang": "fr",
   "start_url": "./", "display": "fullscreen", "orientation": "any",
   "background_color": "#0d3049", "theme_color": "#0d3049",
-  "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png" }]
+  "icons": [{ "src": "img/app.png", "sizes": "512x512", "type": "image/png" }]
 }

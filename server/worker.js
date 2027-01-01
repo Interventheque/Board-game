@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import * as R from './room.js';
 import { RuleError } from '../js/rules.js';
+import * as Trains from '../trains/server/partie.js';   // the train game: same rooms and connections, its own rules
 
 // A player is away when the connection closes, or when their device stops saying it is there.
 const SILENT = 70e3, PATIENCE = 180e3;
@@ -40,7 +41,10 @@ export class Partie extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
-    ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') ?? null; this.kept = await ctx.storage.getAlarm() ?? 0; });
+    ctx.blockConcurrencyWhile(async () => { this.room = await ctx.storage.get('room') ?? null; this.kept = await ctx.storage.getAlarm() ?? 0;
+      // The server stopped while a hard robot was thinking: too much computing for it. The move is lost and can be played again, against a normal robot.
+      if (await ctx.storage.get('pense')) { if (this.room) { R.soften(this.room); ctx.storage.put('room', this.room); } ctx.storage.delete('pense'); console.warn('hard robot cut off'); }
+    });
   }
   // Messages sent after this wait until the game is really stored.
   save() {
@@ -53,22 +57,26 @@ export class Partie extends DurableObject {
     await this.ctx.storage.deleteAll();
   }
 
+  get trains() { return this.room?.jeu === 'trains'; }
   create(code, options) {
     if (this.room) return null;
+    if (options.jeu === 'trains') return Trains.creer(this, code, options);
     this.room = R.createRoom(code, options);
     const seat = this.room.board ? { side: R.BOARD, token: this.room.board } : R.join(this.room, options.name);
     this.save();
     return seat;
   }
-  info() { return this.room ? { code: this.room.code, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
+  info() { if (this.trains) return Trains.info(this); return this.room ? { code: this.room.code, map: this.room.map, table: !!this.room.board, seats: R.seats(this.room) } : { error: 'unknown' }; }
   join(name) {
     if (!this.room) return { error: 'unknown' };
+    if (this.trains) return Trains.rejoindre(this, name);
     const seat = R.join(this.room, name);
     if (!seat) return { error: 'full' };
     this.save(); this.everyone(side => R.snapshot(this.room, side));
     return { code: this.room.code, ...seat };
   }
   redeem(key) {
+    if (this.trains) return Trains.reprendre(this, key);
     const seat = this.room && R.redeem(this.room, key); if (!seat) return { error: 'used' };
     this.save(); for (const x of this.players()) if (x.side === R.BOARD) try { x.ws.send(JSON.stringify({ t: 'place', side: seat.side, key: null })); } catch {}
     return { code: this.room.code, ...seat };
@@ -105,15 +113,23 @@ export class Partie extends DurableObject {
   }
   presence(except) {
     if (!this.room) return;
+    if (this.trains) return Trains.presence(this, except);
     const before = JSON.stringify(this.room.gone);
     // Time left before a robot may play for each player; null for those who are here.
     const left = this.room.seats.map((x, side) => { const t = x.kind === 'human' && x.token ? this.away(side, except) : null; return t === null ? null : Math.max(0, t + this.patience() - Date.now()); });
     if (JSON.stringify(this.room.gone) !== before) this.save();
     this.everyone(() => ({ t: 'presents', left, robots: this.room.seats.map(x => x.robot), kept: this.room.seats.map(x => x.kept ?? null), board: !this.room.board || this.players(except).some(x => x.side === R.BOARD && this.seen(x.ws) > Date.now() - SILENT) }), except);
   }
-  webSocketMessage(ws, text) {
+  async webSocketMessage(ws, text) {
     let m; try { m = typeof text === 'string' && text.length < 2000 ? JSON.parse(text) : null; } catch {}
     if (!m) return;
+    if (this.trains) return Trains.message(this, ws, m);
+    if (!R.thinks(this.room) || !(['coup', 'robot', 'revanche', 'relaie', 'rend', 'assis'].includes(m.t) || m.t === 'bonjour' && !this.room.state)) return this.hear(ws, m);
+    // A mark kept until the hard robots have played, see the constructor.
+    await this.ctx.blockConcurrencyWhile(async () => { this.ctx.storage.put('pense', true); await this.ctx.storage.sync(); });
+    try { this.hear(ws, m); } finally { this.ctx.storage.delete('pense'); }
+  }
+  hear(ws, m) {
     const send = message => ws.send(JSON.stringify(message)), room = this.room;
     if (m.t === 'bonjour') {
       const side = room ? R.sideOf(room, m.token) : -1;
@@ -177,7 +193,7 @@ export class Partie extends DurableObject {
       const phone = this.players().filter(x => x.side === turn).sort((a, b) => this.seen(b.ws) - this.seen(a.ws))[0];
       phone?.ws.send(JSON.stringify({ t: 'touche', p: Number.isInteger(m.p) ? m.p : null, at: Number.isInteger(m.at) ? m.at : -1 }));
     } else if (m.t === 'passe' && onBoard) pass(to => to !== R.BOARD, { t: 'passe' });
-    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5 });
+    else if (m.t === 'allure' && onBoard) pass(to => to !== R.BOARD, { t: 'allure', v: [0, .5, 1].includes(m.v) ? m.v : 1, d: [0, 3, 5].includes(m.d) ? m.d : 5, c: m.c === true });
     else if (m.t === 'juge' && onBoard) pass(to => to !== R.BOARD, { t: 'juge', at: Number.isInteger(m.at) ? m.at : -1, k: Number.isInteger(m.k) ? m.k : 0 });
     else if (m.t === 'lance' && !onBoard) pass(() => true, { t: 'lance', at: Number.isInteger(m.at) ? m.at : -1 });
     else if (m.t === 'vise' && side === turn) pass(to => to === R.BOARD, R.aim(m));
