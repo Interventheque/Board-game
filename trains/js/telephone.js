@@ -2,6 +2,7 @@
 import * as G from './regles.js';
 import { RESEAU } from './reseau.js';
 import { nomCarte, motVoie } from './plateau.js';
+import { offered, enter } from '../../js/fullscreen.js';
 import { montrerGuide } from './guide.js';
 import { badge, petitSymbole, petiteIcone, echappe, COUL, ENCRE, OR } from './dessins.js';
 import { nouvelles } from './nouvelles.js';
@@ -22,6 +23,8 @@ function petite(trajets, voies = []) {
 const RELACHE = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur', 'pagehide'], TENIR = '<button class="tenir">Maintenir pour voir ma main</button>';
 // Une vibration courte à votre tour, sur les téléphones qui savent vibrer (Android). Le téléphone ne fait aucun son.
 const vibre = () => { try { return localStorage.getItem('trains-vibre') !== 'non'; } catch { return true; } };
+// À côté du menu, seulement quand l'appareil peut passer en plein écran et n'y est pas.
+export const boutonPlein = () => offered() ? `<button data-a="plein" aria-label="Plein écran">${petiteIcone('plein')}</button>` : '';
 export class Telephone {
   constructor(racine, quitter) {
     Object.assign(this, { racine, quitter, v: null, moi: -1, places: [], voie: null, carte: null, trajets: false, garde: new Set(), tenu: null, message: '', enLigne: false, envoi: false, pigees: [], offreVue: false });
@@ -34,6 +37,7 @@ export class Telephone {
     for (const n of RELACHE) addEventListener(n, this.lache); document.addEventListener('visibilitychange', this.veille);
     addEventListener('pointerdown', this.leve = () => eveille(), { passive: true });
   }
+  pleinChange() { if (this.moi >= 0) this.dessiner(); }
   detruire() { this.penche.detruire(); for (const n of RELACHE) removeEventListener(n, this.lache); document.removeEventListener('visibilitychange', this.veille); removeEventListener('pointerdown', this.leve); }
   montrerSecret(b) {
     this.cacherSecret(); const J = this.j; if (!J?.t) return; const e = this.tenu = document.createElement('div'), reste = J.t.filter(t => !G.reussi(J, t));
@@ -108,6 +112,7 @@ export class Telephone {
   action(d) {
     const a = d.a;
     if (a === 'menu') return this.menu();
+    if (a === 'plein') return enter();
     if (a === 'ajouter') return this.ajouterJoueur();
     if (a === 'passe') { this.liaison.changer(this.passage()); return; }
     if (a === 'retour') return this.retour();
@@ -148,7 +153,7 @@ export class Telephone {
     const cle = [this.v?.tour, !!this.voie, this.v?.phase, passe, this.voit].join(); if (cle !== this.cle) P[1].scrollTop = 0; this.cle = cle;
   }
   entete() {
-    return `<header>${badge(this.moi, 40)}<b>${echappe(this.places[this.moi]?.nom ?? '')}</b><button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button></header>`;
+    return `<header>${badge(this.moi, 40)}<b>${echappe(this.places[this.moi]?.nom ?? '')}</b>${boutonPlein()}<button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button></header>`;
   }
   compteurs() { const J = this.j; return `<div class="compteurs"><span><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</span><span><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</span><span><b>${G.total(J.m)}</b> cartes</span></div>`; }
   main(choisie = -1, pleines = false) {

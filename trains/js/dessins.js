@@ -30,6 +30,7 @@ const ICONES = {
   cache: '<path d="M1 12Q12 1 23 12Q12 23 1 12z" opacity=".55"/><path d="M3 21 21 3" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   ok: '<path d="M4 13l5 5L20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
   menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  plein: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   tourner: '<path d="M20 11a8 8 0 1 0-2.3 6.200M20 4.500V11h-6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 export const icone = (n, x, y, t, c) => `<g transform="translate(${x - t / 2} ${y - t / 2}) scale(${t / 24})" fill="${c}" color="${c}">${ICONES[n].replaceAll('currentColor', c)}</g>`;

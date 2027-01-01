@@ -2,7 +2,7 @@
 import * as G from './regles.js';
 import * as P from './plateau.js';
 import { Table } from './table.js';
-import { Telephone } from './telephone.js';
+import { Telephone, boutonPlein } from './telephone.js';
 import { resumer } from './nouvelles.js';
 import * as R from './parcours.js';
 import { badge, petiteIcone, echappe } from './dessins.js';
@@ -71,7 +71,7 @@ class Panneau extends Telephone {
   jouer(a) { if (this.occupe || this.solo.mort) return; const avant = [this.voie, this.carte, this.trajets, this.garde]; this.raz(); if (!this.liaison.jouer(a)) { [this.voie, this.carte, this.trajets, this.garde] = avant; this.dessiner(); } }
   menu() { this.solo.menu(); }
   action(d) {
-    if (this.occupe && d.a !== 'menu' && d.a !== 'trajet') return;
+    if (this.occupe && d.a !== 'menu' && d.a !== 'plein' && d.a !== 'trajet') return;
     if (d.a === 'trajet') { this.vu = this.vu === +d.t ? null : +d.t; jouerSon('touche'); return this.solo.dessus(); }
     super.action(d); if (d.a === 'cocher') this.solo.dessus(); if (d.a === 'cote') this.solo.dessus();
   }
@@ -86,7 +86,7 @@ class Panneau extends Telephone {
   dessiner() {
     const s = this.solo, v = this.v, faits = Object.fromEntries(resumer(s.recents).map(x => [x.j, x.texte])); if (!v || !this.e_bande) return; const J = this.j, mien = this.aMoi || v.phase === 'choix';
     document.body.dataset.joueur = 0; document.body.classList.toggle('tour', mien);
-    mettre(this.e_header, `<b>${v.fin > 0 ? 'Dernier tour' : 'Solo'}</b><button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button>`);
+    mettre(this.e_header, `<b>${v.fin > 0 ? 'Dernier tour' : 'Solo'}</b>${boutonPlein()}<button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button>`);
     const longue = j => s.longue?.[j] ? `<p class="longue">Plus longue ligne : ${s.longue[j]}</p>` : '';
     mettre(this.e_robots, v.J.map((x, j) => j ? `<li data-robot="${j}" class="${v.phase === 'jeu' && v.tour === j ? 'actif' : ''}">${badge(j, 38)}<div><p><b>${echappe(this.places[j].nom)}</b><em>${x.pts}</em></p><p class="chiffres">${[['wagon', x.w], ['cartes', x.nm], ['trajet', x.nt]].map(([n, z]) => `<span>${petiteIcone(n, 15)}${z}</span>`).join('')}<small>${this.places[j].niveau}</small></p></div>${longue(j)}<p class="fait">${faits[j] ? faits[j].replace(/^./, c => c.toUpperCase()) + '.' : ''}</p></li>` : '').join(''));
     const c = this.voie ? G.LIAISONS[this.voie.i].c[this.voie.k] : this.carte >= 0 && this.carte !== null ? v.table[this.carte] : -1;
