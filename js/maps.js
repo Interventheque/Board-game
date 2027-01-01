@@ -14,9 +14,9 @@ function prepare(id, { REGIONS, PROVINCES, LAND, SEA }, plain, robots, game = id
 }
 // game: the one this map belongs to: its looks and its music. plain: what a side is called when its player gives no name. robots: who plays it otherwise.
 export const MAPS = {
-  rome: prepare('rome', rome, ['César', 'Pompée', 'Crassus'], ['César', 'Pompée', 'Crassus']),
-  china: prepare('china', china, ['Wu', 'Wei', 'Shu'], ['Sun Quan', 'Cao Cao', 'Liu Bei']),
-  'china-2': prepare('china-2', norths, ['Wu', 'Wei', 'Shu'], ['Sun Quan', 'Cao Cao', 'Liu Bei'], 'china'),
+  rome: prepare('rome', rome, ['César', 'Pompée', 'Crassus', 'Cléopâtre'], ['César', 'Pompée', 'Crassus', 'Cléopâtre']),
+  china: prepare('china', china, ['Wu', 'Wei', 'Shu', 'Jin'], ['Sun Quan', 'Cao Cao', 'Liu Bei', 'Sima Yi']),
+  'china-2': prepare('china-2', norths, ['Wu', 'Wei', 'Shu', 'Jin'], ['Sun Quan', 'Cao Cao', 'Liu Bei', 'Sima Yi'], 'china'),
 };
 export const mapId = id => typeof id === 'string' && Object.hasOwn(MAPS, id) ? id : 'rome';
 export const mapOf = s => MAPS[mapId(s.map)];

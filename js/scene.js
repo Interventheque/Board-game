@@ -41,7 +41,7 @@ function piece(kind, side) {
 }
 // Fetches the pictures of this map before they are needed.
 export function prepare() {
-  for (const kind of Object.keys(W.pieces)) for (const side of [0, 1, 2]) new Image().src = sheet(kind, side);
+  for (const kind of Object.keys(W.pieces)) for (const side of W.colours.keys()) new Image().src = sheet(kind, side);
   for (const name of ['pierre', 'roue', 'planche', 'bras', 'pot', 'flamme']) new Image().src = file(name);
 }
 

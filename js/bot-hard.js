@@ -12,14 +12,14 @@ const weight = (s, me, o, r) => o === me ? 1 + (s.memory.lost.includes(r) ? T.re
 
 // ---------- what a position is worth: the strength of this side against the others
 function value(s, me, card) {
-  const { REGIONS, IN, NEIGHBOURS } = mapOf(s), strength = [0, 0, 0], provinces = [0, 0, 0], lead = [0, 0, 0];
-  for (let p = 0; p < s.owner.length; p++) { strength[s.owner[p]] += s.armies[p]; provinces[s.owner[p]]++; }
+  const { REGIONS, IN, NEIGHBOURS } = mapOf(s), all = G.sidesOf(s), zero = () => all.map(() => 0), provinces = zero(), lead = zero();
+  for (let p = 0; p < s.owner.length; p++) provinces[s.owner[p]]++;
   const playing = o => s.sides[o] !== 'neutral' && provinces[o] > 0;
-  for (const o of [0, 1, 2]) lead[o] = playing(o) ? Math.max(3, provinces[o] / 3) : 0;
+  for (const o of all) lead[o] = playing(o) ? Math.max(3, provinces[o] / 3) : 0;
   // The strongest stack that could strike each province in the next turn, with some new armies.
   const danger = p => { let most = 0; const o = s.owner[p]; for (const q of NEIGHBOURS[p]) if (s.owner[q] !== o && playing(s.owner[q])) most = Math.max(most, s.armies[q] + (s.owner[q] === me ? 0 : lead[s.owner[q]] * T.growth)); return most > 1 ? odds(Math.round(most), s.armies[p]).win : 0; };
-  const risk = s.owner.map((o, p) => playing(o) ? danger(p) : 0), worth = [0, 0, 0];
-  for (const o of [0, 1, 2]) if (playing(o)) {
+  const risk = s.owner.map((o, p) => playing(o) ? danger(p) : 0), worth = zero();
+  for (const o of all) if (playing(o)) {
     let gain = 0, safe = 0;
     s.owner.forEach((x, p) => { if (x === o) safe += (1 - T.provRisk * risk[p]) / 3; });
     gain = Math.max(3 - .6 * (safe < 3 ? 1 : 0) + safe * .2, safe);
@@ -30,7 +30,7 @@ function value(s, me, card) {
   }
   // The region each side seems to be after: where its armies gather, and how close it is to holding it.
   // It counts for a part of its bonus, so this robot breaks the plans of others and drops a hopeless one of its own.
-  if (T.hope) for (const o of [0, 1, 2]) if (worth[o]) worth[o] += T.hope * Math.max(...aimed(s, o));
+  if (T.hope) for (const o of all) if (worth[o]) worth[o] += T.hope * Math.max(...aimed(s, o));
   const others = worth.reduce((t, w, o) => o === me ? t : t + w, 0);
   if (!others) return 50;
   return worth[me] ? Math.log(worth[me] / others) : -50;
@@ -126,7 +126,7 @@ export function hardMove(s) {
 // others gather. Neutral armies go in the way of the others' best region.
 function setup(s, me) {
   const { REGION } = mapOf(s), wish = regionWish(s, me), top = (list, score) => list.reduce((b, p) => { const v = score(p); return !b || v > b.v ? { p, v } : b; }, null).p;
-  const others = [0, 1, 2].filter(o => o !== me && G.isPlaying(s, o)), theirs = others.map(o => regionWish(s, o));
+  const others = G.sidesOf(s).filter(o => o !== me && G.isPlaying(s, o)), theirs = others.map(o => regionWish(s, o));
   if (!s.step.own) return { type: 'place', p: top(G.owned(s, s.sides.indexOf('neutral')), neutralWall(s, me, others[0], wish, theirs[0])) };
   const aims = wish.map((w, r) => [w - T.rival * Math.max(...theirs.map(x => x[r])), r]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]);
   return { type: 'place', p: top(front(s, me), p => {

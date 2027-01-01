@@ -222,3 +222,23 @@ test('back: from the last move to the attacks, and to the armies placed while no
   go({ type: 'place', p, n }); go({ type: 'endReinforce' }); s.armies[p] = 5; s.armies[G.targets(s, p)[0]] = 9; go({ type: 'attack', from: p, to: G.targets(s, p)[0], dice: 1 });
   fails(s, { type: 'back' }, 'wrongPhase');
 });
+
+// ---------- four sides
+const FOUR = ['human', 'human', 'human', 'human'];
+test('four sides: 24 armies each, the last to play gets the province left over, one army at a time', () => {
+  for (const map of ['rome', 'china']) for (const seed of [1, 2, 3, 4, 5]) {
+    let s = dealt(seed, { sides: FOUR, map }); const first = s.turn, last = (first + 3) % 4, order = [];
+    assert.deepEqual(s.sides.map((_, o) => G.owned(s, o).length), [0, 1, 2, 3].map(o => o === last ? 9 : 8));
+    while (s.phase === 'setup') { order.push(s.turn); assert.deepEqual(s.step, { own: 1, neutral: 0 }); s = G.play(s, { type: 'place', p: G.owned(s, s.turn)[0] }).state; }
+    assert.deepEqual(order.slice(0, 5), [0, 1, 2, 3, 4].map(k => (first + k) % 4));
+    assert.equal(s.turn, first); assert.equal(s.phase, 'reinforce'); assert.equal(order.length, 63);
+    for (const o of [0, 1, 2, 3]) assert.equal(sum(G.owned(s, o).map(p => s.armies[p])), 24);
+  }
+  assert.throws(() => G.newGame(seeded(1), { sides: [...FOUR, 'bot'] }), e => e.code === 'badSides');
+});
+test('four sides: the turn skips those who are out, and giving up leaves three, then two, then a winner', () => {
+  let s = G.play(dealt(3, { sides: FOUR }), { type: 'autoSetup' }, seeded(4)).state; const end = () => { s = G.play({ ...s, phase: 'fortify' }, { type: 'endTurn' }).state; };
+  s = { ...s, turn: 0, owner: s.owner.map(o => o === 1 ? 2 : o) }; end(); assert.equal(s.turn, 2); end(); assert.equal(s.turn, 3); end(); assert.equal(s.turn, 0);
+  s = G.play(s, { type: 'surrender', side: 0 }).state; assert.equal(s.turn, 2);
+  const r = G.play(s, { type: 'surrender', side: 3 }); assert.deepEqual([r.state.phase, r.state.winner], ['over', 2]);
+});

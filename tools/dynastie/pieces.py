@@ -1,9 +1,9 @@
-# The Dynastie pieces in the style Jay chose. python pieces.py kind pose outdir [test]   needs bpy and scikit-image
+# The Dynastie pieces in the style Jay chose. python pieces.py kind pose outdir [test]   needs bpy and scikit-image; environment CC: only some colours (0,3)
 #   kind: sol (poses 0..5), wei|shu|wu, bateau (0..4), galere (0..3), catapulte (0..3)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 kind,pose,out=sys.argv[1],int(sys.argv[2]),sys.argv[3];test='test' in sys.argv;fast=test;more=False
-who='sol' if kind=='sol' else kind;COLS=[(.50,.02,.035),(.03,.10,.38),(.70,.64,.52)];TOY=kind in('sol','wei','shu','wu')
+who='sol' if kind=='sol' else kind;COLS=[(.50,.02,.035),(.03,.10,.38),(.70,.64,.52),eval(os.environ.get('COL4','(.015,.20,.075)'))];TOY=kind in('sol','wei','shu','wu')
 s=reset();U=1/3.
 COL=COLS[{'wei':1,'shu':2}.get(who,0)]
 P_=lambda n,c,r=.42,m=0,e=.10,w=.28,**k:paint(n,c,r,metal=m,edge=e,wash=w,**k)
@@ -290,4 +290,4 @@ else:
         if kind=='sol': a+=-15 if way==0 else 15 if way==4 else 0;M=Matrix.Rotation(math.radians(a+90),4,'Z')@(Matrix.Scale(-1,4,(1,0,0)) if cos>.1 else Matrix.Identity(4))
         else: M=Matrix.Rotation(math.radians(a),4,'Z')@(Matrix.Scale(-1,4,(0,1,0)) if cos<-.1 else Matrix.Identity(4))
         for o in objs: o.matrix_world=M@base[o.name]
-        for c in ([pose%3] if test else range(3)): recolour(c);t0=time.time();shoot(f'{out}/{kind}-{c}-{pose}-{way}.png');print('FRAME',round(time.time()-t0,1),flush=True)
+        for c in ([pose%3] if test else list(map(int,os.environ['CC'].split(','))) if 'CC' in os.environ else range(4)): recolour(c);t0=time.time();shoot(f'{out}/{kind}-{c}-{pose}-{way}.png');print('FRAME',round(time.time()-t0,1),flush=True)

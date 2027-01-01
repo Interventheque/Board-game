@@ -13,10 +13,12 @@ import { DUREES } from './regles.js';
 import { montrerGuide } from './guide.js';
 import { copie, suivreCopie, rafraichir, garderStockage } from './horsligne.js';
 import { reveiller } from './sons.js';
+import { onChange } from '../../js/fullscreen.js';
 
 const racine = document.getElementById('ecran'), NOMS = ['Rouge', 'Noir', 'Blanc', 'Fuchsia'], NIVEAUX = { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' };
 const lire = (k, sinon, bon) => { try { const r = JSON.parse(localStorage.getItem(k)); return bon(r) ? r : sinon; } catch { return sinon; } }, noter = (k, x) => { try { localStorage.setItem(k, x); } catch {} };
 let ecran = null, liaison = null, nom = '', enLigne = navigator.onLine !== false;
+onChange(() => ecran?.pleinChange());
 const reglages = lire('trains-reglages', { places: ['joueur', 'joueur', 'joueur', 'vide'], niveaux: ['moyen', 'moyen', 'moyen', 'moyen'] }, r => r?.places?.length === 4 && r?.niveaux?.length === 4);
 let duree = lire('trains-duree', 'normale', r => Object.hasOwn(DUREES, r ?? ''));
 const seul = lire('trains-solo-reglages', { mode: 'table', n: 2, niveaux: ['facile', 'moyen', 'difficile'] }, r => r?.n > 0 && r.n < 4 && r?.niveaux?.length === 3);
@@ -46,7 +48,7 @@ function accueil() {
       noter('trains-reglages', JSON.stringify(reglages)); return redessiner();
     }
     // Sans réseau, le menu des jeux s'ouvre seulement si son propre mode hors ligne l'a gardé.
-    if (d.a === 'menu') { if (navigator.onLine !== false) return; e.preventDefault(); if (await globalThis.caches?.match(new URL('../', location.href).href).catch(() => null)) location.href = '../'; else ouvrir(`<h2>Pas de connexion</h2><p>Le menu des autres jeux a besoin d’Internet. Le solo de Trains du Canada se joue d’ici.</p>${FERMER}`); return; }
+    if (d.a === 'menu') { if (navigator.onLine !== false) return; e.preventDefault(); if (await globalThis.caches?.match(new URL('../', location.href).href, { ignoreSearch: true }).catch(() => null)) location.href = '../'; else ouvrir(`<h2>Pas de connexion</h2><p>Le menu des autres jeux a besoin d’Internet. Le solo de Trains du Canada se joue d’ici.</p>${FERMER}`); return; }
     if (d.a === 'regles') return montrerRegles(solo);
     if (d.a === 'guide') return montrerGuide(solo ? 'solo' : 'table');
     if (d.a === 'reessayer') { b.disabled = true; await sonder(); return redessiner(); }

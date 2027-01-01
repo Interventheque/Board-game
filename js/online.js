@@ -15,9 +15,8 @@
 //   ui.open, ui.close, ui.esc, ui.badge    dialogs, from app.js
 import { qr } from './qr.js';
 import { W } from './world.js';
-export const BOARD = 3;   // the side of the device that shows the map of a table game
 const API = new URL('../api/', import.meta.url), KEYS = 'spqr-en-ligne';
-let ui = null, game = null, server = false, cut = false, name = '', third = 'neutral', level = 'normal';
+let ui = null, game = null, server = false, cut = false, name = '', third = 'neutral', fourth = '', level = 'normal';
 
 // Keys of the seats this device holds, newest first: [{ code, token }]
 const keys = () => { try { const l = JSON.parse(localStorage.getItem(KEYS)); return Array.isArray(l) ? l : []; } catch { return []; } };
@@ -28,7 +27,7 @@ export const lastCode = () => server && keys()[0]?.code || null;
 export const available = () => server;
 export const unreachable = () => cut;   // no answer at all: no Internet, or the server is down
 
-const address = (extra = '') => location.origin + location.pathname + extra;
+const address = (extra = '') => new URL('./', location.href).href.split(/[?#]/)[0] + extra;   // the home page, which passes invitations on
 const inviteLink = code => address(`?partie=${code}`);
 const showCode = code => `${code.slice(0, 4)} ${code.slice(4)}`;
 // Accepts a code, an invitation link or a personal link.
@@ -71,6 +70,8 @@ class Game {
     ws.onclose = () => { if (ws === this.ws) this.dropped(); };
     this.pong = setTimeout(() => this.dropped(), 10000);
   }
+  // The device that shows the map of a table game comes after the seats.
+  get isBoard() { return this.table && this.side >= 0 && this.side === this.seats.length; }
   greeting() { return JSON.stringify({ t: 'bonjour', token: this.token, ...(this.others.length ? { avec: this.others } : {}) }); }
   greet() { save(this.code, this.token, this.others); if (this.online) this.ws.send(this.greeting()); }
   // The phone passes to the next player who shares it.
@@ -162,7 +163,8 @@ function trouble(code, back = showOnline) {
 const nameField = () => `<h3>Votre nom</h3><input type="text" id="me" maxlength="12" autocomplete="off" aria-label="Votre nom" value="${ui.esc(name)}">`;
 const readName = () => { name = document.getElementById('me')?.value.trim() ?? name; };
 const LEVELS = { easy: 'Facile', normal: 'Normal' }, LEVEL = { ...LEVELS, hard: 'Difficile' };   // hard: only around a table
-const THIRD = { human: ['Joueur', 'Trois joueurs, chacun sur son appareil.'], bot: ['Robot', 'Deux joueurs contre un robot.'], neutral: ['Neutres', 'Deux joueurs. Les Neutres ne font que se défendre.'] };
+const THIRD = { human: ['Joueur', 'Un joueur de plus, sur son appareil.'], bot: ['Robot', 'Un robot de plus.'], neutral: ['Neutres', 'Les Neutres ne font que se défendre.'] };
+const FOURTH = { '': ['Personne', 'Trois camps.'], human: ['Joueur', THIRD.human[1]], bot: ['Robot', THIRD.bot[1]] };   // with a fourth side nobody is neutral
 const tableHelp = 'Posez cet iPad à plat au milieu de la table : il montre seulement la carte.';
 // Who plays was chosen on the first screen: the table is set at once.
 export async function startTable({ sides, levels }) {
@@ -174,18 +176,20 @@ export async function startTable({ sides, levels }) {
 export function showOnline() {
   const typed = document.getElementById('code')?.value ?? '';
   ui.open(`<h2>Jouer en ligne</h2><p>Chacun joue sur son propre appareil. Vos cartes restent secrètes. Jeu : <b>${W.name}</b>.</p>${nameField()}
-    <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
-    ${third === 'bot' ? `<h3>Niveau du robot</h3><div class="seg">${Object.entries(LEVELS).map(([k, title]) => `<button data-level="${k}" aria-pressed="${k === level}">${title}</button>`).join('')}</div>` : ''}
+    <h3>Troisième camp</h3><div class="seg">${Object.entries(THIRD).filter(([k]) => !fourth || k !== 'neutral').map(([k, [title]]) => `<button data-third="${k}" aria-pressed="${k === third}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${THIRD[third][1]}</p>
+    <h3>Quatrième camp</h3><div class="seg">${Object.entries(FOURTH).map(([k, [title]]) => `<button data-fourth="${k}" aria-pressed="${k === fourth}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">${FOURTH[fourth][1]}</p>
+    ${third === 'bot' || fourth === 'bot' ? `<h3>Niveau ${third === fourth ? 'des robots' : 'du robot'}</h3><div class="seg">${Object.entries(LEVELS).map(([k, title]) => `<button data-level="${k}" aria-pressed="${k === level}">${title}</button>`).join('')}</div>` : ''}
     <div class="row"><button class="gold" data-do="create" style="flex:1">Créer une partie</button></div>
     <h3>Vous avez reçu un code ou un lien ?</h3><div class="join"><input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code de la partie" aria-label="Code ou lien de la partie" value="${ui.esc(typed)}"><button data-do="join">Rejoindre</button></div>
     <div class="row"><button data-do="back">Retour</button></div>`, async (d, b) => {
     readName();
     if (d.third) { third = d.third; return showOnline(); }
+    if (d.fourth !== undefined) { fourth = d.fourth; if (fourth && third === 'neutral') third = 'human'; return showOnline(); }
     if (d.level) { level = d.level; return showOnline(); }
     if (d.do === 'back') return ui.leave();
     if (d.do === 'join') { const link = readLink(document.getElementById('code').value); return link ? follow(link) : trouble('code'); }
     b.disabled = true;
-    const r = await call('parties', { name, third, level, ...ui.choice() });
+    const r = await call('parties', { name, third, ...(fourth ? { fourth } : {}), level, ...ui.choice() });
     r.error ? trouble(r.error, () => showOnline()) : enter(r.code, r.token);
   }, true);
 }
@@ -226,8 +230,8 @@ const backToLobby = () => { ui.close(); if (game && !game.started) lobby(); };
 function lobby() {
   const { code, seats, side } = game;
   const people = seats.map((x, i) => `<li>${ui.badge(i)}<span>${x.taken ? `<b>${x.kind === 'neutral' ? 'Neutres' : ui.esc(x.name)}</b>${x.kind === 'bot' ? ` (robot ${LEVEL[game.levels?.[i] ?? game.level].toLowerCase()})` : i === side ? ' (vous)' : game.held.includes(i) ? ' (sur ce téléphone)' : ''}` : 'Place libre'}</span></li>`).join('');
-  if (side === BOARD && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
-  if (side === BOARD) return ui.open(`<h2>À vos téléphones</h2><p>${tableHelp}</p><div class="table-lobby" style="margin-top:14px">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
+  if (game.isBoard && seats.every(x => x.taken)) return ui.places(() => game?.send({ t: 'assis' }));
+  if (game.isBoard) return ui.open(`<h2>À vos téléphones</h2><p>${tableHelp}</p><div class="table-lobby" style="margin-top:14px">${qr(inviteLink(code))}<div><p>${seats.filter(x => x.kind === 'human').length === 1 ? 'Ouvrez l’appareil photo de votre téléphone et visez ce code. La partie commence ensuite.' : 'Chaque joueur ouvre l’appareil photo de son téléphone et vise ce code. La partie commence dès que tout le monde est là.'}</p><p class="code">${showCode(code)}</p><ul class="who">${people}</ul></div></div>
     <div class="row"><button data-do="share">Envoyer l’invitation</button><button data-do="quit">Quitter</button></div>${linkBox}`, (d, b) => d.do === 'share' ? share(inviteLink(code), `Partie de ${W.name}`, b) : quit(d), true);
   // Someone reading the guide goes on reading while the others arrive.
   if (game.table && document.querySelector('#dlg[open] .learn')) return;

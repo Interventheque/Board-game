@@ -2,7 +2,7 @@
 // Des fonctions pures : elles reçoivent la vue de la partie et rendent du texte. Les trains sont dans wagons.js.
 import { RESEAU } from './reseau.js';
 import { TRACE } from './trace.js';
-import { LIAISONS, VILLES, COULEURS, POINTS, LOCO } from './regles.js';
+import { LIAISONS, VILLES, COULEURS, POINTS, LOCO, libre } from './regles.js';
 import { billet } from './billets.js';
 import { etiquette, bande } from './parcours.js';
 import { COUL, JOUEUR, FOND, OR, symbole, icone, echappe } from './dessins.js';
@@ -82,13 +82,13 @@ export function voieProche(x, y, portee = 17) {
 export function disposition(g, haut) {
   const grand = g.W > 1290 && g.H > 860, bas = g.H < 810, cw = bas ? 76 : haut ? (grand ? 88 : 76) : (grand ? 104 : 90), ch = Math.round(cw * .7), large = 7 * cw + 4 * 8 + 24 + 8, d = bande(g) + (grand ? 5 : 1), x0 = haut ? 44 + d : Math.round(g.W / 2 - large / 2), y = 32 + d;
   const cartes = [0, 1, 2, 3, 4].map(i => ({ x: x0 + i * (cw + 8), y, w: cw, h: ch })), paquet = { x: x0 + 5 * cw + 4 * 8 + 24, y, w: cw, h: ch }, trajets = { x: x0 + 6 * cw + 4 * 8 + 32, y, w: cw, h: ch };
-  const bx = g.W - 26 - 48 - d, menu = { x: bx, y, w: 48, h: 48 }, tourner = { x: bx - 126, y, w: 118, h: 48 };
+  const bx = g.W - 26 - 48 - d, menu = { x: bx, y, w: 48, h: 48 }, plein = { x: bx - 54, y, w: 48, h: 48 }, tourner = { x: bx - 126, y, w: 118, h: 48 }, tournerCourt = { x: bx - 108, y, w: 48, h: 48 };   // avec le bouton plein écran, « Tourner » garde seulement son icône
   // Chaque joueur a ses affaires devant lui : même distance du bord, même hauteur à gauche et à droite, au milieu en bas.
   const pl = grand ? 322 : 272, e = 13 + 37 * pl / 322 + bande(g), yb = (COTES - g.Y0) * g.k;
-  return { cw, ch, large, x0, y, cartes, paquet, trajets, menu, tourner, pl, cotes: [{ x: g.W / 2, y: g.H - e, r: 0 }, { x: e, y: yb, r: 90 }, { x: (x0 + large + 11 + bx - 126) / 2, y: e, r: 180 }, { x: g.W - e, y: yb, r: -90 }] };
+  return { cw, ch, large, x0, y, cartes, paquet, trajets, menu, plein, tourner, tournerCourt, pl, cotes: [{ x: g.W / 2, y: g.H - e, r: 0 }, { x: e, y: yb, r: 90 }, { x: (x0 + large + 11 + bx - 126) / 2, y: e, r: 180 }, { x: g.W - e, y: yb, r: -90 }] };
 }
 const ombre = (x, y, w, h, r) => `<rect x="${x - 2}" y="${y + 2}" width="${w + 4}" height="${h + 4}" rx="${r + 2}" fill="#000" fill-opacity=".28"/>`;
-// o : { cotes, quart, choix, carte (carte touchée, 0 à 4, -1 pour le paquet), bulle, avis, absents, img }
+// o : { cotes, quart, choix, carte (carte touchée, 0 à 4, -1 pour le paquet), bulle, avis, absents, img, plein (montrer le bouton plein écran) }
 export function interfaceTable(v, places, g, o) {
   const haut = o.cotes.includes(2), D = disposition(g, haut), img = o.img ?? 'img/', { cw, ch, x0, y, large } = D, tour = v.phase === 'jeu' ? v.tour : -1; let s = DEFS;
   s += ombre(x0 - 11, y - 9, large + 22, ch + 18, 14) + `<rect x="${x0 - 11}" y="${y - 9}" width="${large + 22}" height="${ch + 18}" rx="14" fill="url(#pan)" stroke="${OR}" stroke-width="2"/><path d="M${x0 + 5 * cw + 44} ${y + 3}V${y + ch - 3}" stroke="${OR}" stroke-opacity=".6" stroke-width="1.5"/>`;
@@ -97,11 +97,12 @@ export function interfaceTable(v, places, g, o) {
   const pile = (r, nom, n, leve) => (n ? `<rect x="${r.x + 3}" y="${r.y + 3}" width="${cw}" height="${ch}" rx="6" fill="#0a2422"/><rect x="${r.x + 1.5}" y="${r.y + 1.5}" width="${cw}" height="${ch}" rx="6" fill="#d9cfb8"/>${une(r, nom, leve)}` : `<rect x="${r.x}" y="${r.y}" width="${cw}" height="${ch}" rx="7" fill="none" stroke="#fff" stroke-opacity=".3" stroke-dasharray="5 5"/>`) + `<g transform="translate(${r.x + cw - 15} ${r.y + ch - 13})"><rect x="-16" y="-11" width="32" height="22" rx="11" fill="#fffaf0" stroke="${OR}" stroke-width="1.5"/>${texte(0, 5.5, n, 16, '#2b1d16')}</g>`;
   s += pile(D.paquet, 'dos', v.pioche + (v.pioche ? 0 : v.defausse), o.carte === -1) + pile(D.trajets, 'dos-trajet', v.trajets, false);
   const bouton = (r, c) => ombre(r.x, r.y, r.w, r.h, 7) + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="7" fill="#0e3634" stroke="#c99a3c" stroke-width="1.5"/>${c}`;
-  if (!o.solo) s += bouton(D.menu, icone('menu', D.menu.x + 24, D.menu.y + 24, 24, '#fbf1d9')) + bouton(D.tourner, icone('tourner', D.tourner.x + 22, D.menu.y + 24, 24, '#fbf1d9') + texte(D.tourner.x + 42, D.menu.y + 30, 'Tourner', 17, '#fbf1d9', 800, 'start'));
+  if (!o.solo) s += bouton(D.menu, icone('menu', D.menu.x + 24, D.menu.y + 24, 24, '#fbf1d9')) + (o.plein ? bouton(D.plein, icone('plein', D.plein.x + 24, D.plein.y + 24, 24, '#fbf1d9')) + bouton(D.tournerCourt, icone('tourner', D.tournerCourt.x + 24, D.menu.y + 24, 24, '#fbf1d9')) : bouton(D.tourner, icone('tourner', D.tourner.x + 22, D.menu.y + 24, 24, '#fbf1d9') + texte(D.tourner.x + 42, D.menu.y + 30, 'Tourner', 17, '#fbf1d9', 800, 'start')));
   places.forEach((p, j) => { if (j !== tour && j !== o.ouvert && v.phase === 'jeu') { const c = D.cotes[o.cotes[j]], q = D.pl / 322 * 26, a = c.r * DEG; s += etiquette(j, { x: c.x - q * Math.sin(a), y: c.y + q * Math.cos(a), r: c.r }, v.J[j], p.nom, p.relais ? 'robot' : o.absents?.[j] ? 'absent' : '', D.pl / 322, o.longue?.[j]); } else s += billet(j, D.cotes[o.cotes[j]], v, p, j === tour, D.pl / 322, o.absents?.[j], img, o.longue?.[j]); });
   // Un mot pour le joueur dont c'est le tour, devant lui.
   if (o.mot && (tour >= 0 || o.solo)) { const p = o.solo ? { x: g.W / 2, y: g.H + 10, r: 0 } : D.cotes[o.cotes[tour]], w = 26 + o.mot.length * 8.1, e = 60, rad = p.r * DEG, x = p.x + e * Math.sin(rad), yy = p.y - e * Math.cos(rad); s += `<g transform="translate(${x} ${yy}) rotate(${p.r})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="14" fill="#fffaf0" stroke="${OR}" stroke-width="2"/>${texte(0, 5, o.mot, 16.5, '#2b1d16')}</g>`; }
-  if (o.choix && o.bulle) {
+  if (o.choix && o.bulle && deuxVoies(v, o.choix[0])) s += bulleDeux(g, o);
+  else if (o.choix && o.bulle) {
     const [i, k] = o.choix, c = cases(i, k), m = c[c.length >> 1], [x, yy] = versEcran(g, m[0], m[1]), q = o.quart ?? 0, w = Math.max(188, 30 + Math.max(...o.bulle.map(t => t.length)) * 7.4), loin = 54;
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][q], demiX = q % 2 ? 30 : w / 2, demiY = q % 2 ? w / 2 : 30;
     // Du côté de la voie où la bulle tient sans la cacher.
@@ -115,5 +116,32 @@ export function interfaceTable(v, places, g, o) {
     s += `<g transform="translate(${g.W * (o.avisHaut ? .62 : .5)} ${o.avisHaut ? y + ch + 36 : g.H * .46})">${ombre(-w / 2, -m, w, 2 * m, 14)}<rect x="${-w / 2}" y="${-m}" width="${w}" height="${2 * m}" rx="14" fill="url(#pan)" stroke="${OR}" stroke-width="3"/>${texte(0, T * .34, o.avis, T, '#fbf1d9', 800)}</g>`;
   }
   return s;
+}
+// ---------- deux voies collées, de couleurs différentes et libres toutes les deux : la bulle offre les deux
+export const deuxVoies = (v, i) => { const { c } = LIAISONS[i]; return v.phase === 'jeu' && c.length > 1 && c[0] !== c[1] && c.every((_, k) => libre(v, i, k, v.tour)); };
+const BW = 302, BH = 142, CW = 132, CH = 66;   // la bulle et ses deux choix
+// Où elle se pose, et l'ordre des choix : le même que sur la carte, vue par ce joueur. Elle ne couvre jamais les deux voies.
+export function placeDeux(g, i, q) {
+  const C = [0, 1].map(k => cases(i, k)), pts = C.flat().map(([x, y]) => versEcran(g, x, y)), a = -q * 90 * DEG, [A, B] = C.map(c => c[c.length >> 1]), dx = B[0] - A[0], dy = B[1] - A[1];
+  const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a), ordre = (Math.abs(ry) > Math.abs(rx) ? ry : rx) > 0 ? [0, 1] : [1, 0];
+  const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length, w = (q % 2 ? BH : BW) / 2, h = (q % 2 ? BW : BH) / 2, marge = caseDe(i) / 2 * g.k + 6, D = disposition(g, false), sous = D.y + D.ch + 16;   // sous : sous les cartes à piger
+  const essais = [0, 2, 1, 3].map(d => { const [u, t] = [[0, -1], [1, 0], [0, 1], [-1, 0]][(q + d) % 4], loin = Math.max(...pts.map(p => (p[0] - mx) * u + (p[1] - my) * t)) + (u ? w : h) + 26;
+    const x = Math.max(w + 30, Math.min(g.W - w - 30, mx + u * loin)), y = Math.max(h + sous, Math.min(g.H - h - 84, my + t * loin)); return { x, y, libre: pts.every(p => Math.abs(p[0] - x) > w + marge || Math.abs(p[1] - y) > h + marge) }; });
+  return { ...essais.find(e => e.libre) ?? essais[0], q, ordre };
+}
+// Ce qu'un toucher atteint : 0 ou 1, le côté choisi; -1, ailleurs dans la bulle; null, hors de la bulle.
+export function toucheeDeux(g, i, q, x, y) {
+  const P = placeDeux(g, i, q), a = -q * 90 * DEG, u = (x - P.x) * Math.cos(a) - (y - P.y) * Math.sin(a), t = (x - P.x) * Math.sin(a) + (y - P.y) * Math.cos(a);
+  if (Math.abs(u) > BW / 2 || Math.abs(t) > BH / 2) return null;
+  return t > -44 && t < 38 ? P.ordre[u < 0 ? 0 : 1] : -1;
+}
+const FEMININ = ['rose', 'bleue', 'verte', 'jaune', 'orange', 'mauve', 'turquoise', 'brune'];
+function bulleDeux(g, o) {
+  const [i, k] = o.choix, l = LIAISONS[i], { x, y, q, ordre } = placeDeux(g, i, o.quart ?? 0);
+  const un = (z, n) => {
+    const nom = COULEURS[l.c[z]], oui = z === k, wagons = Array.from({ length: l.n }, (_, j) => { const u = CW / 2 + (j - (l.n - 1) / 2) * 32; return `<rect x="${u - 15}" y="13" width="30" height="15" rx="2.5" fill="${COUL[nom]}" stroke="#1d2a2c" stroke-opacity=".6"/><circle cx="${u}" cy="20.5" r="9" fill="${COUL[nom]}" stroke="#fffaf0" stroke-width="1.3"/>${symbole(nom, u, 20.5, 13)}`; }).join('');
+    return `<g transform="translate(${n ? 5 : -CW - 5} -36)"><rect width="${CW}" height="${CH}" rx="11" fill="${oui ? '#fff0b8' : '#f1e8d6'}" stroke="${oui ? '#e0a100' : '#c9b999'}" stroke-width="${oui ? 4 : 1.5}"/>${wagons}${texte(CW / 2, 53, 'Voie ' + FEMININ[l.c[z]], 18, oui ? '#2b1d16' : '#6a4b32', oui ? 900 : 700)}${oui ? `<circle cx="${CW - 3}" cy="3" r="12" fill="#2f7d4a" stroke="#fffaf0" stroke-width="2.5"/>${icone('ok', CW - 3, 3, 14, '#fff')}` : ''}</g>`;
+  };
+  return `<g transform="translate(${x} ${y}) rotate(${q * 90})">${ombre(-BW / 2, -BH / 2, BW, BH, 14)}<rect x="${-BW / 2}" y="${-BH / 2}" width="${BW}" height="${BH}" rx="14" fill="#fffaf0" stroke="${OR}" stroke-width="2.5"/>${texte(0, -48, o.bulle[0], 18, '#2b1d16')}${ordre.map(un).join('')}${texte(0, 54, o.bulle[1], 14.5, '#6a4b32', 700)}</g>`;
 }
 export const motVoie = i => { const { n } = LIAISONS[i], p = POINTS[n]; return `${n} wagon${n > 1 ? 's' : ''}, ${p} point${p > 1 ? 's' : ''}`; };

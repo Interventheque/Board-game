@@ -3,6 +3,7 @@
 // Chaque fichier a son empreinte : une copie contient donc une seule version du jeu, au complet, ou elle n'entre pas en service.
 /* liste */
 const FICHIERS = {
+ "../js/fullscreen.js": "8417a7147df3cecd",
  "../js/music.js": "1a5368a91a6e77a4",
  "../js/qr.js": "6e10fa8451a5ce80",
  "css/trains.css": "85141b756291f647",
@@ -54,9 +55,9 @@ const FICHIERS = {
  "./": "fa6e717abe5c232b",
  "js/aide.js": "5777d93b1ab59c6d",
  "js/anciens.js": "a72c19b37c59883d",
- "js/app.js": "ff7dfbab4078f82f",
+ "js/app.js": "c3368b4448be2673",
  "js/billets.js": "987ab2f3e8f0b7bc",
- "js/dessins.js": "855f88684948470e",
+ "js/dessins.js": "a3e936b94a27b47a",
  "js/enregistres.js": "8087661b59ed72f6",
  "js/guide.js": "8b18c01af4d28498",
  "js/horsligne.js": "09cc80140cc39544",
@@ -65,21 +66,21 @@ const FICHIERS = {
  "js/local.js": "a1ed57862132e983",
  "js/nouvelles.js": "4bb38903d8276772",
  "js/parcours.js": "5795614323f4f307",
- "js/plateau.js": "393d66cd0978d973",
+ "js/plateau.js": "a568b35edb34629d",
  "js/regles.js": "218145ffb421da26",
  "js/reseau.js": "13426aded82ccd1c",
  "js/robots.js": "36ef9506392d0e44",
  "js/salle.js": "9dad50dc279c29ce",
- "js/solo.js": "3b4e6c9218546d79",
+ "js/solo.js": "dbe84362666e2aa0",
  "js/sons.js": "0ab499324413ceb7",
- "js/table.js": "fb7dfbe4ebc070e4",
+ "js/table.js": "4a52c0dd7544f6d5",
  "js/teinte.js": "008585ae8bf6e5e5",
- "js/telephone.js": "aa700e0a3aa731e5",
+ "js/telephone.js": "609817c87e5e29bd",
  "js/trace.js": "083ebd3949ddb6a3",
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "69569abd27eef100"
 };
-const VERSION = '6c87ac207faf0c12';
+const VERSION = 'd408ff2fa2021ac2';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

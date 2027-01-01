@@ -1,0 +1,41 @@
+* { box-sizing: border-box; min-width: 0; }
+:root { --nuit: #2b1a12; --clair: #fbf0dc; --puce: #ffffff1a; --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); background: var(--nuit) url(../img/fond.webp) 50% / cover; }
+html, body { height: 100%; }
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+body { margin: 0; overflow: hidden; color-scheme: dark; color: var(--clair); font: 700 20px/1.25 "Alegreya Sans", Optima, sans-serif; font-variant-numeric: lining-nums; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+h1, h2 { font: 700 28px/1.1 Cinzel, Georgia, serif; margin: 0; } p { margin: 0; }
+button { font: 800 20px/1.1 "Alegreya Sans", Optima, sans-serif; color: inherit; background: var(--puce); border: 0; border-radius: 12px; min-height: 48px; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+[hidden] { display: none !important; }
+main { position: fixed; inset: var(--t) var(--r) var(--b) var(--l); }
+/* Le plateau au milieu, un espace de chaque côté. app.js donne les tailles : --b le plateau, --u une unité de son dessin. */
+#jeu { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#jeu.cote { flex-direction: row; }
+#table { position: relative; flex: none; width: var(--cote); height: var(--cote); } #plateau { width: 100%; height: 100%; display: block; touch-action: none; }
+.espace { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 6px; padding: 8px 14px; border-radius: 16px; background: #1a0e08a6; border: 3px solid transparent; transition: background .3s, border-color .3s; overflow: hidden; }
+.espace.tour { background: color-mix(in srgb, var(--s) 62%, #2b1a12); border-color: var(--c); }
+.face #espace1 { transform: rotate(180deg); }
+.mots { flex: 1; } .mots h2 { display: flex; align-items: center; gap: 10px; font-size: 24px; } .mots i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--c); } .mots u { text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mots p { margin-top: 8px; }
+.murs { flex: none; display: flex; gap: calc(var(--u) * 17); padding: 8px; margin: -8px; touch-action: none; cursor: grab; } .murs svg { display: block; width: calc(var(--u) * 20); height: calc(var(--u) * 174); } .murs .pris { opacity: .12; }
+.espace:not(.tour) .murs { cursor: default; }
+.cote .espace { flex-direction: column; justify-content: flex-start; gap: 22px; padding: 16px 12px; } .cote .mots { flex: none; width: 100%; min-height: 190px; } .cote .murs { flex-direction: column; } .cote .murs svg { width: calc(var(--u) * 174); height: calc(var(--u) * 20); }
+#jeu:not(.cote) #espace0 { padding-right: 74px; } #jeu:not(.cote).petit #espace0 { padding-right: 58px; }
+/* Le menu, et le plein écran à côté : l'un sur l'autre dans un espace en largeur, côte à côte dans un espace en hauteur. */
+#outils { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column-reverse; gap: 8px; } .cote #outils { flex-direction: row-reverse; }
+#outils button { width: 48px; height: 48px; padding: 10px; border-radius: 50%; background: #4a2d1c; box-shadow: 0 0 0 2px #8a6038; }
+.petit #outils { right: 7px; bottom: 7px; } .petit #outils button { width: 44px; height: 44px; min-height: 44px; }
+#outils svg, #boutons svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#boutons { position: absolute; display: flex; gap: 10px; transform: translate(-50%, -50%); } #boutons.envers { transform: translate(-50%, -50%) rotate(180deg); }
+#boutons button { width: 60px; height: 60px; padding: 13px; border-radius: 50%; background: #4a2d1c; box-shadow: 0 0 0 3px #fff, 0 5px 14px #0009; } #boutons #valider { background: #fff; color: #2f7a45; } #boutons #valider:disabled { opacity: 1; color: #2b1a1240; }
+#pions > g { transition: transform .35s ease; } @media (prefers-reduced-motion: reduce) { #pions > g, .espace { transition: none; } }
+#jeu.petit { font-size: 16px; line-height: 1.15; } .petit .espace { padding: 5px 9px; gap: 8px; margin: 3px; } .petit .mots h2 { font-size: 18px; } .petit .mots i { width: 14px; height: 14px; } .petit #boutons button { width: 50px; height: 50px; padding: 11px; } .petit.cote .mots { min-height: 120px; }
+
+dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 2px solid #8a6038; border-radius: 18px; padding: 20px; background: #3a2418; color: inherit; } dialog::backdrop { background: #140a05b8; }
+dialog { text-align: left; } dialog > * + * { margin-top: 14px; } dialog p, dialog li { font-weight: 500; font-size: 20px; } dialog ul { margin-bottom: 0; padding-left: 22px; } dialog li + li { margin-top: 7px; }
+.gros { width: 100%; min-height: 66px; font-size: 24px; background: #fff; color: var(--nuit); } .rang { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } a.rang { color: inherit; }
+[aria-pressed=true] { background: #fff; color: var(--nuit); }
+.siege { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #0003; border-left: 8px solid var(--c); } .siege input { font: 700 20px "Alegreya Sans", sans-serif; width: 100%; height: 50px; padding: 0 12px; border: 0; border-radius: 10px; background: #0004; color: inherit; -webkit-user-select: text; user-select: text; }
+.lien { display: grid; place-items: center; min-height: 52px; border-radius: 12px; background: var(--puce); color: inherit; text-decoration: none; font-weight: 800; } .fin { font-size: 17px !important; opacity: .8; }
+@media (max-width: 480px) { dialog { padding: 14px; } }
+#eclat > g { opacity: 0; animation: eclat 2.4s ease-out; } @keyframes eclat { 0%, 45% { opacity: 1; } }

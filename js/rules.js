@@ -7,13 +7,16 @@
 // The state is plain JSON. `rng` returns a number in [0, 1), like Math.random.
 import { MAPS, mapId, mapOf } from './maps.js';
 
-// There are always three sides, 0 Red, 1 Blue and 2. Each is 'human', 'bot' or
+// There are three sides, 0 Red, 1 Blue and 2, or four. Each is 'human', 'bot' or
 // 'neutral'. A neutral side only defends. The rules treat humans and bots alike.
 export const NOBODY = -1;
 export const CLASSIC = ['human', 'human', 'neutral'];
-// Starting armies per side: classic Risk's 40 (two players) and 35 (three
-// players) on 42 territories, scaled to 33 provinces.
-const STARTING_ARMIES = { 2: 31, 3: 28 };
+// Starting armies per side: classic Risk's 40 (two players), 35 (three)
+// and 30 (four) on 42 territories, scaled to 33 provinces.
+const STARTING_ARMIES = { 2: 31, 3: 28, 4: 24 };
+// The sides of a game, in the order they play: 0, 1, 2, and 3 when there are four.
+export const sidesOf = s => s.sides.map((_, side) => side);
+const after = s => s.sides.map((_, k) => (s.turn + k + 1) % s.sides.length);   // from the next side round to this one
 export const WILD = -1;
 export const SYMBOLS = 3; // 0 legionary, 1 horseman, 2 catapult, 3 wild
 const N = MAPS.rome.PROVINCES.length;   // the same on every map
@@ -76,7 +79,7 @@ export function income(s, player) {
 // Regions this side held at the end of its last turn and has lost since.
 export const broken = (s, side) => (s.held?.[side] ?? []).filter(r => !regionsHeld(s, side).includes(r));
 export const isPlaying = (s, side) => s.sides[side] !== 'neutral' && s.owner.includes(side);
-const nextSide = s => [1, 2].map(k => (s.turn + k) % 3).find(side => isPlaying(s, side));
+const nextSide = s => after(s).slice(0, -1).find(side => isPlaying(s, side));
 // whole: sides that place all their armies in one turn, because they share a phone and would pass it at every army.
 const setupStep = s => {
   const neutral = s.sides.indexOf('neutral');
@@ -101,7 +104,7 @@ export const mostKept = (s, from, to) => s.armies[from] - Math.min(2, s.armies[t
 export const targets = (s, from) => neighbours(s)[from].filter(q => s.owner[q] !== s.owner[from]);
 
 // Options:
-//   sides  who plays each side, see CLASSIC
+//   sides  who plays each side, see CLASSIC; three or four of them
 //   cards  'soldiers' or 'sets'
 //   map    'rome' or 'china', see maps.js
 //   levels how well each robot plays: 'easy', 'normal' or 'hard'. Only bot.js reads it.
@@ -117,19 +120,20 @@ export function rollOff(players, rng) {
   return { first: players[0], rolls };
 }
 export function newGame(rng = Math.random, { sides = CLASSIC, cards = 'soldiers', levels = [], map } = {}) {
-  const players = [0, 1, 2].filter(side => sides[side] !== 'neutral');
+  need(sides.length === 3 || sides.length === 4, 'badSides');
+  const players = sidesOf({ sides }).filter(side => sides[side] !== 'neutral');
   need(players.length >= 2, 'badSides');
-  const spare = STARTING_ARMIES[players.length] - N / 3;
+  const spare = STARTING_ARMIES[players.length] - Math.floor(N / sides.length), each = value => sides.map(() => value), none = () => sides.map(() => []);
   const { first, rolls } = rollOff(players, rng);
   return {
-    version: 1, map: mapId(map), sides: [...sides], cards, levels: sides.map((kind, i) => kind === 'bot' ? levels[i] ?? 'normal' : null), phase: 'deal', turn: first, round: 0, opening: rolls,
+    version: 1, map: mapId(map), sides: [...sides], cards, levels: sides.map((kind, i) => kind === 'bot' ? levels[i] ?? 'normal' : null), phase: 'deal', turn: first, first, round: 0, opening: rolls,
     owner: Array(N).fill(NOBODY), armies: Array(N).fill(0),
-    held: [[], [], []],                     // regions of each side at the end of its last turn
-    pool: [spare, spare, spare],            // armies still to place during setup
+    held: none(),                           // regions of each side at the end of its last turn
+    pool: each(spare),                      // armies still to place during setup
     step: setupStep({ sides }),             // left to place in this setup turn
     placed: [],                             // placements that can be taken back
     reinforcements: 0, cardBonusUsed: false,
-    hands: [[], [], []], deck: shuffle([...Array(cards === 'sets' ? N + 2 : N).keys()], rng), discard: [], trades: 0,
+    hands: none(), deck: shuffle([...Array(cards === 'sets' ? N + 2 : N).keys()], rng), discard: [], trades: 0,
     conquered: false, spoils: false, occupy: null, winner: null,
   };
 }
@@ -145,14 +149,14 @@ function drawCard(s, rng, events) {
   if (s.deck.length) { s.hands[s.turn].push(s.deck.pop()); events.push({ type: 'card', player: s.turn }); }
 }
 function endTurn(s, events) {
-  (s.held ??= [[], [], []])[s.turn] = regionsHeld(s, s.turn);
+  (s.held ??= s.sides.map(() => []))[s.turn] = regionsHeld(s, s.turn);
   s.turn = nextSide(s);
   startTurn(s, events);
 }
 function nextSetup(s, events) {
   if (s.step.own || s.step.neutral) return;
   s.placed = [];
-  const next = [1, 2, 3].map(k => (s.turn + k) % 3).find(side => isPlaying(s, side) && s.pool[side] > 0);
+  const next = after(s).find(side => isPlaying(s, side) && s.pool[side] > 0);
   s.turn = next ?? (isPlaying(s, s.first) ? s.first : nextSide(s));
   if (next !== undefined) s.step = setupStep(s);
   else startTurn(s, events);
@@ -174,11 +178,14 @@ function moveIn(s, n) {
 }
 
 const ACTIONS = {
-  // Give 11 provinces to each side at random, with one army on each.
+  // Give the same number of provinces to each side at random, with one army on each. With four sides one is left over:
+  // it goes to the last to play, who then has one army less to place.
   deal(s, _, rng) {
     need(s.phase === 'deal', 'wrongPhase');
-    s.owner = shuffle(s.owner.map((_, p) => p % 3), rng);
+    const n = s.sides.length, left = N % n;
+    s.owner = shuffle(s.owner.map((_, p) => p < N - left ? p % n : (s.turn + n - 1 - (N - 1 - p)) % n), rng);
     s.armies = s.owner.map(() => 1);
+    if (left) s.pool = s.pool.map((spare, side) => spare - (owned(s, side).length - Math.floor(N / n)));
     s.phase = 'setup'; s.step = setupStep(s);
   },
   // Setup: two armies of your own and one neutral army per turn, in any order.
@@ -213,7 +220,7 @@ const ACTIONS = {
   // Place everything that is left at random, for a quick start.
   autoSetup(s, _, rng, events) {
     need(s.phase === 'setup', 'wrongPhase');
-    for (let side = 0; side < 3; side++) {
+    for (const side of sidesOf(s)) {
       const mine = owned(s, side);
       while (s.pool[side] > 0) { s.armies[mine[Math.floor(rng() * mine.length)]]++; s.pool[side]--; }
     }
@@ -313,7 +320,7 @@ const ACTIONS = {
   // The last side still playing wins.
   surrender(s, { side }, rng, events) {
     need(s.phase !== 'deal' && s.phase !== 'over' && isPlaying(s, side), 'wrongPhase');
-    const mine = s.turn === side, left = [0, 1, 2].filter(k => k !== side && isPlaying(s, k));
+    const mine = s.turn === side, left = sidesOf(s).filter(k => k !== side && isPlaying(s, k));
     if (s.occupy && (mine || left.length === 1)) moveIn(s, s.occupy.min);
     for (const land = owned(s, side); s.phase === 'setup' && s.pool[side] > 0; s.pool[side]--) s.armies[land[Math.floor(rng() * land.length)]]++;
     s.sides[side] = 'neutral'; (s.quit ??= []).push(side);

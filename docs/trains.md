@@ -12,7 +12,7 @@ Le deuxième jeu de « Jeux de société », dans son propre dossier : `trains/`
 2. Chaque joueur vise le code QR avec son téléphone et entre son nom.
 3. Sur l'iPad, chacun touche sa place autour de la table. La partie commence.
 
-On touche une carte ou une voie sur l'iPad. Une voie se confirme sur le téléphone; une carte se prend en la touchant une deuxième fois, ou sur le téléphone. Si un téléphone se perd : **Menu**, **Joueurs**, **Code pour revenir**.
+On touche une carte ou une voie sur l'iPad. Une voie se confirme sur le téléphone; quand deux voies collées de couleurs différentes sont libres, la bulle offre les deux et l'on touche celle qu'on veut; une carte se prend en la touchant une deuxième fois, ou sur le téléphone. Si un téléphone se perd : **Menu**, **Joueurs**, **Code pour revenir**.
 
 ## Les fichiers
 
@@ -50,9 +50,9 @@ Versions les plus anciennes prévues, d'après la syntaxe du code : Safari 14.1,
 
 ## Hors ligne
 
-`trains/sw.js` garde tout le jeu sur l'iPad, polices, `js/qr.js` et `js/music.js` compris. Sa portée est `/trains/` et ses caches s'appellent `trains-…` : il ne touche à rien d'autre, et les autres jeux ne doivent pas effacer ces caches. L'adresse `/api/` passe toujours tout droit.
+`trains/sw.js` garde tout le jeu sur l'iPad, polices, `js/fullscreen.js`, `js/qr.js` et `js/music.js` compris. Sa portée est `/trains/` et ses caches s'appellent `trains-…` : il ne touche à rien d'autre, et les autres jeux ne doivent pas effacer ces caches. L'adresse `/api/` passe toujours tout droit.
 
-**Après chaque changement dans `trains/`, `js/qr.js` ou `js/music.js` : `node tools/trains-horsligne.mjs`.** Cette commande met à jour la liste et les empreintes dans `trains/sw.js`; `npm test` échoue si on l'oublie, et Wrangler la lance aussi avant chaque envoi. Une nouvelle version se télécharge à part, au complet, puis prend la place de l'ancienne quand l'iPad est sur l'accueil du jeu, jamais pendant une partie.
+**Après chaque changement dans `trains/`, `js/fullscreen.js`, `js/qr.js` ou `js/music.js` : `node tools/trains-horsligne.mjs`.** Cette commande met à jour la liste et les empreintes dans `trains/sw.js`; `npm test` échoue si on l'oublie, et Wrangler la lance aussi avant chaque envoi. Une nouvelle version se télécharge à part, au complet, puis prend la place de l'ancienne quand l'iPad est sur l'accueil du jeu, jamais pendant une partie.
 
 Sur iPad, une icône de l'écran d'accueil a son propre stockage : il faut l'ouvrir une fois avec Internet, jusqu'à « Prêt hors ligne ».
 

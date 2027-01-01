@@ -2,11 +2,11 @@
 // A list of conquests { p, side, by, unread }: `by` took province p from `side`, and `unread` names
 // the players who have not had a turn since. Everything else is worked out from it.
 import { mapOf } from './maps.js';
-import { regionsHeld } from './rules.js';
+import { regionsHeld, sidesOf } from './rules.js';
 
 export function add(news, event, by, sides) {
   if (event.type !== 'battle' || !event.conquered) return;
-  const unread = [0, 1, 2].filter(side => side !== by && sides[side] === 'human');
+  const unread = sides.map((_, side) => side).filter(side => side !== by && sides[side] === 'human');
   if (unread.length) news.push({ p: event.to, side: event.defender, by, unread });
 }
 // This player's turn is over: what came before it is old.
@@ -27,7 +27,7 @@ export function digest(news, s, me) {
     if (before[p] === me) put(lost, { by: all.findLast(n => n.side === me).by }, p);
     if (last.side !== me) put(taken, { by: last.by, side: last.side }, p);
   }
-  const then = { ...s, owner: before }, sides = [me, ...[0, 1, 2].filter(o => o !== me)].filter(o => s.sides[o] !== 'neutral');
+  const then = { ...s, owner: before }, sides = [me, ...sidesOf(s).filter(o => o !== me)].filter(o => s.sides[o] !== 'neutral');
   const regions = sides.flatMap(side => { const a = regionsHeld(then, side), b = regionsHeld(s, side); return mapOf(s).REGIONS.map((_, r) => r).filter(r => a.includes(r) !== b.includes(r)).map(r => ({ side, r, won: b.includes(r) })); });
   return { lost, taken, regions, gone: sides.filter(o => before.includes(o) && !s.owner.includes(o)) };
 }

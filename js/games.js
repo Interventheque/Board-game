@@ -1,0 +1,12 @@
+// The games of the platform, in the order of the home page (index.html). One line gives a game its card there.
+//   page      where its card leads: the screen that creates a game
+//   picture   the picture of the card (1200 × 900, its middle always shows)
+//   folder    a game kept on the device by the shared offline copy: the folder holds its index.html, css, js and img
+// Conquête is conquete.html, with js/, css/ and img/ at the root. trains/ keeps its own offline copy.
+export const ALL = [
+  { id: 'block-s', name: 'Block-S', text: 'Pièces à placer · 1 à 4 joueurs', page: 'block-s/', picture: 'block-s/img/carte.webp', folder: true },
+  { id: 'corridor', name: 'Corridor', text: 'Murs et chemins · 1 ou 2 joueurs', page: 'corridor/', picture: 'corridor/img/carte.webp', folder: true },
+  { id: 'conquete', name: 'Conquête', text: 'SPQR ou Dynastie · 1 à 4 joueurs', page: 'conquete.html', picture: 'img/carte-conquete.webp' },
+  { id: 'trains', name: 'Trains du Canada', text: 'D’un océan à l’autre · 1 à 4 joueurs', page: 'trains/', picture: 'img/carte-trains.webp' },
+];
+export const GAMES = ALL.filter(g => g.folder);
