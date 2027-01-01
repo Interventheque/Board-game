@@ -85,7 +85,7 @@ test('with phones, the places, the two piles and the menu never overlap', () => 
   }
 });
 test('without phones, neither', () => {
-  for (const [w, h] of [...SCREENS, ...PHONES]) for (const others of [1, 2, 3]) { const { W, H } = stage(w, h), l = passing(W, H, others); assert.ok(l.mid.w > 110, `${w}x${h} ${l.mid.w}`); clear([...l.minis.map((m, i) => box(m, ...MINI, `mini ${i}`)), box(l.mid.ring, l.mid.ring.w, l.mid.ring.h, 'middle'), box(l.who, l.who.w, l.who.h, 'who'), box(l.hand, l.hand.w, l.hand.h, 'hand')], W, H, `${w}x${h} ${others}`); }
+  for (const [w, h] of [...SCREENS, ...PHONES]) for (const others of [1, 2, 3]) { const { W, H } = stage(w, h), l = passing(W, H, others); assert.ok(l.mid.w > 110, `${w}x${h} ${l.mid.w}`); clear([...l.minis.map((m, i) => box(m, ...MINI, `mini ${i}`)), box(l.mid.ring, l.mid.ring.w, l.mid.ring.h + 30, 'middle'), box(l.who, l.who.w, l.who.h, 'who'), box(l.hand, l.hand.w, l.hand.h, 'hand')], W, H, `${w}x${h} ${others}`); }
 });
 test('a hand of any size fits, and every card keeps a side to touch', () => {
   for (const [name, W, H, least] of [['iPad sideways', 1130, 314, 40], ['iPad upright', 780, 540, 40], ['phone sideways', 816, 290, 36], ['phone upright', 362, 560, 36]]) for (let n = 1; n <= 30; n++) {

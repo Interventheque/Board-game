@@ -33,7 +33,7 @@ export function fan(n, W, H, most = 190) {
 // Without phones: everything faces the person holding the iPad. The others are small at the top.
 export const MINI = [258, 96];
 export function passing(W, H, others) {
-  const top = MINI[1], who = 62, hand = Math.min(H * .42, W > H ? 330 : 560), free = H - 12 - top - who - hand - 12, c = centre(W / 2, 12 + top + 12 + (free - 24) / 2, W - 40, free - 24);
+  const top = MINI[1], who = 62, hand = Math.min(H * .42, W > H ? 330 : 560), free = H - 12 - top - who - hand - 12, c = centre(W / 2, 12 + top + free / 2, W - 40, free - 54)   // the frame of the pile takes 15 on each side;
   return {
     minis: Array.from({ length: others }, (_, i) => ({ x: W / 2 + (i - (others - 1) / 2) * (MINI[0] + 10), y: 12 + top / 2 })), mid: c,
     who: { x: W / 2, y: H - 12 - hand - who / 2, w: W - 40, h: who }, hand: { x: W / 2, y: H - 12 - hand / 2, w: W - 40, h: hand - 16 },

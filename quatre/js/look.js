@@ -15,10 +15,10 @@ export const shape = (c, fill = 'currentColor') => `<svg class="shape" viewBox="
 // The special cards say what they do in a picture: somebody barred, two arrows that go opposite ways, cards to take, the four colours to choose from.
 // big: the one in the middle of the card; the corners hold a simpler one.
 const svg = (k, inside, box = '0 0 100 100') => `<svg class="${k}" viewBox="${box}" fill="currentColor" aria-hidden="true">${inside}</svg>`;
-const BAR = '<circle cx="50" cy="50" r="41" fill="none" stroke="currentColor" stroke-width="13"/><path d="M21 21 79 79" stroke="var(--c)" stroke-width="23"/><path d="M21 21 79 79" stroke="currentColor" stroke-width="13"/>';
-const MAN = '<circle cx="50" cy="31" r="13.500"/><path d="M26 77c0-19 9-30 24-30s24 11 24 30z"/>', PAWN = `<g stroke="var(--c)" stroke-width="12" fill="var(--c)" stroke-linejoin="round">${MAN}</g>${MAN}`;
+const BAR = '<circle cx="50" cy="50" r="41" fill="none" stroke="currentColor" stroke-width="13"/><path d="M21 21 79 79" stroke="var(--c)" stroke-width="21"/><path d="M21 21 79 79" stroke="currentColor" stroke-width="12"/>';
+const MAN = '<circle cx="54" cy="30" r="14"/><path d="M25 76c0-19 10-29 27-29s26 10 26 29z"/>';
 const WAYS = '<path d="M5 23h52V7l38 25-38 25V41H5z"/><path d="M95 77H43v16L5 68l38-25v16h52z"/>';
-const SIGNS = { passe: { big: svg('sign', BAR + PAWN), small: svg('sign', BAR) }, tour: { big: svg('sign', WAYS), small: svg('sign', WAYS) } };
+const SIGNS = { passe: { big: svg('sign', MAN + BAR), small: svg('sign', BAR) }, tour: { big: svg('sign', WAYS), small: svg('sign', WAYS) } };
 // Small cards held like a hand: two in the colour of the card, or one of each colour.
 const PAPER = '#f8f2e4', hand = tints => { const n = tints.length; return svg('fan', tints.map((c, i) => `<g transform="rotate(${(i - (n - 1) / 2) * 20} 50 ${n > 2 ? 104 : 92})"><rect x="33" y="8" width="34" height="48" rx="5" fill="${PAPER}" stroke="#0004"/><rect x="37" y="12" width="26" height="40" rx="2.500" fill="${c}"/></g>`).join(''), '-16 -6 132 74'); };
 const TILES = svg('tiles', INK.map((x, c) => `<g transform="translate(${c % 2 * 55} ${(c > 1) * 55})"><rect width="49" height="49" rx="9" fill="${x.c}" stroke="${PAPER}" stroke-width="3.500"/><g fill="${x.on}" transform="translate(9 9) scale(.31)">${SHAPES[c]}</g></g>`).join(''), '-3 -3 110 110');
