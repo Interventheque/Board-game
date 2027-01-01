@@ -1,5 +1,5 @@
 // The robots of Quatre. They look at their own hand, at the pile and at how many cards the others hold, as a person would.
-import { CARDS, KINDS, asks, jumps, may, table, after, points } from './rules.js';
+import { CARDS, KINDS, asks, jumps, may, table, after } from './rules.js';
 const count = (hand, c) => hand.filter(id => CARDS[id].c === c).length;
 // The colour it holds most of.
 const best = (hand, rnd) => { const n = [0, 1, 2, 3].map(c => count(hand, c) + rnd() * .5); return n.indexOf(Math.max(...n)); };
@@ -30,4 +30,3 @@ export function botJump(s, who, level = 'normal', rnd = Math.random) {
   return { play: id, ...extra(s, who, id, false, rnd) };
 }
 export const SAYS = { easy: .65, normal: .93 }, SEES = { easy: .35, normal: .75 };   // how often they say it, and how often they notice that another forgot
-export { points };

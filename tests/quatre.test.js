@@ -72,3 +72,24 @@ test('robots finish whole games in both versions, no card is lost, and the norma
   }
   const s = whole(5, ['normal', 'normal', 'normal', 'normal'], { version: 'classique', target: 500 }); assert.ok(s.players[s.match].score >= 500 && s.rounds > 1);
 });
+
+// The screen of the iPad and of the phones: nothing covers anything else.
+import { stage, places, middle, passing, fan, LONG, DEEP, MINI, SHOWN, ROW } from '../quatre/js/layout.js';
+const SCREENS = [[1194, 834], [834, 1194], [1024, 768], [768, 1024], [1366, 1024], [1024, 1366], [1180, 820], [1133, 744], [744, 1133]], PHONES = [[390, 844], [430, 932], [844, 390]];
+const box = ({ x, y }, w, h, name) => ({ name, l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 });
+function clear(list, W, H, note) { list.forEach((a, i) => { assert.ok(a.l >= 0 && a.t >= 0 && a.r <= W && a.b <= H, `${note}: ${a.name} leaves the screen ${JSON.stringify([a, W, H])}`); for (const b of list.slice(i + 1)) assert.ok(a.r <= b.l + .01 || b.r <= a.l + .01 || a.b <= b.t + .01 || b.b <= a.t + .01, `${note}: ${a.name} on ${b.name}`); }); }
+test('with phones, the places, the two piles and the menu never overlap', () => {
+  for (const [w, h] of SCREENS) for (const sides of [['bas', 'haut'], ['gauche', 'droite'], ['bas', 'gauche'], ['bas', 'gauche', 'droite'], ['bas', 'gauche', 'haut'], ['bas', 'gauche', 'haut', 'droite']]) for (let turn = -1; turn < sides.length; turn++) {
+    const { W, H } = stage(w, h), m = middle(W, H, sides); assert.ok(m.w >= 145, `${w}x${h} ${sides}: ${m.w}`);
+    clear([...places(W, H, sides, turn).map((p, i) => Math.abs(p.angle) === 90 ? box(p, DEEP * p.scale, LONG * p.scale, sides[i]) : box(p, LONG * p.scale, DEEP * p.scale, sides[i])), box(m.ring, m.ring.w, m.ring.h, 'middle'), box({ x: 36, y: H - 36 }, 52, 52, 'menu'), box({ x: W - 36, y: H - 36 }, 52, 52, 'full')], W, H, `${w}x${h} ${sides} ${turn}`);
+  }
+});
+test('without phones, neither', () => {
+  for (const [w, h] of [...SCREENS, ...PHONES]) for (const others of [1, 2, 3]) { const { W, H } = stage(w, h), l = passing(W, H, others); assert.ok(l.mid.w > 110, `${w}x${h} ${l.mid.w}`); clear([...l.minis.map((m, i) => box(m, ...MINI, `mini ${i}`)), box(l.mid.ring, l.mid.ring.w, l.mid.ring.h, 'middle'), box(l.who, l.who.w, l.who.h, 'who'), box(l.hand, l.hand.w, l.hand.h, 'hand')], W, H, `${w}x${h} ${others}`); }
+});
+test('a hand of any size fits, and every card keeps a side to touch', () => {
+  for (const [name, W, H, least] of [['iPad sideways', 1130, 314, 40], ['iPad upright', 780, 540, 40], ['phone sideways', 816, 290, 36], ['phone upright', 362, 560, 36]]) for (let n = 1; n <= 30; n++) {
+    const f = fan(n, W, H); for (const p of f.at) assert.ok(Math.abs(p.x) + f.w / 2 <= W / 2 + .01 && Math.abs(p.y) + f.w * .7 <= H / 2 + .01, `${name} ${n}`);
+    f.at.forEach((p, i) => f.at.slice(i + 1).forEach(q => assert.ok(q.x - p.x >= f.w * SHOWN - .01 || Math.abs(q.y - p.y) >= 1.4 * f.w * ROW - .01, `${name} ${n}`))); if (n <= 20) assert.ok(f.w * SHOWN >= least, `${name} ${n}: ${f.w}`); if (n === 7) assert.ok(f.w > 120, `${name}: ${f.w}`);
+  }
+});
