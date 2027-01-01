@@ -127,10 +127,10 @@ const vibrer = j => calme || rangees.children[j].animate([0, -5, 5, -3, 3, 0].ma
 function feter(j) { if (calme) return; vue.nombres[j].forEach((e, i) => e.el.firstChild.animate([{ transform: 'none' }, { transform: 'translateY(-16%) scale(1.06)' }, { transform: 'none' }], { duration: 420, delay: i * 90, easing: 'ease-in-out' })); }
 async function donnerCarte(k) {
   const moi = partie, { carte: c } = attente(s), e = vue.jeu; occupe = true; attendu = false; choix = []; dits = []; vue.jeu = null; s = donner(s, k); garder();
-  e.el.style.zIndex = 60; cadrer(k); bruit();
-  if (c === 'coeur') { vue.coeur[k] = e; const l = petites(k); l.forEach((x, i) => aller(x, poseBonus(k, i, l.length), 340)); await pause(700); if (moi !== partie) return; habiller(); panneaux(); }
+  e.el.style.zIndex = 60; cadrer(k); const delai = bruit();
+  if (c === 'coeur') { vue.coeur[k] = e; const l = petites(k); l.forEach((x, i) => aller(x, poseBonus(k, i, l.length), 340, { delai })); await pause(700); if (moi !== partie) return; habiller(); panneaux(); }
   else {
-    dire(k, c === 'gel' ? `Gel : ${points(s.mains[k])} point${points(s.mains[k]) > 1 ? 's' : ''} de côté` : 'Trois cartes !'); const r = pl.t[k]; await aller(e, { x: r.x, y: r.y, a: r.a, k: .95 }, 360); if (moi !== partie) return;
+    dire(k, c === 'gel' ? `Gel : ${points(s.mains[k])} point${points(s.mains[k]) > 1 ? 's' : ''} de côté` : 'Trois cartes !'); const r = pl.t[k]; await aller(e, { x: r.x, y: r.y, a: r.a, k: .95 }, 360, { delai }); if (moi !== partie) return;
     if (c === 'gel') rangees.children[k].classList.add('givre'); await pause(620); if (moi !== partie) return; await defausser(e); await pause(c === 'gel' ? 350 : 150);
   }
   if (moi !== partie) return; occupe = false; suivre();
@@ -139,7 +139,7 @@ async function arreterRangee() { const moi = partie, j = s.tour; occupe = true; 
 async function commencerManche() {
   const moi = partie; occupe = true; attendu = false; const l = [...vue.nombres.flat(), ...vue.bonus.flat(), ...vue.coeur.filter(Boolean), ...vue.attente]; s = mancheSuivante(s); garder();
   vue = { nombres: s.mains.map(() => []), bonus: s.mains.map(() => []), coeur: s.mains.map(() => null), defausse: vue.defausse, jeu: null, attente: [] }; dits = []; cadrer(null);
-  if (l.length) { bruit(); const haut = l.at(-1); await Promise.all(l.map(e => { e.el.style.zIndex = 50; e.el.classList.remove('mini', 'dessous'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); return aller(e, aplat(pl.defausse), 380); })); l.forEach(e => e !== haut && e.el.remove()); vue.defausse?.el.remove(); vue.defausse = haut; haut.el.style.zIndex = 5; }
+  if (l.length) { const delai = bruit(), haut = l.at(-1); await Promise.all(l.map(e => { e.el.style.zIndex = 50; e.el.classList.remove('mini', 'dessous'); e.el.firstChild.firstChild.classList.remove('dim', 'twin'); return aller(e, aplat(pl.defausse), 380, { delai }); })); l.forEach(e => e !== haut && e.el.remove()); vue.defausse?.el.remove(); vue.defausse = haut; haut.el.style.zIndex = 5; }
   await pause(200); if (moi !== partie) return; occupe = false; suivre();
 }
 // ---- Le fil de la partie : ce que le jeu attend, et de qui
