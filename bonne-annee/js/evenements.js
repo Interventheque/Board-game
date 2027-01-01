@@ -30,6 +30,11 @@ const LISTE = `
 2013|L’élection du pape François
 2016|Le vote des Britanniques pour quitter l’Union européenne
 2021|L’assaut du Capitole, à Washington
+2018|Le mariage du prince Harry et de Meghan Markle
+2023|Le couronnement du roi Charles III
+1941|L’attaque de Pearl Harbor
+2012|Le naufrage du Costa Concordia
+2021|Le blocage du canal de Suez par un immense bateau
 # histoire moyen
 1990|La libération de Nelson Mandela, après 27 ans de prison
 1994|L’élection de Nelson Mandela comme président de l’Afrique du Sud
@@ -57,6 +62,11 @@ const LISTE = `
 1981|La première élection de François Mitterrand comme président
 1978|L’élection du pape Jean-Paul II
 1947|L’indépendance de l’Inde
+1948|L’assassinat de Gandhi
+1821|La mort de Napoléon
+1965|La mort de Winston Churchill
+1937|La catastrophe du dirigeable Hindenburg
+1997|La mort de Mère Teresa
 # histoire difficile
 79|L’éruption du Vésuve qui détruit Pompéi
 476|La chute de l’Empire romain d’Occident
@@ -84,6 +94,11 @@ const LISTE = `
 1949|La création de la République populaire de Chine
 1953|La première ascension réussie de l’Everest
 1962|L’indépendance de l’Algérie
+732|La bataille de Poitiers, gagnée par Charles Martel
+1415|La bataille d’Azincourt
+1588|La défaite de l’Invincible Armada
+1805|La bataille d’Austerlitz
+1805|La bataille de Trafalgar
 # sciences facile
 2007|La sortie du premier iPhone
 2010|La sortie du premier iPad
@@ -101,6 +116,10 @@ const LISTE = `
 2015|La sortie de la première Apple Watch
 2011|La mort de Steve Jobs
 2018|La mort du physicien Stephen Hawking
+2009|La création de WhatsApp
+2011|Le lancement de Snapchat
+2021|Le lancement du télescope spatial James Webb
+2006|La création de Spotify
 # sciences moyen
 1961|Le premier voyage d’un humain dans l’espace, Iouri Gagarine
 1957|Le lancement de Spoutnik, le premier satellite artificiel
@@ -120,6 +139,11 @@ const LISTE = `
 1908|La sortie de la Ford T
 1997|La victoire de l’ordinateur Deep Blue contre le champion d’échecs Garry Kasparov
 1876|Le brevet du téléphone d’Alexander Graham Bell
+1955|La mort d’Albert Einstein
+1970|Le lancement d’Apollo 13
+1977|Le lancement de la sonde Voyager 1
+1958|La création de la NASA
+1981|Le premier vol d’une navette spatiale, Columbia
 # sciences difficile
 1543|La publication du livre de Copernic qui place le Soleil au centre
 1610|La découverte des lunes de Jupiter par Galilée
@@ -141,6 +165,11 @@ const LISTE = `
 1947|Le premier vol qui dépasse la vitesse du son
 1953|La découverte de la structure de l’ADN en double hélice
 1974|La découverte du squelette de Lucy, en Éthiopie
+1642|La mort de Galilée
+1519|La mort de Léonard de Vinci
+1801|La découverte de Cérès, entre Mars et Jupiter
+1943|La mort de Nikola Tesla
+1882|La mort de Charles Darwin
 # cinema facile
 1997|La sortie du film « Titanic »
 1993|La sortie du premier film « Jurassic Park »
@@ -164,6 +193,11 @@ const LISTE = `
 1994|Le début de la série « Friends »
 1989|Le début de la série « Les Simpson »
 2019|La sortie du film « Avengers : Phase finale »
+2002|La sortie du premier film « Spider-Man », avec Tobey Maguire
+2003|La sortie du premier film « Pirates des Caraïbes »
+2009|La sortie du film animé « Là-haut »
+2019|La sortie du film « Joker », avec Joaquin Phoenix
+2022|La sortie du film « Top Gun : Maverick »
 # cinema moyen
 1937|La première du film « Blanche-Neige et les sept nains »
 1939|La sortie du film « Le Magicien d’Oz »
@@ -187,6 +221,11 @@ const LISTE = `
 2008|La sortie du film « Bienvenue chez les Ch’tis »
 2011|La sortie du film « Intouchables »
 2000|La sortie du film « Gladiator »
+1964|La sortie du film « Mary Poppins »
+1979|La sortie du premier film « Alien »
+1981|La sortie du premier film « Indiana Jones »
+1984|La sortie du premier film « Terminator »
+1992|La sortie du film animé « Aladdin »
 # cinema difficile
 1895|La première projection publique payante des frères Lumière
 1902|La sortie du film « Le Voyage dans la Lune », de Georges Méliès
@@ -206,6 +245,11 @@ const LISTE = `
 1963|La sortie du film « Les Oiseaux », d’Alfred Hitchcock
 1968|La sortie du film « 2001, l’Odyssée de l’espace »
 1971|La sortie du film « Mon oncle Antoine », de Claude Jutra
+1927|La sortie du film « Metropolis », de Fritz Lang
+1942|La sortie du film animé « Bambi »
+1950|La sortie du film animé « Cendrillon »
+1959|La sortie du film « Ben-Hur », avec Charlton Heston
+1952|La sortie du film « Chantons sous la pluie »
 # musique facile
 2009|La mort de Michael Jackson
 1982|La sortie de l’album « Thriller », de Michael Jackson
@@ -224,6 +268,11 @@ const LISTE = `
 2019|La sortie de la chanson « Bad Guy », de Billie Eilish
 2016|La mort de David Bowie
 2023|La sortie de la chanson « Flowers », de Miley Cyrus
+2017|La sortie de la chanson « Shape of You », d’Ed Sheeran
+2007|La sortie de la chanson « Umbrella », de Rihanna
+2002|La sortie de la chanson « Lose Yourself », d’Eminem
+2018|La mort de Charles Aznavour
+2017|La mort de Johnny Hallyday
 # musique moyen
 1969|Le festival de Woodstock
 1970|La séparation des Beatles
@@ -243,6 +292,11 @@ const LISTE = `
 1967|La sortie de l’album « Sgt. Pepper », des Beatles
 1991|La sortie de la chanson « Désenchantée », de Mylène Farmer
 1998|La première de la comédie musicale « Notre-Dame de Paris »
+1976|La sortie de la chanson « Dancing Queen », d’ABBA
+1978|La sortie de la chanson « Y.M.C.A. », des Village People
+1973|La sortie de l’album « The Dark Side of the Moon », de Pink Floyd
+1980|La sortie de l’album « Back in Black », d’AC/DC
+1987|La sortie de la chanson « Joe le taxi », de Vanessa Paradis
 # musique difficile
 1750|La mort de Jean-Sébastien Bach
 1786|La première de l’opéra « Les Noces de Figaro », de Mozart
@@ -262,6 +316,10 @@ const LISTE = `
 1970|La mort de Jimi Hendrix
 1971|La mort de Jim Morrison, le chanteur des Doors
 1978|La mort de Jacques Brel
+1741|La mort d’Antonio Vivaldi
+1853|La première de l’opéra « La Traviata », de Verdi
+1904|La première de l’opéra « Madame Butterfly », de Puccini
+1918|La mort de Claude Debussy
 # livres facile
 1997|La parution du premier livre « Harry Potter », en anglais
 2007|La parution du dernier livre « Harry Potter », en anglais
@@ -279,6 +337,11 @@ const LISTE = `
 1959|La sortie de la première poupée Barbie
 2013|La sortie du jeu « Grand Theft Auto V »
 2020|La sortie du jeu « Animal Crossing: New Horizons »
+2018|La sortie du jeu « Among Us »
+2012|La sortie du jeu « Candy Crush Saga »
+2009|La sortie du jeu « Angry Birds »
+2000|La sortie de la PlayStation 2
+2011|La parution du premier livre « Divergence »
 # livres moyen
 1943|La parution du « Petit Prince »
 1959|La première aventure d’Astérix, dans le journal « Pilote »
@@ -298,6 +361,11 @@ const LISTE = `
 1954|La parution du premier tome du « Seigneur des anneaux »
 1989|L’inauguration de la pyramide du Louvre
 1977|L’ouverture du Centre Pompidou, à Paris
+1986|La sortie du premier jeu « The Legend of Zelda »
+1992|La sortie du premier jeu « Mario Kart »
+1996|La sortie de la console Nintendo 64
+1972|La sortie du jeu « Pong »
+1937|La parution du roman « Le Hobbit »
 # livres difficile
 1605|La parution de la première partie de « Don Quichotte »
 1616|La mort de William Shakespeare
@@ -317,6 +385,11 @@ const LISTE = `
 1934|La parution du « Crime de l’Orient-Express », d’Agatha Christie
 1942|La parution de « L’Étranger », d’Albert Camus
 1973|La mort de Pablo Picasso
+1890|La mort de Vincent van Gogh
+1564|La mort de Michel-Ange
+1673|La mort de Molière
+1885|La mort de Victor Hugo
+1813|La parution du roman « Orgueil et Préjugés », de Jane Austen
 # quebec facile
 1608|La fondation de Québec par Samuel de Champlain
 1642|La fondation de Montréal
@@ -336,6 +409,10 @@ const LISTE = `
 2018|La légalisation du cannabis au Canada
 2018|La première élection de François Legault comme premier ministre
 1966|L’ouverture du métro de Montréal
+2016|La mort de Leonard Cohen
+2016|La mort de René Angélil
+2025|La première élection de Mark Carney comme premier ministre
+2006|La première élection de Stephen Harper comme premier ministre
 # quebec moyen
 1759|La bataille des plaines d’Abraham
 1940|Le droit de vote des femmes aux élections du Québec
@@ -356,6 +433,11 @@ const LISTE = `
 1997|L’ouverture du pont de la Confédération, vers l’Île-du-Prince-Édouard
 2000|La mort de Pierre Elliott Trudeau
 2012|L’élection de Pauline Marois, première femme à diriger le Québec
+1994|L’élection de Jacques Parizeau comme premier ministre du Québec
+1970|La première élection de Robert Bourassa comme premier ministre
+1984|La première élection de Brian Mulroney comme premier ministre
+1988|La mort de Félix Leclerc
+1981|La mort de Terry Fox
 # quebec difficile
 1634|La fondation de Trois-Rivières
 1635|La mort de Samuel de Champlain
@@ -376,6 +458,11 @@ const LISTE = `
 1936|La création de Radio-Canada
 1949|L’entrée de Terre-Neuve dans le Canada
 1959|L’ouverture de la Voie maritime du Saint-Laurent
+1557|La mort de Jacques Cartier
+1871|La mort de Louis-Joseph Papineau
+1885|La mort de Louis Riel
+1941|La mort d’Émile Nelligan
+1690|La bataille de Québec contre l’amiral Phips
 # sport facile
 1976|Les Jeux olympiques de Montréal
 2010|Les Jeux olympiques de Vancouver
@@ -392,6 +479,11 @@ const LISTE = `
 1998|La première victoire de la France à la Coupe du monde de soccer
 2018|La deuxième victoire de la France à la Coupe du monde de soccer
 2022|La victoire de l’Argentine de Lionel Messi à la Coupe du monde
+2014|Les Jeux olympiques de Sotchi
+2018|Les Jeux olympiques de PyeongChang
+2022|Les Jeux olympiques d’hiver de Pékin
+2004|Les Jeux olympiques d’Athènes, les plus récents dans cette ville
+2014|La victoire de l’Allemagne à la Coupe du monde, au Brésil
 # sport moyen
 1988|L’échange de Wayne Gretzky à Los Angeles
 1999|La retraite de Wayne Gretzky
@@ -408,6 +500,10 @@ const LISTE = `
 1969|Le premier match des Expos de Montréal
 2020|La mort de Kobe Bryant
 2002|Les Jeux olympiques de Salt Lake City
+2000|Les Jeux olympiques de Sydney
+1998|Les Jeux olympiques de Nagano
+1994|Les Jeux olympiques de Lillehammer
+1974|Le combat de Mohamed Ali contre George Foreman, au Zaïre
 # sport difficile
 1877|Le premier tournoi de Wimbledon
 1891|L’invention du basketball par James Naismith
@@ -424,6 +520,10 @@ const LISTE = `
 1947|Les débuts de Jackie Robinson avec les Dodgers de Brooklyn
 1954|Le premier mille couru en moins de quatre minutes
 1967|Le premier Super Bowl
+1908|Les premiers Jeux olympiques de Londres
+1900|Les premiers Jeux olympiques de Paris
+1960|Les Jeux olympiques de Rome
+1968|Les Jeux olympiques de Mexico
 `;
 // Les espaces insécables gardent les guillemets collés aux mots.
 export const EVENEMENTS = []; let theme, niveau;
