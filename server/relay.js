@@ -1,5 +1,6 @@
 // The table mode of the small games: the iPad plays the game by itself, and this only carries messages between it and the phones around it.
-// One key per side of the iPad. Anyone holding the key of a side is the player sitting there; nothing in these games is secret.
+// One key per side of the iPad. Anyone holding the key of a side is the player sitting there.
+// What the iPad says goes to every phone, or only to the side named in `to`, for a hand of cards that the others must not receive.
 export const TABLE = 9;
 const key = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 const send = (ws, m) => { try { ws.send(JSON.stringify(m)); } catch {} };
@@ -24,5 +25,5 @@ export function message(p, ws, m) {
   const side = ws.deserializeAttachment()?.side ?? -1; if (side < 0) return;
   ws.serializeAttachment({ side, held: [], at: Date.now() });
   if (m.t === 'qui') return presence(p);
-  if (m.t === 'dis') for (const x of p.players(ws)) if ((side === TABLE) !== (x.side === TABLE)) send(x.ws, { t: 'dis', side, m: m.m });
+  if (m.t === 'dis') for (const x of p.players(ws)) if ((side === TABLE) !== (x.side === TABLE) && (side !== TABLE || m.to === undefined || m.to === x.side)) send(x.ws, { t: 'dis', side, m: m.m });
 }

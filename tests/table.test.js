@@ -27,4 +27,11 @@ test('messages go from the iPad to the phones and back, never between phones, an
   for (const ws of all) ws.got = []; Relay.message(p, a, { t: 'dis', m: { take: 3 } }); Relay.message(p, no, { t: 'dis', m: 1 });
   assert.deepEqual(ipad.got, [{ t: 'dis', side: 0, m: { take: 3 } }]); assert.equal(b.got.length, 0); Relay.message(p, ipad, { t: 'dis', m: 5 }); assert.deepEqual([a.got, b.got], [[{ t: 'dis', side: 9, m: 5 }], [{ t: 'dis', side: 9, m: 5 }]]);
 });
+test('a secret hand goes from the iPad to one phone only, and a phone cannot write to another', () => {
+  const all = [], p = { save() {}, seen: () => Date.now(), players: except => all.filter(ws => ws !== except && ws.a).map(ws => ({ ws, side: ws.a.side })) };
+  const device = token => { const ws = { got: [], send(t) { this.got.push(JSON.parse(t)); }, close() {}, serializeAttachment(a) { this.a = a; }, deserializeAttachment() { return this.a; } }; all.push(ws); Relay.message(p, ws, { t: 'bonjour', token }); return ws; };
+  const { token, keys } = Relay.create(p, 'ABCDEFGH'), ipad = device(token), a = device(keys[0]), b = device(keys[1]); for (const ws of all) ws.got = [];
+  Relay.message(p, ipad, { t: 'dis', to: 1, m: { hand: [3] } }); assert.deepEqual([a.got, b.got], [[], [{ t: 'dis', side: 9, m: { hand: [3] } }]]);
+  Relay.message(p, a, { t: 'dis', to: 1, m: 1 }); assert.equal(b.got.length, 1); assert.deepEqual(ipad.got, [{ t: 'dis', side: 0, m: 1 }]);
+});
 test('the address of a phone fits in the code', () => assert.ok(modules('https://d68957bc-board-game.24p5bzpbgs.workers.dev/block-s/?tel=ABCDEFGH.0123456789ab')));
