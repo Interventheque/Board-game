@@ -26,3 +26,10 @@ test('the home page shows the four games, and the way to each is kept', () => {
 test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
 test('the other game, the server and the tools stay out', () => assert.ok(!Object.keys(files).some(p => /^(trains|server|tools|tests|docs)\//.test(p))));
 test('the worker is complete', () => { new Function(worker); assert.ok(worker.includes(version) && !/__[A-Z]+__/.test(worker)); });
+// An icon added to the Home Screen opens the home page and keeps every game inside it, full screen: its scope is the folder of start_url.
+test('one Home Screen icon covers the home page and every game', () => {
+  const m = JSON.parse(read('manifest.json')), at = 'https://x/manifest.json', start = new URL(m.start_url, at), scope = new URL(m.scope ?? '.', start).href;
+  assert.equal(start.href, 'https://x/'); assert.ok(['fullscreen', 'standalone'].includes(m.display));
+  for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
+  for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
+});
