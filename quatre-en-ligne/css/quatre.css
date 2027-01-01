@@ -2,8 +2,8 @@
 #jeu { position: fixed; inset: var(--t) var(--r) var(--b) var(--l); overflow: hidden; }
 #plateau { touch-action: none; } #plateau > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } #face, #marques, #jetons { pointer-events: none; } #jetons { overflow: hidden; }
 #jetons canvas { position: absolute; will-change: transform; } #jetons .tenu { transition: left .09s ease-out; }
-#marques circle { fill: none; stroke: #fff; } #marques .ou { fill: var(--c); fill-opacity: .38; stroke: var(--c); } #marques .gagne { animation: bat 1s ease-in-out infinite; } #marques line { stroke: #fff; stroke-linecap: round; }
-@keyframes bat { 50% { opacity: .25; } } @media (prefers-reduced-motion: reduce) { #marques .gagne { animation: none; } #jetons .tenu { transition: none; } }
+#marques circle { fill: none; stroke: #fff; } #marques .ou { fill: var(--c); fill-opacity: .38; stroke: var(--c); } #marques .gagne { animation: bat 1.3s ease-in-out infinite backwards; } #marques line { stroke: #fff; stroke-linecap: round; }
+@keyframes bat { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { #marques .gagne { animation: none; } #jetons .tenu { transition: none; } }
 .fini #jetons canvas:not(.bon) { opacity: .45; transition: opacity .4s; }
 .place .chip { height: 46px; font-size: 19px; } .place .chip i { border-radius: 50%; width: 20px; height: 20px; } .place .chip b { font-size: 20px; }
 .place .say { font-size: 20px; min-height: 48px; } .place .drawer { display: grid; grid-template-columns: repeat(var(--col), auto); align-content: space-evenly; cursor: grab; }

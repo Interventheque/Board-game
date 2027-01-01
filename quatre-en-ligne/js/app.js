@@ -3,7 +3,7 @@
 import { H, L, jouer, nouvelle, rangee, rejouer, reculer } from './regles.js';
 import { choisir } from './robot.js';
 import { COULEURS, grille, jeton, mesures } from './dessin.js';
-import { regler, toc } from './son.js';
+import { regler, toc, victoire } from './son.js';
 import * as offline from '../../js/offline.js';
 import { BUTTON as PLEIN } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), jeu = $('jeu'), plateau = $('plateau'), jetons = $('jetons'), fen = $('fenetre'), CLE = 'quatre-en-ligne', NS = 'http://www.w3.org/2000/svg';
@@ -57,7 +57,7 @@ function dessiner() {
     const pris = s.coups.filter((_, n) => (s.premier + n) % 2 === i).length + (tenu && la ? 1 : 0); [...e.querySelectorAll('.drawer i')].forEach((x, n) => x.classList.toggle('pris', n < pris));
   }
   let html = ''; const r = m.C * .425, trait = m.C * .05;
-  if (s.ligne.length && !occupe) { html = s.ligne.map(n => { const [x, y] = ou(n % L, Math.floor(n / L)); return `<circle class="gagne" cx="${x}" cy="${y}" r="${r}" stroke-width="${trait * 1.6}"/>`; }).join(''); }
+  if (s.ligne.length && !occupe) { html = [...s.ligne].sort((a, b) => a % L - b % L || a - b).map((n, i) => { const [x, y] = ou(n % L, Math.floor(n / L)); return `<circle class="gagne" style="animation-delay:${i * .13}s" cx="${x}" cy="${y}" r="${r}" stroke-width="${trait * 1.6}"/>`; }).join(''); }
   else {
     if (s.coups.length && !occupe && !fini) { const c = s.coups.at(-1), [x, y] = ou(c, s.coups.filter(v => v === c).length - 1); html += `<circle cx="${x}" cy="${y}" r="${r}" stroke-width="${trait * .8}"/>`; }
     if (tenu?.c != null) { const l = rangee(s, tenu.c); if (l >= 0) { const [x, y] = ou(tenu.c, l); html += `<circle class="ou" style="--c:${COULEURS[s.tour]}" cx="${x}" cy="${y}" r="${r}" stroke-width="${trait}"/>`; } }
@@ -73,7 +73,7 @@ async function tomber(c) {
     e.animate([{ offset: 0, transform: y(h), easing: bas }, { offset: T / tout, transform: y(0), easing: monte }, { offset: (T + tb / 2) / tout, transform: y(b), easing: bas }, { offset: (T + tb) / tout, transform: y(0), easing: monte }, { offset: (T + tb + td / 2) / tout, transform: y(d), easing: bas }, { offset: 1, transform: y(0) }], tout);
     dessiner(); setTimeout(() => toc(1), T); setTimeout(() => toc(.3), T + tb); await attendre(tout);
   } else toc(1);
-  if (moi !== tour) return; occupe = false; dessiner(); robot();
+  if (moi !== tour) return; occupe = false; dessiner(); if (s.ligne.length) victoire(); robot();   // chaque note allume un jeton de la ligne
 }
 function robot() {
   clearTimeout(minuterie); if (!s || occupe || s.gagnant !== null || !gens[s.tour].robot || fen.open) return;
