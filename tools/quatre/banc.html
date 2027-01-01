@@ -3,7 +3,7 @@
 <div id="out">…</div>
 <script>window.issues = []; window.trouble = t => { issues.push(t); out(); }; window.out = () => {};</script>
 <script type="module">
-// Plays whole games with simulated touches, the phones being frames beside the iPad. n, bots, mode=pass, ipad=834x1194, v=maison, target=, moves=, fast=, carte=12 (stops when the player to move holds so many), stop=colour|other|drawn|due|last|give|stuck|see, codes, menu, rules, perte, propre
+// Plays whole games with simulated touches, the phones being frames beside the iPad. n, bots, mode=pass, ipad=834x1194, v=maison, target=, moves=, fast=, carte=12 (stops when the player to move holds so many), stop=colour|other|drawn|due|last|give|stuck|see, codes, menu, rules, perte, propre, muet (nothing shown but the result)
 import * as Relay from './banc-relay.js'; import * as R from './js/rules.js'; import { botMove, botGive } from './js/bot.js'; import { SIDES } from '../js/seats.js';
 for (const w of await navigator.serviceWorker?.getRegistrations() ?? []) await w.unregister();   // an old copy would hide the changes
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -14,7 +14,7 @@ window.room = () => ({ code: 'ABCDEFGH', ...Relay.create(p, 'ABCDEFGH') });
 window.connect = (ws, id) => { all.push(ws); ws.id = id; ws.serializeAttachment = a => { ws.at = a; }; ws.deserializeAttachment = () => ws.at; ws.send = (say => function (t) { if (t === 'ping') return say(t); let m = JSON.parse(t); if (ws.down) { ws.got.push(m); return setTimeout(() => ws.onmessage?.({ data: t }), 15); } hear(ws, m); })(ws.send.bind(ws)); };
 window.hear = (ws, m) => { for (const x of all) x.down = true; try { Relay.message(p, ws, m); } finally { for (const x of all) x.down = false; } };
 window.gone = ws => { const i = all.indexOf(ws); if (i >= 0) all.splice(i, 1); for (const x of all) x.down = true; Relay.presence(p); for (const x of all) x.down = false; };
-const frame = (id, src, x, y, w, h, k) => { const f = document.createElement('iframe'); f.id = id; f.setAttribute('aria-hidden', 'true'); f.width = w; f.height = h; f.style.cssText = `left:${x}px;top:${y}px;transform:scale(${k})`; f.src = src; document.body.append(f); return f; };
+const frame = (id, src, x, y, w, h, k) => { const f = document.createElement('iframe'); f.id = id; f.setAttribute('aria-hidden', 'true'); f.width = w; f.height = h; f.style.cssText = `left:${x}px;top:${y}px;transform:scale(${k})${q.has('muet') ? ';visibility:hidden' : ''}`; f.src = src; document.body.append(f); return f; };
 localStorage.removeItem('quatre-partie'); localStorage.removeItem('quatre-salle');
 const on = (q.get('rules') ?? 'stack,swap,jump').split(',');
 localStorage.setItem('quatre-options', JSON.stringify({ seats: [0, 1, 2, 3].map(i => i >= n ? 'none' : i >= n - bots ? 'bot' : 'human'), names: ['Jay', 'Marie', 'Alex', 'Zoé'], version: q.get('v') ?? 'classique', rules: Object.fromEntries(on.map(x => [x, true])), target: +q.get('target') || 0, phones: mode === 'phones', first: +q.get('first') || 0, level: 'normal' }));
