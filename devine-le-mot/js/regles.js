@@ -10,7 +10,7 @@ export const NOMBRES = [20, 30, 40], TEMPS = [30, 45, 60], MOINS = { equipes: 2,
 export function melanger(liste, hasard = Math.random) { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(hasard() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
 // Tire n mots qui n'ont pas servi récemment. Rend les mots et la nouvelle liste de ceux qui ont servi.
 export function tirer(liste, n, servis = [], hasard = Math.random) {
-  const vieux = new Set(servis); let libres = liste.filter(m => !vieux.has(m)); if (libres.length < n) { servis = []; libres = liste; }
+  const vieux = new Set(servis); let libres = liste.filter(m => !vieux.has(m)); if (libres.length < n) { const l = new Set(liste); servis = servis.filter(m => !l.has(m)); libres = liste; }   // les autres niveaux gardent ce qui a servi
   const mots = melanger(libres, hasard).slice(0, n); return { mots, servis: [...servis, ...mots] };
 }
 const paquet = (mots, hasard) => melanger(mots.map((_, i) => i), hasard), parleur = (s, j) => s.equipes || j !== s.conduit;

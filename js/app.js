@@ -516,7 +516,7 @@ function tap(p) {
   draw();
 }
 
-// The same, around a table. Touching the chosen enemy once more throws the dice, as « Attaquer » does.
+// The same, around a table. Touching the chosen enemy once more throws the dice, with no button for it on the phone.
 function tapStep(p) {
   if (p === to && s.owner[p] !== s.turn) return move({ type: 'attack', from, to, dice: diceNow() });
   if (beyond().includes(p)) { planCampaign(); plan.bySteps = true; return planTap(p); }
@@ -715,6 +715,7 @@ function lossText(b) {
   const you = side => here(side) && !net.held.length, one = (side, n) => !n ? '' : you(side) ? `Vous perdez ${n}` : side === s.turn || s.sides[side] !== 'neutral' ? `${esc(who(side))} perd ${n}` : `Les Neutres perdent ${n}`;
   return [one(s.turn, b.lostA), one(b.defender, b.lostD)].filter(Boolean).join(', ');
 }
+const wideTitle = t => `<h2 class="wide">${t}</h2>`;   // a title that only a phone held sideways has room for
 // What the phone shows now: { body, foot, hit }.
 function padView() {
   const mine = !away(s.turn), me = net.side;
@@ -745,13 +746,13 @@ function padView() {
   const say = note && !busy ? `<p class="note">${esc(note)}</p>` : '';
   if (s.phase === 'setup') {
     const { own, neutral } = s.step, n = own || neutral;
-    return { body: `<div class="num">${n}</div><h2>${own ? `${own > 1 ? 'armées' : 'armée'} à placer${neutral ? `,<br>et ${neutral} neutre${neutral > 1 ? 's' : ''}` : ''}` : `${neutral > 1 ? 'armées neutres' : 'armée neutre'}<br>à placer`}</h2>${say || `<p class="do">${own ? 'Touchez vos provinces sur la carte.' : 'Touchez une province neutre.'}</p>${s.step.own < s.pool[s.turn] ? `<p>Reste ${s.pool[s.turn]}.</p>` : ''}`}`,
+    return { body: `${wideTitle('Placement du début')}<div class="num">${n}</div><h2>${own ? `${own > 1 ? 'armées' : 'armée'} à placer${neutral ? `,<br>et ${neutral} neutre${neutral > 1 ? 's' : ''}` : ''}` : `${neutral > 1 ? 'armées neutres' : 'armée neutre'}<br>à placer`}</h2>${say || `<p class="do">${own ? 'Touchez vos provinces sur la carte.' : 'Touchez une province neutre.'}</p>${s.step.own < s.pool[s.turn] ? `<p>Reste ${s.pool[s.turn]}.</p>` : ''}`}`,
       foot: small([`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'], ['data-pad="next"', 'Placement rapide']) };
   }
   if (s.phase === 'reinforce') {
     if (G.mustTrade(s)) return { body: `<h2>Échangez d’abord vos cartes</h2>${say || '<p>Vous en avez 5 ou plus.</p>'}`, foot: large('data-pad="next"', 'Échanger des cartes') };
     const n = s.reinforcements, undo = [`data-pad="undo" ${s.placed.length ? '' : 'disabled'}`, 'Annuler'];
-    return { body: n ? `<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p class="do">${n > 1 ? 'Touchez vos provinces sur la carte. Gardez le doigt pour en placer plusieurs.' : 'Touchez une de vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p class="do">Touchez une de vos provinces sur la carte.</p>'}`,
+    return { body: n ? `${wideTitle('Vos renforts')}<div class="num">${n}</div><h2>${n > 1 ? 'armées' : 'armée'} à placer</h2>${say || `<p class="do">${n > 1 ? 'Touchez vos provinces sur la carte. Gardez le doigt pour en placer plusieurs.' : 'Touchez une de vos provinces sur la carte.'}</p>`}` : `<h2>Tout est placé</h2>${say || '<p class="do">Touchez une de vos provinces sur la carte.</p>'}`,
       foot: n ? small(undo) : small(undo, ['data-pad="next"', 'Finir mon tour']) };
   }
   if (plan) {
@@ -759,23 +760,25 @@ function padView() {
     if (plan.running) return { body: `<h2>Campagne en cours</h2>${list}${battle ? throws(battle) : ''}`, foot: large('data-pad="next"', plan.stopping ? 'Arrêt après ce combat…' : 'Arrêter la campagne', plan.stopping) };
     if (more) return { body: `<h2>La campagne</h2><p>Armées à laisser dans chaque province</p>${count1('leave', plan.leave)}${halt ? `<p>Arrêter s’il en reste moins de</p>${count1('floor', plan.floor < 3 ? 'Jamais' : plan.floor)}` : ''}`, foot: '<button class="link" data-pad="more">Retour</button>' };
     return { body: `<h2>Votre campagne</h2>${list}${say || `<p class="do">${plan.path.length ? `Touchez encore ${name(planEnd())} pour tout lancer, ou la province suivante.` : 'Touchez la première cible sur la carte.'}</p>`}`,
-      foot: small([`data-back="1" ${plan.path.length ? '' : 'disabled'}`, 'Effacer la dernière'], ['data-drop="1"', 'Annuler']) + large('data-pad="next"', 'Lancer la campagne', !plan.path.length) + '<button class="link" data-pad="more">Autres choix</button>' };
+      foot: small([`data-back="1" ${plan.path.length ? '' : 'disabled'}`, 'Effacer la dernière'], ['data-drop="1"', 'Annuler']) + '<button class="link" data-pad="more">Autres choix</button>' };   // the double touch on the iPad starts it
   }
-  if (busy && from !== null && to !== null) return { body: `${versus(from, to)}${battle ? throws(battle) : ''}` };
+  if (busy && from !== null && to !== null) return { body: `${wideTitle(`Attaque de ${name(to)}`)}${versus(from, to)}${battle ? throws(battle) : ''}` };
   if (s.phase === 'occupy') {
     return { low: true, body: `<h2 class="call">${name(s.occupy.to)} est à vous !</h2>${slider()}`, foot: large('data-pad="go"', goText()) };
   }
   if (s.phase === 'attack') {
     const last = battle ? `<p class="last">${lossText(battle)}.</p>${throws(battle)}` : '', end = G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts'], ['data-pad="next"', 'Finir mon tour']) : large('data-pad="next"', 'Finir mon tour');   // not the big button before the first attack
     if (from === null) return { body: `<h2>À vous de jouer</h2>${last}${say || '<p class="do">Touchez une de vos provinces sur la carte.</p>'}`, foot: end };
-    if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p class="do">Touchez un ennemi pour l’attaquer, ou une de vos provinces pour y déplacer des armées.</p>'}`, foot: end };
+    if (to === null) return { body: `${wideTitle('Quelle cible ?')}${versus(from, null, true)}${last}${say || '<p class="do">Touchez un ennemi pour l’attaquer, ou une de vos provinces pour y déplacer des armées.</p>'}`, foot: end };
     if (isMove()) return { low: true, body: `<h2>Dernier déplacement</h2>${slider()}`, foot: large('data-pad="next"', goText()) + '<button class="link" data-pad="cancel">Annuler</button>' };
-    if (more) return { body: `<p>Nombre de dés pour « Attaquer »</p><div class="small">${[1, 2, 3].map(n => `<button data-want="${n}" aria-pressed="${n === diceNow()}" ${n > mostDice() ? 'disabled' : ''}>${n}</button>`).join('')}</div><p>« Jusqu’au bout », en gardant au moins</p>${count1('keep', keeping())}`, foot: '<button class="link" data-pad="more">Retour</button>' };
-    return { body: `${versus(from, to, true)}${last}${say || (battle ? '' : `<p class="do">Touchez encore ${name(to)} pour attaquer${beyond().length ? ', ou la province suivante pour enchaîner' : ''}.</p>`)}`, foot: small([`data-dice="all"`, 'Jusqu’au bout']) + large(`data-dice="${diceNow()}"`, diceNow() < mostDice() ? `Attaquer avec ${many(diceNow(), 'dé')}` : 'Attaquer') + '<button class="link" data-pad="more">Autres choix</button>' };
+    if (more) return { body: `${wideTitle('Autres choix')}<p>Nombre de dés par attaque</p><div class="small">${[1, 2, 3].map(n => `<button data-want="${n}" aria-pressed="${n === diceNow()}" ${n > mostDice() ? 'disabled' : ''}>${n}</button>`).join('')}</div><p>« Jusqu’au bout », en gardant au moins</p>${count1('keep', keeping())}`, foot: '<button class="link" data-pad="more">Retour</button>' };
+    // The double touch on the iPad attacks once or starts a campaign: the phone only offers what it does not do.
+    const fewer = diceNow() < mostDice();
+    return { body: `${wideTitle(`Attaquer ${name(to)}`)}${versus(from, to, true)}${last}${say || (battle && !fewer ? '' : `<p class="do">Touchez encore ${name(to)} pour attaquer${fewer ? ` avec ${many(diceNow(), 'dé')}` : ''}${beyond().length && !battle ? ', ou la province suivante pour enchaîner' : ''}.</p>`)}`, foot: '<button class="large" data-dice="all">Jusqu’au bout</button><button class="link" data-pad="more">Autres choix</button>' };
   }
   const finish = large('data-pad="next"', 'Finir mon tour'), again = G.canGoBack(s) ? small(['data-pad="back"', 'Revenir aux attaques']) : '';
   if (from === null) return { body: `<h2>Un dernier déplacement ?</h2>${say || '<p class="do">Touchez la province de départ, puis celle d’arrivée.</p>'}`, foot: again + finish };
-  if (to === null) return { body: `${versus(from, null, true)}${say || '<p class="do">Touchez la province d’arrivée.</p>'}`, foot: again + finish };
+  if (to === null) return { body: `${wideTitle('Dernier déplacement')}${versus(from, null, true)}${say || '<p class="do">Touchez la province d’arrivée.</p>'}`, foot: again + finish };
   return { low: true, body: `<h2>Dernier déplacement</h2>${slider()}`, foot: large('data-pad="next"', goText()) + '<button class="link" data-pad="cancel">Annuler</button>' };
 }
 // During a player's first turn the phone says where the next touch goes: on the iPad, or on one of its own buttons.

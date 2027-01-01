@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MOTS } from '../devine-le-mot/js/mots.js';
+import { MOTS, mots as niveau } from '../devine-le-mot/js/mots.js';
 import { commencer, combien, corriger, devineurs, entrer, finTemps, gagnants, mot, nouvelle, passer, suivant, tirer, totaux, trouver, trouves, valable, valider } from '../devine-le-mot/js/regles.js';
 const mots = ['a', 'b', 'c', 'd'];
 test('the words are all different, and a word comes back only when the list is used up', () => {
-  assert.ok(MOTS.length > 400 && MOTS.every(Boolean)); assert.equal(new Set(MOTS).size, MOTS.length);
-  let servis = [], tous = []; for (let i = 0; i < 4; i++) { const t = tirer(MOTS, 40, servis); servis = t.servis; tous.push(...t.mots); } assert.equal(new Set(tous).size, 160);
-  const t = tirer(mots, 3, ['a', 'b']); assert.equal(t.mots.length, 3); assert.equal(t.servis.length, 3);
+  const tout = niveau('melange'); assert.deepEqual(Object.keys(MOTS), ['facile', 'moyen', 'difficile']); assert.ok(Object.values(MOTS).every(l => l.length > 200)); assert.equal(new Set(tout).size, tout.length); assert.equal(niveau('facile'), MOTS.facile);
+  let servis = [], tous = []; for (let i = 0; i < 4; i++) { const t = tirer(tout, 40, servis); servis = t.servis; tous.push(...t.mots); } assert.equal(new Set(tous).size, 160);
+  const t = tirer(mots, 3, ['a', 'b', 'autre niveau']); assert.equal(t.mots.length, 3); assert.equal(t.servis.length, 4);
 });
 test('teams: found words score, a passed word comes back, a mistake is corrected', () => {
   let s = commencer(nouvelle({ mots, nombre: 3, premier: 2, manches: 1 })); const un = mot(s);
