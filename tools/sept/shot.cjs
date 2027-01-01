@@ -1,1 +1,0 @@
-const{chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']}),p=await b.newPage({viewport:{width:1194,height:1100},deviceScaleFactor:2});await p.goto('file://'+__dirname+'/page.html');await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:__dirname+'/table-ipad.png'});await b.close()})()
