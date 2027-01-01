@@ -6,7 +6,7 @@ const byte = v => TO[v <= 0 ? 0 : v >= 1 ? 4096 : v * 4096 | 0], rgb = hex => [1
 const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 // dist(x, y): how far inside the piece, negative outside. joint(x, y): a groove between two squares. C: the size of the light on each square.
-function body(w, h, colour, u, C, dist, joint) {
+function body(w, h, colour, u, C, dist, joint, spot = 1) {
   const canvas = sheet(w, h), g = canvas.getContext('2d'), image = g.createImageData(w, h), out = image.data, col = rgb(colour), pale = col.map(c => c ** .6), R = 17 * u;
   const height = (x, y) => { const d = dist(x, y); if (d <= 0) return 0; const t = Math.min(1, (d + .6) / R); return R * .8 * Math.sqrt(1 - (1 - t) ** 2) - joint(x, y, d); };
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
@@ -14,7 +14,7 @@ function body(w, h, colour, u, C, dist, joint) {
     const gx = (height(px + 1, py) - height(px - 1, py)) / 2, gy = (height(px, py + 1) - height(px, py - 1)) / 2, k = 1 / Math.sqrt(gx * gx + gy * gy + 1);
     const nx = -gx * k, ny = -gy * k, light = Math.max(0, nx * L[0] + ny * L[1] + k * L[2]) / L[2], s = Math.max(0, nx * H[0] + ny * H[1] + k * H[2]) ** 60;
     const fx = px % C / C, fy = py % C / C, glow = (.72 + .62 * ((fx + fy) / 2) ** 1.6) * (.45 + .55 * light) - .25 * Math.exp(-Math.max(d, 0) / (7 * u));
-    const far = Math.max(0, -(nx * L[0] + ny * L[1])) * .9, shine = .55 * s + .5 * s ** 5 + .3 * Math.exp(-(((fx - .27) / .13) ** 2) - ((fy - .22) / .055) ** 2);
+    const far = Math.max(0, -(nx * L[0] + ny * L[1])) * .9, shine = .55 * s + .5 * s ** 5 + .3 * spot * Math.exp(-(((fx - .27) / .13) ** 2) - ((fy - .22) / .055) ** 2);
     for (let c = 0; c < 3; c++) out[i + c] = byte(col[c] * glow + pale[c] * far + shine);
     out[i + 3] = 255 * Math.min(1, d + .5);
   }
@@ -43,10 +43,10 @@ export function piece(cells, colour, C, lift = 0) {
   };
   return shaded(body(W * C, T * C, colour, u, C, dist, joint), colour, u, lift);
 }
-// A single bar or tile of any size with rounded corners. C: the side of a square of the board, which sets the scale of the light.
-export function slab(w, h, colour, C, { radius = 8 * C / 76, lift = 0 } = {}) {
+// A single bar or tile of any size with rounded corners. C: the side of a square of the board, which sets the scale of the light. spot: 0 without the patch of light, for a tile with text.
+export function slab(w, h, colour, C, { radius = 8 * C / 76, lift = 0, spot = 1 } = {}) {
   const u = C / 76, dist = (x, y) => { const p = Math.min(x, w - x), q = Math.min(y, h - y); return p < radius && q < radius ? radius - Math.hypot(radius - p, radius - q) : Math.min(p, q); };
-  return shaded(body(w, h, colour, u, Math.max(w, h), dist, () => 0), colour, u, lift);
+  return shaded(body(w, h, colour, u, Math.max(w, h), dist, () => 0, spot), colour, u, lift);
 }
 // The board: size × size hollow squares of side C inside a frame of width M. gap: the wall between squares, for a game that plays in the grooves.
 export function board(size, C, M, { gap = Math.max(2, Math.round(C / 26)), cell = '#e6eaee', ridge = '#fbfcfd', frame = '#28323d' } = {}) {

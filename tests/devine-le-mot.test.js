@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MOTS } from '../js/mots.js';
+import { MOTS } from '../devine-le-mot/js/mots.js';
 import { commencer, combien, corriger, devineurs, entrer, finTemps, gagnants, mot, nouvelle, passer, suivant, tirer, totaux, trouver, trouves, valable, valider } from '../devine-le-mot/js/regles.js';
 const mots = ['a', 'b', 'c', 'd'];
 test('the words are all different, and a word comes back only when the list is used up', () => {
