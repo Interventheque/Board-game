@@ -35,7 +35,7 @@ function screens({ token, die }) {
       'On compare le plus haut dé de chacun, puis le deuxième. <b>À égalité, le défenseur gagne.</b> Ici, chacun perd une armée.'],
     ['Attaquer plus vite', view(token, war.far, { [a]: [0, 12], [b]: [1, 3], [c]: [1, 2], [d]: [2, 1] }, { lit: [a], over: arrow(a, b) + arrow(b, c, 5) + arrow(c, d, 5) }),
       '<b>Jusqu’au bout</b> relance les dés jusqu’à la conquête. « Garder au moins » arrête l’attaque avant de vider votre province.',
-      `<b>Campagne</b> enchaîne plusieurs conquêtes : touchez les provinces dans l’ordre, puis lancez. À partir de <b>10 armées</b>, ${W.machines} attaque pour vous. Les dés restent les mêmes.`],
+      `Pour enchaîner plusieurs conquêtes, touchez les provinces l’une après l’autre, puis <b>Lancer la campagne</b>. À partir de <b>10 armées</b>, ${W.machines} attaque pour vous. Les dés restent les mêmes.`],
     ['3. La fortification et les cartes', view(token, move.box, move.armies, { lit: move.path, over: arrow(...move.path) }),
       'À la fin du tour, faites <b>un seul déplacement</b> entre deux de vos provinces reliées, pour protéger vos frontières.',
       'Votre première conquête du tour donne <b>une carte</b>. Échangez vos cartes contre des armées pendant les renforts. Plus vous attendez, plus elles rapportent.'],

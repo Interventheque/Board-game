@@ -166,7 +166,6 @@ dialog .start { width: 100%; min-height: 58px; margin-top: 16px; font-size: 22px
 @media (max-width: 700px) {
   .players { grid-template-columns: minmax(0, 1fr); gap: 10px; } .player { display: grid; grid-template-columns: 92px minmax(0, 1fr); } .stand { height: auto; border: 0; border-right: 2px solid var(--edge); }
   .stand i { top: 50%; bottom: auto; margin-top: -75px; } dialog .more button { flex: 1 1 40%; }
-  dialog .opts.sounds { grid-template-columns: minmax(0, 1fr); }
 }
 .seg { display: flex; }
 dialog .seg button { border-radius: 0; margin-left: -1.5px; font-size: 16px; padding: 6px 11px; }
@@ -176,11 +175,15 @@ dialog .seg button[aria-pressed=true] { background: var(--wine); color: #fff3d6;
 .hero h1 { background: var(--wine); color: var(--gold); border: 2px solid var(--gold); border-radius: 8px; font-size: 46px; letter-spacing: .12em; padding: 8px 18px 6px 24px; }
 dialog .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 dialog .opts button { text-align: left; font-weight: 500; font-size: 15px; line-height: 1.2; padding: 9px 12px; color: var(--ink); }
-/* Families of sounds: each has a small switch at its right. */
-dialog .sounds { margin-top: 10px; } dialog .sounds button { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-dialog .sounds button::after { content: ''; flex: none; box-sizing: border-box; width: 44px; height: 26px; border-radius: 13px; border: 1.5px solid #9b8a72; background: radial-gradient(circle at 11.5px 50%, #fffdf6 8.5px, #0000 9.2px) #a99a84; }
-.sounds button[aria-checked=true]::after { border-color: var(--wine); background: radial-gradient(circle at 29.5px 50%, #fffdf6 8.5px, #0000 9.2px) var(--wine); }
 .opts b { display: block; font-size: 17px; font-weight: 800; }
+/* The menu: pages at the top, one line for each thing, its switch or its choice at the right. The height stays the same from page to page. */
+.menu { display: flex; flex-direction: column; gap: 12px; min-height: min(560px, calc(92vh - 60px)); } dialog .menu h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin: 0; } .menu h2 small { font: 500 15px/1.2 "Alegreya Sans", sans-serif; letter-spacing: 0; text-transform: none; text-align: right; color: #6b5546; }
+.tabs { display: flex; gap: 6px; padding: 5px; border-radius: 10px; background: #0000001a; } dialog .tabs button { flex: 1 1 0; min-height: 44px; padding: 4px 6px; border-color: transparent; border-radius: 7px; background: none; color: var(--ink); font-size: 18px; } dialog .tabs button[aria-selected=true] { background: var(--wine); color: #fff3d6; }
+.lines { flex: 1; } .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 62px; padding: 8px 4px; border: 0; border-bottom: 1px solid #d3bd8c; text-align: left; font-size: 15px; line-height: 1.25; } .lines > :last-child { border-bottom: 0; }
+dialog .menu > .gold { position: sticky; bottom: 0; flex: none; box-shadow: 0 16px 0 12px var(--paper); } dialog button.line { border-radius: 0; background: none; color: var(--ink); font-weight: 500; } .line b { display: block; font-size: 18px; font-weight: 800; } .line .seg { flex: none; }
+button.line::after { content: '›'; flex: none; padding-right: 6px; color: var(--wine); font-size: 27px; line-height: 1; }
+button.line[role=switch]::after { content: ''; box-sizing: border-box; width: 50px; height: 30px; padding: 0; border-radius: 15px; border: 1.5px solid #9b8a72; background: radial-gradient(circle at 13.5px 50%, #fffdf6 10px, #0000 10.7px) #a99a84; } button.line[aria-checked=true]::after { border-color: var(--wine); background: radial-gradient(circle at 33.5px 50%, #fffdf6 10px, #0000 10.7px) var(--wine); }
+@media (max-width: 600px) { .line:has(.seg) { flex-wrap: wrap; gap: 8px; } dialog .menu h2 { display: block; } .menu h2 small { display: block; margin-top: 4px; text-align: left; } dialog .tabs button { font-size: 16px; } }
 dialog .opts button[aria-pressed=true] { background: var(--wine); color: #fff3d6; border-color: var(--wine); }
 .who { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
 .who li { display: flex; align-items: center; gap: 12px; }
