@@ -10,7 +10,7 @@ for kind in sys.argv[3:]:
         for i,n in enumerate(('wu','wei','shu','jin')): soft(f'{src}/{n}.png',680,680,0,17.6,43,9).resize((340,340),Image.LANCZOS).save(f'{dst}/chef-{i}.webp',quality=88,method=6)
         continue
     n,rows,w,h,cx,cz,span=N[kind]
-    for c in range(4):
+    for c in ([int(os.environ['CC'])] if 'CC' in os.environ else range(4)):
         S=Image.new('RGBA',(w*8,h*rows))
         for p in range(rows):
             for d in range(8): S.paste(soft(f'{src}/{kind}-{c}-{p}-{d}.png',w,h,cx,cz,span,{'sol':9,'catapulte':14}.get(kind,17)),(d*w,p*h))

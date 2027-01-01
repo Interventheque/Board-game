@@ -1,5 +1,5 @@
 # The rendered pictures into the sheets of the game: python3 sheets.py pictures ../../img sol bateau galere catapulte chefs parts
-import sys,numpy as np
+import sys,os,numpy as np
 from PIL import Image
 src,dst=sys.argv[1:3];N={'sol':('soldat',6,360,264,1.6,16.5,61.2),'bateau':('bateau',5,280,272,1,13.5,52),'galere':('galere',4,320,300,1,14,54),'catapulte':('catapulte',4,260,236,-1,13,46)}
 def soft(f,w,h,cx,cz,span,r): # the shadow stays near the foot and fades; the piece itself is untouched
@@ -15,7 +15,7 @@ for kind in sys.argv[3:]:
         for n in('pierre','roue','planche','bras','pot','flamme'): a=lift(Image.open(f'{src}/{n}.png'));a.resize((a.width//2,a.height//2),Image.LANCZOS).save(f'{dst}/{n}.webp',quality=88,method=6)
         continue
     n,rows,w,h,cx,cz,span=N[kind]
-    for c in range(4):
+    for c in ([int(os.environ['CC'])] if 'CC' in os.environ else range(4)):
         S=Image.new('RGBA',(w*8,h*rows))
         for p in range(rows):
             for d in range(8): S.paste(lift(soft(f'{src}/{kind}-{c}-{p}-{d}.png',w,h,cx,cz,span,{'sol':9,'catapulte':14}.get(kind,17))),(d*w,p*h))
