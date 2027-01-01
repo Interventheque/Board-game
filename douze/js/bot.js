@@ -16,7 +16,8 @@ function way(s, pile) {
 }
 // { from, pile } to play, { i, row } to end the turn, or { pass: true }
 export function botMove(s, level = 'normal') {
-  const p = me(s), piles = [0, 1, 2, 3], easy = level === 'easy', stock = { k: 'stock' };
+  const p = me(s), piles = [0, 1, 2, 3], easy = level === 'easy' && Math.random() < .6,   // the easy one looks ahead only now and then
+    stock = { k: 'stock' };
   // Does the next player's top card fit once this pile has one card more? Then better not help.
   const helps = pile => { const t = next(s).stock.at(-1); return t !== JOKER && needs(s, pile) + 1 === t; };
   const ready = piles.filter(i => can(s, stock, i)); if (ready.length) return { from: stock, pile: ready.find(i => !helps(i)) ?? ready[0] };

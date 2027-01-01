@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Banc</title><meta name="robots" content="noindex">
+<style>body{margin:0;background:#8d6a47;overflow:hidden;font:15px sans-serif}iframe{position:absolute;border:0;transform-origin:0 0;border-radius:22px;box-shadow:0 0 0 12px #0b0f13}#out{position:fixed;left:6px;bottom:4px;z-index:9;background:#fff;padding:3px 8px;max-width:96vw;white-space:pre-wrap}</style>
+<div id="out">…</div>
+<script>window.issues = []; window.trouble = t => { issues.push(t); out(); }; window.out = () => {};</script>
+<script type="module">
+import * as Relay from './banc-relay.js'; import * as R from './js/rules.js'; import { botMove } from './js/bot.js'; import { SIDES } from '../js/seats.js';
+const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), nap = ms => new Promise(r => setTimeout(r, ms));
+window.FAST = +q.get('fast') || 1; window.OFFLINE = q.has('offline');
+const n = +q.get('n') || 3, mode = q.get('mode') ?? 'phones', bots = +q.get('bots') || 0, [w, h] = (q.get('ipad') ?? '1194x834').split('x').map(Number), goal = +q.get('goal') || 20, moves = q.has('moves') ? +q.get('moves') : Infinity;
+// The server: the real code of server/relay.js, without the network.
+const all = [], p = { save() {}, seen: () => Date.now(), players: x => all.filter(s => s !== x && s.at && s.readyState === 1).map(ws => ({ ws, side: ws.at.side })) };
+window.room = () => ({ code: 'ABCDEFGH', ...Relay.create(p, 'ABCDEFGH') });
+window.connect = (ws, id) => { all.push(ws); ws.id = id; ws.serializeAttachment = a => { ws.at = a; }; ws.deserializeAttachment = () => ws.at; const out = { readyState: 1 }; const say = ws.send.bind(ws); ws.up = say; ws.send = function (t) { if (t === 'ping') return say(t); let m = JSON.parse(t); if (ws.down) { ws.got.push(m); return setTimeout(() => ws.onmessage?.({ data: t }), 15); } hear(ws, m); }; };
+window.hear = (ws, m) => { ws.down = true; for (const x of all) x.down = true; try { Relay.message(p, ws, m); } finally { for (const x of all) x.down = false; } };
+window.gone = ws => { const i = all.indexOf(ws); if (i >= 0) all.splice(i, 1); for (const x of all) x.down = true; Relay.presence(p); for (const x of all) x.down = false; };
+const frame = (id, src, x, y, w, h, k) => { const f = document.createElement('iframe'); f.id = id; f.width = w; f.height = h; f.style.cssText = `left:${x}px;top:${y}px;transform:scale(${k})`; f.src = src; document.body.append(f); return f; };
+localStorage.removeItem('douze-partie'); localStorage.removeItem('douze-salle');
+localStorage.setItem('douze-options', JSON.stringify({ seats: [0, 1, 2, 3].map(i => i >= n ? 'none' : i >= n - bots ? 'bot' : 'human'), names: ['Jay', 'Marie', 'Alex', 'Zoé'], goal, phones: mode === 'phones', first: +q.get('first') || 0, level: 'normal' }));
+const H = innerHeight - 40, k = Math.min(+q.get('k') || 1, (H - 24) / h, (innerWidth - (mode === 'phones' ? 480 : 24)) / w), ipad = frame('ipad', 'banc-page.html', 14, 14, w, h, k);
+let played = 0, note = ''; window.out = () => { $('out').textContent = `${note} · ${played} gestes · ${issues.length ? 'ERREURS\n' + issues.slice(0, 6).join('\n') : 'aucune erreur'}`; };
+const doc = f => f.contentDocument, until = async (f, what, ms = 15000) => { for (let t = 0; t < ms; t += 20) { let v; try { v = f(); } catch {} if (v) return v; await nap(20); } trouble(`attente : ${what}`); throw new Error(what); };
+const press = el => { if (!el) { trouble('bouton absent'); throw 0; } el.click(); };
+const state = () => JSON.parse(localStorage.getItem('douze-partie')), phones = {};
+async function go() {
+  await until(() => doc(ipad).querySelector('[data-do=new]'), 'menu'); await nap(400);
+  if (q.has('menu')) { note = 'menu'; return out(); }
+  press(doc(ipad).querySelector('[data-do=new]')); const s = await until(state, 'partie');
+  if (mode === 'phones' && s.phones) {
+    await until(() => doc(ipad).querySelectorAll('svg.qr').length === n - bots, 'codes'); if (q.has('codes')) { note = 'codes'; return out(); }
+    const keys = JSON.parse(localStorage.getItem('douze-salle')).keys; let i = 0;
+    for (const pl of s.players) if (!pl.bot) { const up = i % 2, slot = SIDES.indexOf(pl.side), X = 14 + w * k + 40; phones[slot] = frame(`tel${slot}`, `banc-page.html?tel=ABCDEFGH.${keys[slot]}`, up ? X + 8 : X, [14, 240, 690][i] ?? 14, up ? 390 : 844, up ? 844 : 390, up ? .5 : .49); i++; }
+    if (i > 3) phones[SIDES.indexOf(s.players[3].side)].style.left = `${14 + w * k + 250}px`, phones[SIDES.indexOf(s.players[3].side)].style.top = '240px';
+    await until(() => doc(ipad).getElementById('join').hidden, 'tous là');
+  } else if (mode === 'phones') trouble('pas de mode téléphones');
+  while (played < moves) {
+    await until(() => { const s = state(); return !s || !s.due && !s.fresh; }, 'pioche'); const s = state(); if (!s) break;
+    if (s.players[s.turn].bot) { await nap(30); continue; }
+    const pl = s.players[s.turn], m = botMove(s, 'normal'), d = doc(ipad);
+    if (m.pass) { press(await until(() => d.querySelector('[data-t=pass]'), 'passer')); await nap(50); continue; }
+    const from = m.from ?? { k: 'hand', i: m.i };
+    if (from.k === 'hand' && s.phones) {
+      const t = doc(phones[SIDES.indexOf(pl.side)]), b = await until(() => t.querySelector('.tel.on') && t.querySelectorAll('.hand button').length === pl.hand.length && [...t.querySelectorAll('.hand button')].every((b, i) => b.getAttribute('aria-label') === String(pl.hand[i] || 'Joker')) && t.querySelectorAll('.hand button')[from.i], `main de ${pl.name}`);
+      press(b); await until(() => t.querySelector('.hand .sel'), 'carte choisie'); await nap(40);
+    } else {
+      if (!s.phones && !d.querySelector('[data-t=hand]')) press(await until(() => d.querySelector('[data-t=see]') || d.querySelector('[data-t=hand]'), 'voir'));
+      await nap(20); if (d.querySelector('[data-t=see]')) press(d.querySelector('[data-t=see]'));
+      press(await until(() => d.querySelector(`[data-t=${from.k}][data-i="${from.i ?? 0}"]`), `carte ${JSON.stringify(from)}`));
+    }
+    await until(() => d.querySelector('.picked') || from.k === 'hand' && s.phones, 'choix'); if (played + .5 > moves - 1 && q.has('held')) break;
+    press(d.querySelector(m.from ? `[data-t=pile][data-i="${m.pile}"]` : `[data-t=row][data-i="${m.row}"]`)); played++;
+    await until(() => { const x = state(); return !x || x.n !== s.n; }, `coup ${JSON.stringify(m)}`); out();
+  }
+  // Each phone received its own hand only: what it got names its own player, never another.
+  let secrets = 0; for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (s.players.find(x => `tel${SIDES.indexOf(x.side)}` === ws.id).name !== m.m.name) trouble(`${ws.id} a reçu la main de ${m.m.name}`); }
+  await nap(900); note = `${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; out();
+}
+go().catch(e => { trouble(String(e)); });
+</script></html>

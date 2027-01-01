@@ -29,3 +29,21 @@ test('robots finish their games, no card is lost, and the normal one is the bett
   }
   assert.ok(won > games * .7, `${won}`); console.log('normal wins', won, 'of', games, '· turns per player', Math.round(turns / games / 2));
 });
+
+// The screen of the iPad: nothing covers anything else, in both directions, for every number of players.
+import { stage, places, middle, passing, LONG, DEEP, MINI, DEEPER } from '../douze/js/layout.js';
+const SCREENS = [[1194, 834], [834, 1194], [1024, 768], [768, 1024], [1366, 1024], [1024, 1366], [1180, 820], [1133, 744], [744, 1133]], PHONES = [[390, 844], [844, 390], [430, 932]];
+const box = ({ x, y }, w, h, name) => ({ name, l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 }), cardBox = (at, w, name, more = 0) => box(at, w, w * 1.4 + more, name);
+function clear(list, W, H, note) { list.forEach((a, i) => { assert.ok(a.l >= 0 && a.t >= 0 && a.r <= W && a.b <= H, `${note}: ${a.name} leaves the screen ${JSON.stringify([a, W, H])}`); for (const b of list.slice(i + 1)) assert.ok(a.r <= b.l + .01 || b.r <= a.l + .01 || a.b <= b.t + .01 || b.b <= a.t + .01, `${note}: ${a.name} on ${b.name}`); }); }
+test('with phones, the places, the piles and the menu never overlap', () => {
+  for (const [w, h] of SCREENS) for (const sides of [['bas', 'haut'], ['gauche', 'droite'], ['bas', 'gauche'], ['bas', 'gauche', 'droite'], ['bas', 'gauche', 'haut'], ['bas', 'gauche', 'haut', 'droite']]) for (let turn = -1; turn < sides.length; turn++) {
+    const { W, H } = stage(w, h), m = middle(W, H, sides), list = places(W, H, sides, turn).map((p, i) => Math.abs(p.angle) === 90 ? box(p, DEEP * p.scale, LONG * p.scale, sides[i]) : box(p, LONG * p.scale, DEEP * p.scale, sides[i]));
+    assert.ok(m.w >= 105, `${w}x${h} ${sides}: ${m.w}`); clear([...list, cardBox(m.deck, m.w, 'deck'), ...m.piles.map((p, i) => cardBox(p, m.w, `pile ${i}`))], W, H, `${w}x${h} ${sides} ${turn}`);
+  }
+});
+test('without phones, neither', () => {
+  for (const [w, h] of [...SCREENS, ...PHONES]) for (const others of [1, 2, 3]) {
+    const { W, H } = stage(w, h), l = passing(W, H, others), own = l.own.w;
+    clear([...l.minis.map((m, i) => box(m, MINI[0] * m.scale, MINI[1] * m.scale, `mini ${i}`)), cardBox(l.piles.deck, l.piles.w, 'deck'), ...l.piles.piles.map((p, i) => cardBox(p, l.piles.w, `pile ${i}`)), box(l.who, l.wide ? l.who.w : l.who.w - 250, l.who.h, 'who'), cardBox(l.own.stock, own + 10, 'stock'), ...l.own.rows.map((p, i) => cardBox(p, own, `row ${i}`, 2 * DEEPER)), ...l.hand.at(5).map((p, i) => cardBox(p, l.hand.w, `hand ${i}`)), ...l.tools.map((p, i) => box(p, 52, 52, `tool ${i}`))], W, H, `${w}x${h} ${others}`);
+  }
+});
