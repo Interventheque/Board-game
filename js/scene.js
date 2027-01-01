@@ -21,7 +21,7 @@ function add(layer, tag, attrs, inner = '') {
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
   n.innerHTML = inner; document.getElementById(layer).append(n); return n;
 }
-// The pieces: sheets made by tools/figurines.py, one per player, so that the light always
+// The pieces: sheets made by tools/rome and tools/dynastie, one per player, so that the light always
 // comes from the same side. Eight columns, one for each direction, counted from the east
 // against the clock; one row for each pose. Each piece stands on the point (0, 0).
 const file = name => new URL(`../img/${name}.webp`, import.meta.url).href, sheet = (kind, side) => new URL(`../${W.folder}${kind}-${side}.webp`, import.meta.url).href;
