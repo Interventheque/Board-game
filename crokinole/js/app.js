@@ -51,8 +51,7 @@ const attendre = ms => anime(ms, () => {});
 function vivre() { if (!boucle) { avant = performance.now(); boucle = requestAnimationFrame(tourner); } }
 function tourner(t) {
   const dt = Math.min(50, Math.max(0, t - avant)); avant = t;
-  if (phase === 'roule') { reste += dt / 1000; while (reste >= DT) { reste -= DT; if (!pas(scene, raconter)) { reste = 0; phase = 'verdict'; verdict(); break; } }
-    son.frotter(phase === 'roule' ? Math.hypot(...scene.map(p => p.bouge && p.etat === 'jeu' ? Math.hypot(p.vx, p.vy) : 0)) : 0); }
+  if (phase === 'roule') { reste += dt / 1000; while (reste >= DT) { reste -= DT; if (!pas(scene, raconter)) { reste = 0; phase = 'verdict'; verdict(); break; } } }
   if (phase === 'robot' && robot && !fen.open) { const fin = performance.now() + 4; while (robot && performance.now() < fin) { const r = robot.next(); if (r.done) { robot = null; lancerRobot(r.value); } } }
   for (const a of [...anims]) { a.t += dt; if (a.t < 0) continue; a.f(Math.min(1, a.t / a.duree)); if (a.t >= a.duree) { anims.delete(a); a.fin(); } }
   image(); boucle = phase === 'roule' || phase === 'robot' && robot && !fen.open || anims.size || geste ? requestAnimationFrame(tourner) : 0;
@@ -83,7 +82,7 @@ async function lancerRobot(coup) {
   if (ok()) partir(coup);
 }
 function partir(coup) {
-  const p = lancer(camp(s.tour), coup); p.x = rond.x; p.y = rond.y; p.a = rond.a; p.w = (Math.random() - .5) * 4; scene = [p, ...s.jetons.map(q => ({ ...q }))]; rond = null; geste = null; reste = 0; phase = 'roule'; message = '';
+  const p = lancer(camp(s.tour), coup); p.x = rond.x; p.y = rond.y; p.a = rond.a; p.w = (Math.random() - .5) * 4; scene = [p, ...s.jetons.map(q => ({ ...q }))]; rond = null; geste = null; reste = 0; phase = 'roule'; message = ''; son.choc('depart', coup.v);
   if (!gens[s.tour].robot && voeu.lances < 4) voeu.lances++; ecran(); vivre();
 }
 async function verdict() {
@@ -171,7 +170,7 @@ function debut() {
     noter(); if (d.do === 'reprendre') return reprendre(); if (d.do === 'regles') return regles(debut); if (d.do === 'jouer') return commencer(); choisi(d); debut();
   }, false);
 }
-function table0() { partie++; son.frotter(0); anims.clear(); textes.length = 0; message = ''; robot = null; geste = null; }
+function table0() { partie++; anims.clear(); textes.length = 0; message = ''; robot = null; geste = null; }
 function commencer(premier = Math.floor(Math.random() * 2)) { gens = (voeu.mode === '4' ? [0, 1, 2, 3] : [0, 1]).map(i => ({ nom: voeu.noms[i], ...(voeu.mode === 'robot' && i === 1 ? { nom: '', robot: true, niveau: voeu.niveau } : {}) })); s = nouvelle({ joueurs: gens.length, but: voeu.but, premier }); table0(); fermer(); debutTour(); ranger(); }
 // La partie gardée reprend au début du coup. Si le tour était déjà lancé derrière la fenêtre, il continue.
 function reprendre() { fermer(); if (phase === 'fini') { table0(); ranger(); if (s.fini) compte(); else debutTour(); } }
