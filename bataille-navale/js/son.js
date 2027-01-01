@@ -1,13 +1,14 @@
 // Les bruits : de vrais enregistrements mixés (../sons, faits par tools/bataille-navale/sons.py), et les vagues de Conquête, fabriquées ici.
 // Le navigateur ne permet le son qu'après un premier toucher ; les fichiers se préparent à ce moment-là.
+import { gain, level, touched } from '../../js/volume.js';
 const FICHIERS = ['canon', 'missile', 'explosion0', 'explosion1', 'naufrage', 'plouf'], pistes = {};
-let c = null, sortie = null, actif = true, bruit = null, tour = 0;
-export const regler = v => { actif = v; if (sortie) sortie.gain.value = v ? 1 : 0; };
+let c = null, sortie = null, actif = 50, bruit = null, tour = 0;
+export const regler = v => { actif = level(v, 50); if (sortie) sortie.gain.value = gain(actif); if (actif && touched()) eveiller(); };
 function eveiller() {
   const A = window.AudioContext || window.webkitAudioContext; if (!actif || !A) return;
   if (!c) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}   // la musique de l'iPad continue
-    c = new A(); sortie = c.createGain(); const limite = c.createDynamicsCompressor(); limite.threshold.value = -10; limite.ratio.value = 6; limite.attack.value = .002; sortie.connect(limite); limite.connect(c.destination);
+    c = new A(); sortie = c.createGain(); sortie.gain.value = gain(actif); const limite = c.createDynamicsCompressor(); limite.threshold.value = -10; limite.ratio.value = 6; limite.attack.value = .002; sortie.connect(limite); limite.connect(c.destination);
     bruit = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     for (const n of FICHIERS) fetch(`sons/${n}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((ok, non) => c.decodeAudioData(b, ok, non))).then(b => { pistes[n] = b; }).catch(() => {});
   }

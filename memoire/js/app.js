@@ -1,6 +1,7 @@
 // L'écran de Mémoire : de 1 à 4 joueurs autour d'une seule tablette. Le contour de l'écran a la couleur de celui qui joue.
 import { TAILLES, finie, gagnants, nouvelle, paire, peut, suite, tourner, valable } from './regles.js';
 import { carte as bruit, glisser, melanger as bruitPaquet, regler } from './son.js';
+import { STEPS, level } from '../../js/volume.js';
 import * as offline from '../../js/offline.js';
 import { BUTTON as PLEIN } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), table = $('table'), barre = $('joueurs'), fen = $('fenetre'), CLE = 'memoire';
@@ -11,7 +12,7 @@ const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) ?? {}; }
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ voeu, records, partie: s && { s, noms, premier } })); } catch { /* navigation privée */ } };
 
 const ancien = lire();
-let voeu = { joueurs: 2, cartes: 24, noms: ['', '', '', ''], son: true, ...ancien.voeu }, records = ancien.records ?? {}; regler(voeu.son);
+let voeu = { joueurs: 2, cartes: 24, noms: ['', '', '', ''], son: 100, ...ancien.voeu }, records = ancien.records ?? {}; voeu.son = level(voeu.son); regler(voeu.son);
 let s = null, noms = ['', ''], premier = 0, occupe = false, tour = 0, cote = 0;   // tour : change à chaque nouvelle partie, pour arrêter les animations de l'ancienne
 if (valable(ancien.partie?.s)) { ({ s, noms, premier } = ancien.partie); s = s.ouvertes.length === 2 ? suite(s) : s; if (finie(s)) s = null; }
 const nom = j => noms[j] || NOMS[j], seul = () => s.points.length === 1;
@@ -85,8 +86,8 @@ $('jeu').addEventListener('touchmove', e => e.preventDefault(), { passive: false
 // ---- Les fenêtres
 function ouvrir(html, agir, fermable = true) { fen.innerHTML = html; fen.dataset.fermable = fermable ? 'oui' : ''; fen.onclick = e => { const b = e.target.closest('[data-do]'); if (b) agir(b.dataset); }; if (!fen.open) fen.showModal(); fen.scrollTop = 0; }
 fen.addEventListener('cancel', e => { e.preventDefault(); if (fen.dataset.fermable) fen.close(); });
-const seg = (cle, liste) => `<div class="seg" role="group">${liste.map(([v, t]) => `<button data-do="choix" data-cle="${cle}" data-v="${v}" aria-pressed="${voeu[cle] === v}">${t}</button>`).join('')}</div>`, BRUIT = () => seg('son', [[true, 'Avec les sons'], [false, 'Sans les sons']]);
-const choix = d => { voeu[d.cle] = d.cle === 'son' ? d.v === 'true' : +d.v; regler(voeu.son); garder(); };
+const seg = (cle, liste) => `<div class="seg" role="group">${liste.map(([v, t]) => `<button data-do="choix" data-cle="${cle}" data-v="${v}" aria-pressed="${voeu[cle] === v}">${t}</button>`).join('')}</div>`, BRUIT = () => `<div class="volume"><b>Sons</b>${seg('son', STEPS.map(v => [v, `${v} %`]))}</div>`;
+const choix = d => { voeu[d.cle] = +d.v; if (d.cle === 'son') { regler(voeu.son); glisser(); } garder(); };
 let fausse = !s;   // derrière la première fenêtre, des cartes qu'on ne joue pas
 function debut() {
   const reprise = !fausse && !finie(s) && s.essais + s.ouvertes.length > 0;

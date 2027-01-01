@@ -43,3 +43,4 @@ dialog > * + * { margin-top: 14px; } dialog p, dialog li { font-weight: 500; fon
 .bilan { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .bilan div { border-radius: 14px; padding: 12px; text-align: center; background: var(--s); } .bilan b { display: block; font-size: 46px; line-height: 1.1; } .bilan small { font-size: 17px; font-weight: 500; }
 @media (max-width: 480px) { dialog { padding: 14px; } dialog button { font-size: 17px; padding: 8px; } }
 @media (prefers-reduced-motion: reduce) { #guide, #fleche svg { animation: none; } .espace { transition: none; } }
+@media (max-width: 480px) { .rang [data-v] { padding-inline: 2px; font-size: 16px; } }

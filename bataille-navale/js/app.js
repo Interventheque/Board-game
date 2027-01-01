@@ -4,6 +4,7 @@ import { N, NAVIRES, NOMS, cases, coule, libre, melanger, nouvelle, permis, proc
 import { viser } from './robot.js';
 import { effets } from './effets.js';
 import * as son from './son.js';
+import { STEPS, level } from '../../js/volume.js';
 import * as offline from '../../js/offline.js';
 import { ICON } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), jeu = $('jeu'), fen = $('fenetre'), CLE = 'bataille-navale', COULEURS = ['var(--rouge)', 'var(--bleu)'];
@@ -14,11 +15,11 @@ const trait = d => `<svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><p
 const MELANGER = trait('M3 7h3.500c2 0 3.200 1 4.300 2.700l2.400 4.600c1.100 1.700 2.300 2.700 4.300 2.700H21M3 17h3.500c2 0 3.200-1 4.300-2.700M13.200 9.700C14.300 8 15.500 7 17.500 7H21M18 4l3 3-3 3M18 14l3 3-3 3');
 
 const ancien = lire();
-let voeu = { robot: false, niveau: 'normal', son: true, noms: ['', ''], ...ancien.voeu };
+let voeu = { robot: false, niveau: 'normal', son: 50, noms: ['', ''], ...ancien.voeu };
 let s = ancien.partie?.s ?? null, gens = ancien.partie?.gens ?? [];
 // ecran : '', 'placer', 'passer' ou 'combat'. manche change à chaque partie : un tir commencé avant ne continue pas après.
 let ecran = '', manche = 0, qui = 0, flottes = [], premier = Math.floor(Math.random() * 2), u = 40, fx = null, occupe = false, minuterie = 0;
-son.regler(voeu.son);
+voeu.son = level(voeu.son, 50); son.regler(voeu.son);
 const nom = i => gens[i]?.robot ? 'Robot' : gens[i]?.nom || ['Rouge', 'Bleu'][i];
 const humain = () => s && s.gagnant === null && !gens[s.tour].robot, seul = () => gens.some(g => g.robot);
 const dire = t => { $('annonce').textContent = t; };
@@ -154,8 +155,8 @@ const regles = retour => ouvrir(`<h2>Règles</h2><p>Coule les cinq navires de l�
   <li>Un rond blanc : à l’eau. Un feu : touché.</li>
   <li>Quand toutes les cases d’un navire sont touchées, il coule et tout le monde le voit.</li></ul>
   <p>${Object.entries(NOMS).map(([n, t]) => `${t}, ${NAVIRES[n]} cases`).join('. ')}.</p><button class="gros blanc" data-do="ok">Compris</button>`, retour);
-const menu = () => ouvrir(`<h2>Menu</h2><button class="gros blanc" data-do="fermer">Continuer</button><div class="rang"><button data-do="debut">Nouvelle partie</button><button data-do="son">Son : ${voeu.son ? 'oui' : 'non'}</button></div><div class="rang"><button data-do="regles">Règles</button>${RETOUR}</div>`, d => {
-  if (d.do === 'son') { voeu.son = !voeu.son; son.regler(voeu.son); garder(); return menu(); }
+const menu = () => ouvrir(`<h2>Menu</h2><button class="gros blanc" data-do="fermer">Continuer</button><div class="rang"><button data-do="debut">Nouvelle partie</button></div><p class="etiq">Sons</p><div class="rang" role="group" aria-label="Volume des sons">${STEPS.map(v => `<button data-do="son" data-v="${v}" aria-pressed="${voeu.son === v}">${v} %</button>`).join('')}</div><div class="rang"><button data-do="regles">Règles</button>${RETOUR}</div>`, d => {
+  if (d.do === 'son') { voeu.son = +d.v; son.regler(voeu.son); son.jouer('canon'); garder(); return menu(); }
   if (d.do === 'debut') debut(); else if (d.do === 'regles') regles(menu); else fermer(); });
 function finir() { const t = s.tirs[1 - s.gagnant], but = s.flottes[1 - s.gagnant].flatMap(cases).length;
   ouvrir(`<h2>${gens[s.gagnant].robot ? 'Le robot' : esc(nom(s.gagnant))} gagne !</h2><p>Toute la flotte est coulée en ${t.length} tirs, dont ${but} au but.</p><button class="gros blanc" data-do="encore">Rejouer</button><div class="rang"><button data-do="debut">Changer la partie</button><button data-do="voir">Voir la mer</button></div>`, d => d.do === 'encore' ? commencer() : d.do === 'debut' ? debut() : fermer()); }

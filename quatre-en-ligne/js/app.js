@@ -4,6 +4,7 @@ import { H, L, jouer, nouvelle, rangee, rejouer, reculer } from './regles.js';
 import { choisir } from './robot.js';
 import { COULEURS, grille, jeton, mesures } from './dessin.js';
 import { regler, toc, victoire } from './son.js';
+import { STEPS, level } from '../../js/volume.js';
 import * as offline from '../../js/offline.js';
 import { BUTTON as PLEIN } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), jeu = $('jeu'), plateau = $('plateau'), jetons = $('jetons'), fen = $('fenetre'), CLE = 'quatre-en-ligne', NS = 'http://www.w3.org/2000/svg';
@@ -13,7 +14,7 @@ const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ voeu, pa
 
 const ancien = lire();
 // place : 'cote' (du même côté, tout est à l'endroit) ou 'face' (face à face, la grille se voit de côté, pareil pour les deux).
-let voeu = { robot: false, niveau: 'normal', place: 'cote', noms: ['', ''], son: true, ...ancien.voeu }; regler(voeu.son);
+let voeu = { robot: false, niveau: 'normal', place: 'cote', noms: ['', ''], son: 100, ...ancien.voeu }; voeu.son = level(voeu.son); regler(voeu.son);
 let gens = [], points = [0, 0], s = null, m = null, k = 1, angle = 0, tenu = null, occupe = false, tour = 0, minuterie = 0;   // k : pixels de l'écran par pixel css
 try { if (ancien.partie) { s = rejouer(ancien.partie.premier, ancien.partie.coups); ({ gens, points } = ancien.partie); } } catch { s = null; }
 const nom = i => gens[i].robot ? 'Robot' : gens[i].nom || ['Rouge', 'Bleu'][i], humain = () => s && s.gagnant === null && !occupe && !gens[s.tour].robot, face = () => voeu.place === 'face' && !voeu.robot;
@@ -109,8 +110,8 @@ jeu.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 // ---- Les fenêtres
 function ouvrir(html, agir, fermable = true) { clearTimeout(minuterie); lacher(); fen.innerHTML = html; fen.dataset.fermable = fermable ? 'oui' : ''; fen.onclick = e => { const b = e.target.closest('[data-do]'); if (b) agir(b.dataset); }; if (!fen.open) fen.showModal(); fen.scrollTop = 0; }
 const fermer = () => { fen.close(); dessiner(); robot(); }; fen.addEventListener('cancel', e => { e.preventDefault(); if (fen.dataset.fermable) fermer(); });
-const seg = (cle, liste) => `<div class="seg" role="group">${liste.map(([v, t]) => `<button data-do="choix" data-cle="${cle}" data-v="${v}" aria-pressed="${String(voeu[cle]) === v}">${t}</button>`).join('')}</div>`, BRUIT = () => seg('son', [['true', 'Avec les sons'], ['false', 'Sans les sons']]);
-const choix = d => { voeu[d.cle] = ['true', 'false'].includes(d.v) ? d.v === 'true' : d.v; regler(voeu.son); garder(); };
+const seg = (cle, liste) => `<div class="seg" role="group">${liste.map(([v, t]) => `<button data-do="choix" data-cle="${cle}" data-v="${v}" aria-pressed="${String(voeu[cle]) === v}">${t}</button>`).join('')}</div>`, BRUIT = () => `<div class="volume"><b>Sons</b>${seg('son', STEPS.map(v => [String(v), `${v} %`]))}</div>`;
+const choix = d => { voeu[d.cle] = d.cle === 'son' ? +d.v : ['true', 'false'].includes(d.v) ? d.v === 'true' : d.v; if (d.cle === 'son') { regler(voeu.son); toc(); } garder(); };
 function debut() {
   const reprise = s && s.gagnant === null && s.coups.length > 0;
   ouvrir(`<h2>4 en ligne</h2><div class="stack">${reprise ? '<button class="go" data-do="reprendre">Reprendre la partie</button>' : ''}

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 const ICI = new URL('../trains/', import.meta.url), hache = b => createHash('sha256').update(b).digest('hex').slice(0, 16);
 export function bloc() {
   const noms = readdirSync(ICI, { recursive: true, withFileTypes: true }).filter(x => x.isFile()).map(x => `${x.parentPath ?? x.path}/${x.name}`.replaceAll('\\', '/').split('/trains/').at(-1).replace(/^\/+/, '').replace('//', '/'))
-    .filter(f => f !== 'sw.js' && !f.startsWith('server/') && !f.endsWith('.txt') && !f.split('/').some(x => x.startsWith('.'))).concat('../js/fullscreen.js', '../js/qr.js', '../js/music.js').sort();
+    .filter(f => f !== 'sw.js' && !f.startsWith('server/') && !f.endsWith('.txt') && !f.split('/').some(x => x.startsWith('.'))).concat('../js/fullscreen.js', '../js/qr.js', '../js/music.js', '../js/volume.js').sort();
   const liste = Object.fromEntries(noms.map(f => [f === 'index.html' ? './' : f, hache(readFileSync(new URL(f, ICI)))]));
   return `/* liste */\nconst FICHIERS = ${JSON.stringify(liste, null, 1)};\nconst VERSION = '${hache(JSON.stringify(liste))}';\n/* fin */`;
 }

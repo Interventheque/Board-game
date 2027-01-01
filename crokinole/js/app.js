@@ -4,6 +4,7 @@ import { PAR_JOUEUR, adversaires, apres, camp, compter, nouvelle, points, suivan
 import { lancer, reflechir } from './robot.js';
 import { lacher, saisir, suivre } from './geste.js';
 import * as son from './son.js';
+import { STEPS, level } from '../../js/volume.js';
 import * as offline from '../../js/offline.js';
 import { ICON } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), fen = $('fenetre'), table = $('table'), toile = $('jetons'), ctx = toile.getContext('2d'), CLE = 'crokinole';
@@ -14,9 +15,9 @@ const garder = () => { try { localStorage.setItem(CLE, JSON.stringify({ voeu, pa
 
 const ancien = lire();
 // mode : '2', '4' (deux équipes) ou 'robot'. place : 'face' (chacun de son bord) ou 'cote' (tous du même bord).
-let voeu = { mode: '2', niveau: 'normal', place: 'face', but: 50, force: 1, sons: true, lances: 0, noms: ['', '', '', ''], ...ancien.voeu };
+let voeu = { mode: '2', niveau: 'normal', place: 'face', but: 50, force: 1, sons: 100, lances: 0, noms: ['', '', '', ''], ...ancien.voeu };
 let s = ancien.partie?.s ?? null, gens = ancien.partie?.gens ?? [];
-son.regler(voeu.sons);
+voeu.sons = level(voeu.sons); son.regler(voeu.sons);
 // phase : 'pret' (on attend le doigt), 'robot', 'roule', 'verdict', 'compte', 'fini'.
 let phase = 'fini', rond = null, scene = [], geste = null, robot = null, message = '', angle = 0, k = 1, dpr = 1;
 const contreRobot = () => gens.some(g => g.robot), face = () => voeu.place === 'face' && !contreRobot();
@@ -158,7 +159,7 @@ const fermer = () => { fen.close(); vivre(); };
 fen.addEventListener('cancel', e => { e.preventDefault(); if (fen.dataset.fermable) fermer(); });
 const noter = () => fen.querySelectorAll('input').forEach(i => { voeu.noms[i.dataset.qui] = i.value.trim(); });
 const choix = (cle, liste) => `<div class="rang">${liste.map(([v, t]) => `<button data-do="choix" data-cle="${cle}" data-v="${v}" aria-pressed="${String(voeu[cle]) === String(v)}">${t}</button>`).join('')}</div>`;
-const choisi = d => { voeu[d.cle] = ['but', 'force'].includes(d.cle) ? +d.v : d.cle === 'sons' ? d.v === 'true' : d.v; son.regler(voeu.sons); garder(); };
+const choisi = d => { voeu[d.cle] = ['but', 'force', 'sons'].includes(d.cle) ? +d.v : d.v; if (d.cle === 'sons') { son.regler(voeu.sons); son.choc('clac', 1000); } garder(); };
 function debut() {
   const reprise = s && s.gagnant === null, places = voeu.mode === '4' ? [0, 1, 2, 3] : voeu.mode === '2' ? [0, 1] : [0];
   ouvrir(`<h2>Crokinole</h2>${reprise ? '<button class="gros" data-do="reprendre">Reprendre la partie</button>' : ''}
@@ -183,7 +184,7 @@ const regles = retour => ouvrir(`<h2>Règles</h2><p>Lance tes jetons vers le cen
   <li>Un jeton qui touche la ligne du bord est retiré.</li>
   <li>La personne qui a le plus de points gagne la différence. L’autre commence la manche suivante.</li>
   <li>Chacun a ${PAR_JOUEUR[2]} jetons. À quatre, on joue en deux équipes, avec ${PAR_JOUEUR[4]} jetons chacun.</li></ul><button class="gros" data-do="ok">Compris</button>`, retour);
-const menu = () => ouvrir(`<h2>Menu</h2><button class="gros" data-do="fermer">Continuer</button><p class="etiq">Force des lancers</p>${choix('force', [[.8, 'Douce'], [1, 'Normale'], [1.25, 'Forte']])}<p class="etiq">Sons</p>${choix('sons', [[true, 'Avec'], [false, 'Sans']])}<button data-do="debut" style="width:100%">Nouvelle partie</button><div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">← Jeux de société</a></div>`, d => { if (d.do === 'debut') return debut(); if (d.do === 'regles') return regles(menu); if (d.do === 'choix') { choisi(d); return menu(); } fermer(); });
+const menu = () => ouvrir(`<h2>Menu</h2><button class="gros" data-do="fermer">Continuer</button><p class="etiq">Force des lancers</p>${choix('force', [[.8, 'Douce'], [1, 'Normale'], [1.25, 'Forte']])}<p class="etiq">Sons</p>${choix('sons', STEPS.map(v => [v, `${v} %`]))}<button data-do="debut" style="width:100%">Nouvelle partie</button><div class="rang"><button data-do="regles">Règles</button><a class="lien" href="../">← Jeux de société</a></div>`, d => { if (d.do === 'debut') return debut(); if (d.do === 'regles') return regles(menu); if (d.do === 'choix') { choisi(d); return menu(); } fermer(); });
 let dernier = null;
 function bilan(r) {
   dernier = r; const g = r.ecart > 0 ? 0 : 1, fin = s.gagnant !== null;
