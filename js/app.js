@@ -28,7 +28,7 @@ const name = p => PROVINCES[p].name;
 // A campaign: start, path (provinces to take, in order), leave (armies left behind in each), floor (stop with fewer), running, stopping.
 let plan = null, planTimer = 0;
 let held = null, lookAt = null;   // who held each region at the last drawing; region being looked at
-let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = ['Rouge', 'Bleu', 'Blanc'];
+let s = null, hidden = new Set(), wish = { map: 'rome', cards: 'soldiers', sides: G.CLASSIC, levels: ['normal', 'normal', 'normal'] }, typed = ['', '', ''], names = [...MAPS.rome.plain];
 let stats = blank();   // counts for the victory screen
 let botTimer = 0, fast = false, news = [];   // news: conquests since each player's last turn, see news.js
 let calm = 0;   // until then the main button ignores a second tap: the step has just changed
@@ -73,7 +73,7 @@ function stopScene() { opening = ''; duel = heard = ruled = defendNow = null; fe
 // ---------- playing a move
 function save(state = s) { if (net) return; try { localStorage.setItem(SAVE, JSON.stringify({ s: state, names, news, stats })); } catch {} }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.names[2] ??= 'Blanc'; d.s.map = mapId(d.s.map); return d; } } catch {}
+  try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d?.s?.version === 1 && d.s.phase !== 'over') { d.s.map = mapId(d.s.map); d.names = MAPS[d.s.map].plain.map((name, i) => !d.names[i] || d.names[i] === ['Rouge', 'Bleu', 'Blanc'][i] ? name : d.names[i]); return d; } } catch {}
   return null;
 }
 function move(action) {
@@ -1080,7 +1080,7 @@ function showStart() {
     return `<div class="player side${side}"><div class="stand"><i></i></div><div class="who">${
       kind === 'human' ? `<input type="text" data-name="${side}" maxlength="12" placeholder="${PLAIN[side]}" aria-label="Nom du joueur ${COLOURS[side]}" value="${esc(typed[side])}">` : `<b>${kind === 'bot' ? ROBOTS[side] : 'Neutres'}</b>`}${
       seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
-      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : `Camp ${PLAIN[side].toLowerCase()}` : 'Ne font que se défendre'}</span>`}</div></div>`;
+      kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : `Camp ${COLOURS[side]}` : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
   const north = (id, title, text) => `<button data-north="${id}" aria-pressed="${wish.map === id}"><b>${title}</b><span>${text}</span></button>`;
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];

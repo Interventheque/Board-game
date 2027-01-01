@@ -183,3 +183,8 @@ test('a room plays on the map it was made for, and an older room is Roman', () =
   const old = R.createRoom('ABCDEFGH', { third: 'bot', map: '__proto__' }); assert.equal(old.map, 'rome'); delete old.map;
   R.join(old, 'A'); R.join(old, 'B'); R.start(old, rng); assert.equal(old.state.map, 'rome'); assert.equal(R.snapshot(old, 0).map, 'rome');
 });
+
+test('on the Roman map, a player without a name is called after the leader of the side', () => {
+  const room = R.createRoom('ABCDEFGH', { third: 'human' }); R.join(room, ''); R.join(room, 'Jay'); R.join(room, ' ');
+  assert.deepEqual(room.seats.map(x => x.name), ['César', 'Jay', 'Crassus']);
+});
