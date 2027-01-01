@@ -47,7 +47,11 @@ test('téléphone : les trajets restent cachés pendant toute la partie, sauf le
       } else if (a.type === 'offre') { tel.action({ a: 'offre' }); T.secret('avant les 3 trajets'); tel.action({ a: 'offreOui' }); } else tel.action({ a: 'passer' });
       if (n % 5 === 0 && salle.etat.phase === 'jeu' && !salle.etat.J[0].offre.length) { T.tenir('main'); for (const t of salle.etat.J[0].t) assert.ok(T.ecran().includes(nom(t))); for (const f of [F.pointerup, F.pointercancel, F.touchend, F.blur, F.pagehide, D.visibilitychange]) { f(); T.secret('recaché'); T.tenir('main'); } F.pointerup(); T.tenir('trajets'); tel.recevoir({ t: 'presents', seats: S.places(salle).map((x, k) => ({ ...x, relais: k ? null : x.relais })) }); F.pointerup(); }
     }
-    assert.ok(fini); assert.match(T.ecran(), /Vos trajets secrets/); tel.detruire();
+    // Le gagnant attend que l'iPad ait fini de compter, aussi après une reconnexion.
+    const cache = () => { assert.match(T.ecran(), /On compte les points/); assert.ok(!/gagne\b|Victoire|class="rangs"|data-a="forcer"/.test(T.ecran())); };
+    assert.ok(fini); cache(); tel.recevoir(structuredClone(S.instantane(salle, 0))); cache();
+    tel.recevoir({ t: 'presents', seats: S.places(salle), table: false }); assert.match(T.ecran(), /data-a="forcer"/); tel.recevoir({ t: 'presents', seats: S.places(salle), table: true }); cache();
+    tel.recevoir({ t: 'devoile' }); assert.match(T.ecran(), /Vos trajets secrets/); assert.match(T.ecran(), /class="rangs"/); tel.detruire();
   }
   assert.deepEqual([...vus].sort(), ['deuxième', 'indice', 'locomotive']);
 });

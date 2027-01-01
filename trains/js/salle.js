@@ -50,12 +50,12 @@ export function asseoir(salle, cotes) {
 }
 
 const moi = side => side === TABLE ? -1 : side;
-export const instantane = (salle, side) => ({ t: 'etat', jeu: 'trains', code: salle.code, side, table: true, seats: places(salle), cotes: salle.cotes, seq: salle.seq, recents: salle.recents?.[side] ?? [], state: salle.etat && G.vue(salle.etat, moi(side)) });
+export const instantane = (salle, side) => ({ t: 'etat', jeu: 'trains', code: salle.code, side, table: true, seats: places(salle), cotes: salle.cotes, seq: salle.seq, recents: salle.recents?.[side] ?? [], devoile: !!salle.devoile, state: salle.etat && G.vue(salle.etat, moi(side)) });
 export const etapePour = (e, side) => ({ seq: e.seq, par: e.par, robot: e.robot, ev: G.evenements(e.ev, moi(side)), recents: e.recents?.[side] ?? [], state: G.vue(e.etat, moi(side)) });
 
 export const finie = salle => salle.etat?.phase === 'fin';
 export function commencer(salle, r = random) {
-  salle.etat = G.nouvelle(salle.places.length, r, G.DUREES[salle.duree]?.w); salle.seq++; salle.recents = salle.places.map(() => []);
+  salle.etat = G.nouvelle(salle.places.length, r, G.DUREES[salle.duree]?.w); salle.seq++; salle.devoile = false; salle.recents = salle.places.map(() => []);
   for (const p of salle.places) p.relais = null;
   return avancer(salle, r);
 }

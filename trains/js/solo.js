@@ -66,6 +66,7 @@ class Panneau extends Telephone {
   get liaison() { return this.solo.liaison; }
   get v() { return this.solo?.v; } set v(_) {}
   get places() { return this.solo?.places ?? []; } set places(_) {}
+  get revele() { return this.solo.montree; }
   get occupe() { const s = this.solo; return s.occupe || s.file.length > 0; }
   raz() { this.voie = this.carte = null; this.trajets = false; this.garde = new Set(); }
   dire(t) { this.solo.dire(t); }
@@ -85,13 +86,13 @@ class Panneau extends Telephone {
   compteurs() { return ''; }
   main() { return ''; }
   dessiner() {
-    const s = this.solo, v = this.v, faits = Object.fromEntries(resumer(s.recents).map(x => [x.j, x.texte])); if (!v || !this.e_bande) return; const J = this.j, mien = this.aMoi || v.phase === 'choix';
+    const s = this.solo, v = this.v, faits = Object.fromEntries(resumer(s.recents).map(x => [x.j, x.texte])); if (!v || !this.e_bande) return; const J = this.j, mien = this.aMoi || v.phase === 'choix', pts = j => v.phase === 'fin' ? s.pos[j] : v.J[j].pts;
     document.body.dataset.joueur = 0; document.body.classList.toggle('tour', mien);
     mettre(this.e_header, `<b>${v.fin > 0 ? 'Dernier tour' : 'Solo'}</b>${boutonPlein()}<button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button>`);
     const longue = j => s.longue?.[j] ? `<p class="longue">Plus longue ligne : ${s.longue[j]}</p>` : '';
-    mettre(this.e_robots, v.J.map((x, j) => j ? `<li data-robot="${j}" class="${v.phase === 'jeu' && v.tour === j ? 'actif' : ''}">${badge(j, 38)}<div><p><b>${echappe(this.places[j].nom)}</b><em>${x.pts}</em></p><p class="chiffres">${[['wagon', x.w], ['cartes', x.nm], ['trajet', x.nt]].map(([n, z]) => `<span>${petiteIcone(n, 15)}${z}</span>`).join('')}<small>${this.places[j].niveau}</small></p></div>${longue(j)}<p class="fait">${faits[j] ? faits[j].replace(/^./, c => c.toUpperCase()) + '.' : ''}</p></li>` : '').join(''));
+    mettre(this.e_robots, v.J.map((x, j) => j ? `<li data-robot="${j}" class="${v.phase === 'jeu' && v.tour === j || s.compteDe === j ? 'actif' : ''}">${badge(j, 38)}<div><p><b>${echappe(this.places[j].nom)}</b><em>${pts(j)}</em></p><p class="chiffres">${[['wagon', x.w], ['cartes', x.nm], ['trajet', x.nt]].map(([n, z]) => `<span>${petiteIcone(n, 15)}${z}</span>`).join('')}<small>${this.places[j].niveau}</small></p></div>${longue(j)}<p class="fait">${faits[j] ? faits[j].replace(/^./, c => c.toUpperCase()) + '.' : ''}</p></li>` : '').join(''));
     const c = this.voie ? G.LIAISONS[this.voie.i].c[this.voie.k] : this.carte >= 0 && this.carte !== null ? v.table[this.carte] : -1;
-    mettre(this.e_bande, `<div class="moi">${badge(0, 46)}<p><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</p><p><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</p>${longue(0)}</div>${super.main(c)}`);
+    mettre(this.e_bande, `<div class="moi">${badge(0, 46)}<p><b>${pts(0)}</b> point${pts(0) > 1 ? 's' : ''}</p><p><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</p>${longue(0)}</div>${super.main(c)}`);
     // Pendant que mon coup se joue sur la carte, le panneau attend sans bouger.
     const fige = this.occupe && mien; this.e_milieu.parentNode.classList.toggle('fige', fige); if (fige) return;
     const [milieu, pied] = this.contenu(); mettre(this.e_milieu, milieu); this.e_pied.hidden = !pied; mettre(this.e_pied, pied);

@@ -64,6 +64,8 @@ export function message(p, ws, m) {
     if (essai(() => S.relayer(salle, j, comment, m.niveau))) presence(p); return;
   }
   if (m.t === 'partage' && !surTable) { presence(p); const jeton = S.partager(salle, m.side); return envoyer(ws, jeton ? { t: 'partage', side: m.side, jeton } : { t: 'refus', code: 'encoreLa' }); }
+  // L'iPad a fini de compter les points : les téléphones peuvent montrer le gagnant.
+  if (m.t === 'devoile') { if (surTable && S.finie(salle) && !salle.devoile) { salle.devoile = true; p.save(); tous(p, () => ({ t: 'devoile' })); } return; }
   if (m.t === 'revanche') return S.finie(salle) ? commencer(p) : undefined;
   // Un endroit touché sur l'iPad va seulement au téléphone du joueur dont c'est le tour.
   if (m.t === 'touche' && surTable) { const j = salle.etat?.tour; for (const x of p.players()) if (x.side === j || x.held.includes(j)) envoyer(x.ws, { t: 'touche', i: Number.isInteger(m.i) ? m.i : -1, k: Number.isInteger(m.k) ? m.k : 0, carte: Number.isInteger(m.carte) ? m.carte : null }); return; }

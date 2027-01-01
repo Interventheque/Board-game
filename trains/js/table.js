@@ -20,7 +20,7 @@ let vite = false; try { vite = localStorage.getItem('trains-vite') === 'oui'; } 
 
 export class Table {
   constructor(racine, quitter) {
-    Object.assign(this, { racine, quitter, v: null, places: [], cotes: null, absents: [], choix: null, carte: null, avis: '', mot: '', quart: 0, fixe: null, file: [], occupe: false, presse: false, coups: 0, enLigne: false, pos: [], roule: new Map(), ouvert: -1, sauts: new Set() });
+    Object.assign(this, { racine, quitter, v: null, places: [], cotes: null, absents: [], choix: null, carte: null, avis: '', mot: '', quart: 0, fixe: null, file: [], occupe: false, presse: false, coups: 0, enLigne: false, pos: [], roule: new Map(), ouvert: -1, compte: null, compteDe: -1, sauts: new Set() });
     racine.className = 'table'; teindre('#fbf3df');
     racine.innerHTML = '<div class="plan"><svg class="fond"></svg><svg class="bas"></svg><canvas></canvas><svg class="haut"></svg><svg class="locos"></svg><div class="vol"></div><div class="sieges" hidden></div></div>';
     const $ = s => racine.querySelector(s); Object.assign(this, { plan: $('.plan'), fond: $('.fond'), bas: $('.bas'), toile: $('canvas'), haut: $('.haut'), locos: $('.locos'), vol: $('.vol'), sieges: $('.sieges') });
@@ -52,9 +52,11 @@ export class Table {
     if (m.t === 'etat') {
       this.places = m.seats; this.cotes = m.cotes ?? this.cotes; this.file = []; this.coups = m.seq; this.choix = this.carte = null; this.code = m.code;
       if (!m.state) return this.salon();
-      const debut = !this.v; this.v = m.state; enPartie(true); this.sieges.hidden = true; if (ouverte() && this.attente) { this.attente = false; fermer(); }
-      if (this.v.phase !== 'fin') this.montree = false; this.pos = this.v.J.map((x, j) => this.v.score ? this.v.score.J[j].total : x.pts); this.ligne = null; this.mesurerLignes();
-      this.orienter(); this.tout(); this.sonne = this.v.phase === 'jeu' ? this.v.tour : -1; if (this.v.phase === 'fin') this.resultat(); else if (debut && !this.v.coups) this.distribuer(); return;
+      // Une reconnexion pendant le calcul des points, ou après : l'écran continue où il était.
+      if (m.state.phase === 'fin' && (this.compte || this.montree)) { if (this.montree && !m.devoile) this.liaison.dire({ t: 'devoile' }); return; }
+      this.arreterCompte(); const debut = !this.v; this.v = m.state; enPartie(true); this.sieges.hidden = true; if (ouverte() && this.attente) { this.attente = false; fermer(); }
+      if (this.v.phase !== 'fin') this.montree = false; this.pos = this.v.J.map((x, j) => this.v.score && m.devoile ? this.v.score.J[j].total : x.pts); this.ligne = null; this.mesurerLignes();
+      this.orienter(); this.tout(); this.sonne = this.v.phase === 'jeu' ? this.v.tour : -1; if (this.v.phase === 'fin') { if (m.devoile) this.resultat(); else if (!this.occupe) this.compter(); } else if (debut && !this.v.coups) this.distribuer(); return;
     }
     if (m.t === 'coups') { this.file.push(...m.steps); return this.derouler(); }
     if (m.t === 'presents') { this.absents = m.absents; this.places = m.seats; if (this.v) this.dessus(); return; }
@@ -62,7 +64,7 @@ export class Table {
     if (m.t === 'place') { if (m.key) this.codeRetour(m.side, m.key); else if (ouverte() && this.codePour === m.side) fermer(); return; }
     if (m.t === 'refus') return this.dire(MESSAGES[m.code] ?? 'Ce coup n’est pas possible.');
   }
-  connexion(oui) { this.enLigne = oui; if (this.v) { this.avis = oui ? '' : 'Connexion perdue, on réessaie…'; this.dessus(); } }
+  connexion(oui) { this.enLigne = oui; if (this.v && !this.compte) { this.avis = oui ? '' : 'Connexion perdue, on réessaie…'; this.dessus(); } }
 
   // ---------- dessin
   personne(j) { const p = this.places[j]; return p?.genre === 'joueur' && !p.relais; }
@@ -76,21 +78,21 @@ export class Table {
     const v = this.v, p = v.phase === 'jeu' ? this.places[v.tour] : null, moi = this.personne(v.tour);
     const mot = this.mot || (v.phase === 'choix' ? '' : !p ? '' : !moi ? '' : this.absents[v.tour] ? 'Téléphone absent : touchez ici' : v.pige ? 'Encore une carte' : v.J[v.tour].no ? 'Choisissez vos trajets sur votre téléphone' : this.carte !== null ? 'Touchez-la encore pour la prendre' : this.choix ? '' : this.coups < 60 && v.coups < v.nb * 3 ? 'À vous : touchez une carte ou une voie' : 'À vous');
     const villes = this.choix ? [G.LIAISONS[this.choix[0]].a, G.LIAISONS[this.choix[0]].b] : [];
-    this.haut.innerHTML = (this.trajet ? P.lignes(this.g, [this.trajet]) : '') + P.gares(this.g, this.quart, this.trajet ? [this.trajet.a, this.trajet.b] : villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avisHaut: !this.avis, avis: this.avis || this.note || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents, ouvert: this.ouvert, longue: this.longue, plein: offered() }); this.placer();
+    this.haut.innerHTML = (this.trajet ? P.lignes(this.g, [this.trajet]) : '') + P.gares(this.g, this.quart, this.trajet ? [this.trajet.a, this.trajet.b] : villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avisHaut: !this.avis, avis: this.avis || this.note || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents, ouvert: this.ouvert, longue: this.longue, compte: this.compteDe, pts: v.phase === 'fin' ? this.pos : null, plein: offered() }); this.placer();
   }
   dire(t, ms = 2200) { this.mot = t; this.dessus(); clearTimeout(this.motFin); this.motFin = setTimeout(() => { this.mot = ''; if (this.v && !this.mort) this.dessus(); }, ms); }
   async annoncer(t, ms = TEMPS * 14) { this.avis = t; this.dessus(); await this.pause(ms * (vite ? .6 : 1)); this.avis = ''; }
   // Attendre et animer, en laissant un toucher passer à la suite.
   pause(ms) { return new Promise(ok => { const fin = () => { clearTimeout(t); this.sauts.delete(fin); ok(); }, t = setTimeout(fin, ms); this.sauts.add(fin); }); }
   async animer(e, cles, o) { let x; try { x = e.animate(cles, o); } catch { return; } const fin = () => { try { x.finish(); } catch {} }; this.sauts.add(fin); try { await x.finished; } catch {} this.sauts.delete(fin); }
-  passer() { const t = performance.now(); this.presse = this.montree && t - (this.tape ?? -1e4) < 500 ? 2 : true; this.tape = t; for (const f of [...this.sauts]) f(); }   // à la fin, deux touchers de suite passent tout
+  passer() { const t = performance.now(); this.presse = this.compte && t - (this.tape ?? -1e4) < 500 ? 2 : true; this.tape = t; for (const f of [...this.sauts]) f(); }   // à la fin, deux touchers de suite passent tout
 
   // ---------- les coups, un à la fois, assez lentement pour les suivre
   async derouler() {
     if (this.occupe) return; this.occupe = true;
-    while (this.file.length && !this.mort) { const e = this.file.shift(); try { await this.montrer(e); } catch (x) { console.error(x); } this.v = e.state; this.coups = e.seq; this.choix = this.carte = null; this.orienter(); this.tout(); }
+    while (this.file.length && !this.mort) { const e = this.file.shift(); try { await this.montrer(e); } catch (x) { console.error(x); } if (e.seq < this.coups) continue; this.v = e.state; this.coups = e.seq; this.choix = this.carte = null; this.orienter(); this.tout(); }
     this.occupe = this.presse = false; if (this.v?.phase === 'jeu' && !this.mort) { if (this.sonne !== this.v.tour && this.personne(this.v.tour) && this.v.fin !== this.v.nb) jouerSon('tour'); this.sonne = this.v.tour; }
-    if (this.v?.phase === 'fin' && !this.montree && !this.mort) { this.montree = true; await this.finale(); if (!this.mort) this.resultat(true); }
+    if (this.v?.phase === 'fin' && !this.montree && !this.mort) await this.compter();
   }
   allure() { return (this.presse || this.file.length > 14 ? .25 : 1) * (vite ? .5 : 1); }
   async montrer(e) {
@@ -209,25 +211,41 @@ export class Table {
   // Toucher une locomotive ou une étiquette ouvre le billet de ce joueur un moment, devant sa place.
   ouvrirBillet(j) { jouerSon('touche'); this.ouvert = this.ouvert === j ? -1 : j; this.dessus(); clearTimeout(this.ferme); this.ferme = setTimeout(() => { this.ouvert = -1; if (this.v && !this.mort) this.dessus(); }, 5000); }
   // Un trajet jugé : son billet se pose près du joueur, puis reçoit le coup de tampon, ou se froisse.
-  juger(j, { a, b, p }, ok, ms) {
-    const g = this.g, A = P.ville(g, a), B = P.ville(g, b), e = document.createElement('div'), [x, y] = this.libre([A, B, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], 290, 116, this.solo ? { x: g.W / 2, y: 0 } : this.cible(j), [[735, 250], [600, 890], [1140, 905], [470, 850], [1140, 850]]), t = calme() ? 0 : Math.min(1, ms / (TEMPS * 8));
+  juger(j, { a, b, p }, ok, ms, lent = 0) {
+    const g = this.g, A = P.ville(g, a), B = P.ville(g, b), e = document.createElement('div'), [x, y] = this.libre([A, B, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], 290, 116, this.solo ? { x: g.W / 2, y: 0 } : this.cible(j), [[735, 250], [600, 890], [1140, 905], [470, 850], [1140, 850]]), t = calme() ? 0 : lent || Math.min(1, ms / (TEMPS * 8));
     e.className = `verdict ${ok ? 'oui' : 'non'}`; e.innerHTML = `<small>${this.solo && !j ? 'Votre trajet' : echappe(this.places[j].nom)}</small><strong>${G.NOM[a]} – ${G.NOM[b]}</strong><em>${ok ? '+' : '−'}${p}</em><i>${ok ? 'Réussi' : 'Raté'}</i>`;
     for (const [n, v] of Object.entries({ '--j': JOUEUR[j], '--tour': this.quart * 90 + 'deg', '--t': t })) e.style.setProperty(n, v); e.style.left = x + 'px'; e.style.top = y + 'px'; this.vol.append(e);
     const coup = setTimeout(() => jouerSon(ok ? 'tampon' : 'froisse'), TEMPS * 3.1 * t); return () => { clearTimeout(coup); if (calme()) return e.remove(); const x2 = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TEMPS, fill: 'forwards' }); x2.finished.catch(() => {}).then(() => e.remove()); };
   }
-  // À la fin : chaque trajet se montre sur la carte, et la locomotive avance ou recule d'autant. Un toucher passe au suivant, deux de suite passent tout.
-  async finale() {
-    const S = this.v.score, v = this.v, pas = ms => this.pause(ms * (vite ? .5 : 1)); this.occupe = true; this.presse = false; this.pos = v.J.map(x => x.pts); this.placer(); this.note = 'Les trajets secrets'; this.dessus(); await pas(TEMPS * 7);
-    for (const j of [...S.ordre].reverse()) for (const { k, ok } of S.J[j].t.slice().sort((a, b) => b.ok - a.ok)) {
-      if (this.mort || this.presse === 2) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.note = `Les trajets secrets : ${this.solo && !j ? 'vous' : this.places[j].nom}`; this.dessus(); const ms = TEMPS * 10 * (vite ? .5 : 1), oter = this.juger(j, { a, b, p }, ok, ms);
-      await this.pause(ms * .42); const r = this.rouler(j, this.pos[j] + (ok ? p : -p), this.presse ? .2 : vite ? .5 : .8, false); await this.pause(ms * .58); if (!this.presse) await r; oter();
+  // À la fin, comme autour d'une vraie table : les trajets secrets, joueur par joueur dans l'ordre des places, puis la plus longue ligne, puis le gagnant.
+  // Rien ne l'annonce avant. Un toucher passe à la suite, deux de suite passent tout. « Animations : rapides » n'y change rien : tout le monde regarde.
+  async compter() {
+    const moi = this.compte = {}, arret = () => this.mort || this.compte !== moi, S = this.v.score, v = this.v; this.occupe = true; this.presse = false; this.trajet = null; this.note = '';
+    const nom = j => this.solo && !j ? 'vous' : this.places[j].nom, saut = () => arret() || this.presse === 2, etape = async (mot, t) => { if (saut()) return; this.presse = false; this.avis = mot; this.dessus(); await this.pause(TEMPS * t); if (!arret()) this.avis = ''; };
+    clearTimeout(this.ferme); clearTimeout(this.noteFin); this.ouvert = -1; await Promise.all([...this.roule.values()].map(r => r.fini)); if (arret()) return; this.pos = v.J.map(x => x.pts);
+    await etape('On compte les points !', 15);
+    for (let j = 0; j < v.nb && !saut(); j++) {
+      this.compteDe = j; await etape(`Les trajets secrets : ${nom(j)}`, 12);
+      for (const { k, ok } of S.J[j].t) {
+        if (saut()) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.note = `Les trajets secrets : ${nom(j)}`; this.dessus();
+        const oter = this.juger(j, { a, b, p }, ok, 0, 2.6); await this.pause(TEMPS * 11); if (arret()) { oter(); return; }
+        const r = this.rouler(j, this.pos[j] + (ok ? p : -p), this.presse ? .2 : 1, false); if (!this.presse) await r; if (!arret()) this.dessus(); if (!this.presse) await this.pause(TEMPS * 9); oter(); await r; if (arret()) return;
+      }
+      this.trajet = null; this.note = '';
     }
-    this.trajet = null; this.note = ''; this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); for (const r of this.roule.values()) await r.fini; if (!this.mort) this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); const egaux = S.J.filter(x => x.bonus).length;
-    for (const j of S.ordre) if (S.J[j].bonus && !this.mort && this.presse !== 2) {
-      this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.avis = `${egaux > 1 ? 'Égalité, le bonus va aussi à' : 'Plus longue ligne :'} ${this.places[j].nom}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('tampon'); this.presse = false; const r = this.rouler(j, this.pos[j] + S.J[j].bonus); await pas(TEMPS * 14); if (!this.presse) await r;
+    if (arret()) return; this.compteDe = -1; const L = S.J.map((_, j) => j).filter(j => S.J[j].bonus);
+    if (L.length) await etape(`La plus longue ligne : +${S.J[L[0]].bonus} points`, 15);
+    for (const j of L) {
+      if (saut()) break; this.compteDe = j; this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.avis = `${L.length > 1 ? 'Égalité' : 'Plus longue ligne'} : ${nom(j)}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('tampon'); this.presse = false;
+      await this.pause(TEMPS * 9); if (arret()) return; const r = this.rouler(j, this.pos[j] + S.J[j].bonus, this.presse ? .2 : 1); if (!this.presse) await r; if (!arret()) this.dessus(); if (!this.presse) await this.pause(TEMPS * 14); await r; if (arret()) return;
     }
-    this.ligne = null; this.avis = ''; this.tout(); this.pos = S.J.map(x => x.total); this.occupe = this.presse = false; if (!this.mort) this.dessus();
+    this.compteDe = -1; this.ligne = null; this.avis = ''; this.pos = S.J.map(x => x.total); this.tout();
+    await etape('Tous les points sont comptés', 13); if (arret()) return;
+    this.presse = false; await etape('Et le gagnant est…', 17); if (arret()) return;
+    this.compte = null; this.occupe = this.presse = false; this.dessus(); this.resultat(true);
   }
+  // Une nouvelle partie commence pendant le calcul : il s'arrête là.
+  arreterCompte() { if (!this.compte) return; this.compte = null; this.compteDe = -1; this.occupe = this.presse = false; this.trajet = null; this.note = this.avis = ''; for (const f of [...this.sauts]) f(); }
   // La victoire : quelques confettis de papier aux couleurs du gagnant et du jeu, une seule fois.
   feter(j) {
     if (calme()) return; const e = document.createElement('div'), C = [JOUEUR[j], '#f6ecd6', '#d9a63a', '#7a2030', '#17514f']; e.className = 'confettis';
@@ -334,7 +352,7 @@ export class Table {
 
   // ---------- la fin
   resultat(fete = false) {
-    this.montree = true; if (fete) { jouerSon('sifflet'); setTimeout(() => jouerSon('pluie'), 900); } const { J, ordre, gagnants } = this.v.score, nom = j => echappe(this.places[j].nom), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0', somme = (j, oui) => J[j].t.filter(x => x.ok === oui).reduce((t, { k }) => t + G.TRAJETS[k].p, 0);
+    this.montree = true; if (fete) { this.liaison.dire({ t: 'devoile' }); jouerSon('sifflet'); setTimeout(() => jouerSon('pluie'), 900); } const { J, ordre, gagnants } = this.v.score, nom = j => echappe(this.places[j].nom), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0', somme = (j, oui) => J[j].t.filter(x => x.ok === oui).reduce((t, { k }) => t + G.TRAJETS[k].p, 0);
     ouvrir(`<div class="fin">${gagnants.map(j => badge(j, 74)).join('')}<h2>${this.solo && gagnants.length === 1 ? gagnants[0] ? `${nom(gagnants[0])} gagne` : 'Vous gagnez !' : gagnants.length > 1 ? `Victoire partagée : ${gagnants.map(nom).join(' et ')}` : `Victoire ${/^[aeiouyhàâéèêëîïôûœ]/i.test(this.places[gagnants[0]].nom) ? 'd’' : 'de '}${nom(gagnants[0])} !`}</h2></div>
       <table class="score"><tr><th></th><th>Voies</th><th>Trajets réussis</th><th>Trajets ratés</th><th>Plus longue ligne</th><th>Total</th></tr>${ordre.map(j => `<tr class="${gagnants.includes(j) ? 'un' : ''}"><th>${badge(j)} ${nom(j)}</th><td>${J[j].voies}</td><td>${signe(somme(j, true))}</td><td>${signe(-somme(j, false))}</td><td>${J[j].longue} wagons${J[j].bonus ? ' <b>+10</b>' : ''}</td><td class="total">${J[j].total}</td></tr>`).join('')}</table>
       <div class="trajets">${ordre.map(j => `<div><h3>${badge(j, 24)} ${nom(j)}</h3><ul>${J[j].t.slice().sort((a, b) => b.ok - a.ok).map(({ k, ok }) => `<li class="${ok ? 'oui' : 'non'}"><b>${ok ? '+' : '−'}${G.TRAJETS[k].p}</b> ${G.NOM[G.TRAJETS[k].a]} – ${G.NOM[G.TRAJETS[k].b]}</li>`).join('')}</ul></div>`).join('')}</div>

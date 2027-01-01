@@ -36,7 +36,7 @@ function seul(o, cote, surCarte = [], surCote = [], haut = []) {
 const but = t => mot(50, 30, t, 10.5, OR, 900), CHOISI = [VOIE, 0], FAIT = [...DEJA, [VOIE, 0, 0]], [vx, vy] = point(VOIE, 0);
 const TRAJETS = billet(44, 'Calgary – Regina', 4, true) + billet(70, 'Vancouver – Toronto', 18, true) + billet(96, 'Halifax – Québec', 4, false) + billet(122, 'Seattle – Chicago', 16, false);
 const confirmer = y => `<rect x="8" y="${y}" width="84" height="46" rx="5" fill="#fffaf0"/>${mot(50, y + 12, 'Saskatoon – Winnipeg', 7.8, '#2b1d16', 900)}${[0, 1, 2, 3].map(q => `<rect x="${17 + q * 17}" y="${y + 18}" width="15" height="8" rx="2" fill="${COUL.mauve}"/>`).join('')}${mot(50, y + 39, '4 wagons, 7 points', 7.6, '#6a4b32', 800)}`;
-const FIN_TEXTE = ['Quand il reste 2 wagons ou moins à quelqu’un, chacun joue un dernier tour.', 'À la fin, un trajet réussi donne ses points, et un trajet raté les enlève. La plus longue ligne donne 10 points de plus.'];
+const FIN_TEXTE = ['Quand il reste 2 wagons ou moins à quelqu’un, chacun joue un dernier tour.', 'À la fin, un trajet réussi donne ses points, et un trajet raté les enlève. La plus longue ligne donne 10 points de plus. L’iPad compte tout, un trajet à la fois, puis dévoile le gagnant.'];
 // Le même téléphone, à plat puis relevé, vu de côté.
 function incline() {
   const tel = (x, a, oui) => `<g transform="translate(${x} 176) rotate(${-a})"><rect x="0" y="-11" width="112" height="11" rx="5" fill="#0d0b0a"/><rect x="6" y="-13.5" width="100" height="3.5" rx="1.7" fill="${oui ? OR : '#77706a'}"/></g>`, cartes = (x, y, noms) => noms.map((n, k) => `<image x="${x + k * 27}" y="${y}" width="42" height="29" href="img/carte-${n}.webp"/>`).join('');
