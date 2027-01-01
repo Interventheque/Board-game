@@ -10,3 +10,4 @@
 .how { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; } .how figure { margin: 0; text-align: center; font: 500 16px/1.25 "Alegreya Sans", sans-serif; } .how svg { width: 100%; max-height: 150px; border-radius: 10px; background: #e6eaee; margin-bottom: 5px; }
 .sides .seat { grid-template-columns: 22px minmax(0, 1fr) 62px minmax(0, 1.1fr); } .seat .side { padding: 0; min-height: 46px; } .seat .side svg { width: 34px; height: 34px; }
 @media (max-width: 560px) { .seat, .sides .seat { gap: 6px; } .seat > span { padding-left: 2px; } dialog .seat .seg button { font-size: 14px; padding: 4px 3px; } }
+.light { position: absolute; left: 0; top: 0; overflow: visible; } .light circle { fill: #fff; opacity: .72; } .light .ring { fill: none; stroke: #fff; stroke-width: 7; stroke-dasharray: 1; filter: drop-shadow(0 1px 3px #000a); }

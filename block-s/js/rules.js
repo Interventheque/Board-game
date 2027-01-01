@@ -5,13 +5,12 @@ export const SHAPES = DRAWN.map(s => s.split('/').flatMap((row, y) => [...row].f
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 
 const tidy = cells => { const x0 = Math.min(...cells.map(c => c[0])), y0 = Math.min(...cells.map(c => c[1])); return cells.map(([x, y]) => [x - x0, y - y0]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
-// A quarter turn to the right, and the mirror. Both take and give tidy squares.
+// A quarter turn to the right. Pieces are never flipped over: Jay's rule, unlike the game people know.
 export const turned = cells => tidy(cells.map(([x, y]) => [-y, x]));
-export const flipped = cells => tidy(cells.map(([x, y]) => [-x, y]));
-// All the different ways to hold each shape.
+// The different ways to hold each shape, each one a quarter turn after the other.
 export const WAYS = SHAPES.map(cells => {
   const seen = new Map(); let c = tidy(cells);
-  for (let f = 0; f < 2; f++) { for (let r = 0; r < 4; r++) { seen.set(String(c), c); c = turned(c); } c = flipped(c); }
+  for (let r = 0; r < 4; r++) { seen.set(String(c), c); c = turned(c); }
   return [...seen.values()];
 });
 

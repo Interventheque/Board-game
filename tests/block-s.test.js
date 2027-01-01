@@ -5,11 +5,12 @@ import { botMove } from '../block-s/js/bot.js';
 const seeded = n => () => (n = n * 48271 % 2147483647) / 2147483647;
 const people = (n, bot = null) => Array.from({ length: n }, (_, i) => ({ name: `J${i}`, bot }));
 
-test('21 different shapes, 89 squares, 91 ways to hold them', () => {
-  assert.equal(R.SHAPES.length, 21); assert.equal(R.SHAPES.flat().length, 89); assert.equal(R.WAYS.flat().length, 91);
-  assert.equal(new Set(R.WAYS.flat().map(String)).size, 91);
+test('21 different shapes, 89 squares, 63 ways to hold them without flipping', () => {
+  assert.equal(R.SHAPES.length, 21); assert.equal(R.SHAPES.flat().length, 89); assert.equal(R.WAYS.flat().length, 63);
+  assert.equal(new Set(R.WAYS.flat().map(String)).size, 63);
 });
 test('everyone starts in a corner of their own', () => { for (const [n, { size, starts }] of Object.entries(R.BOARDS)) { assert.equal(starts.length, +n); assert.equal(new Set(starts.map(String)).size, +n); assert.ok(starts.flat().every(v => v === 0 || v === size - 1)); } });
+test('a mirrored piece is refused', () => { const s = R.newGame(people(2)), i = R.SHAPES.findIndex(c => String(c) === '0,0,1,0,2,0,0,1'); assert.throws(() => R.place(s, i, [[0, 13], [1, 13], [2, 13], [0, 12]])); R.place(s, i, [[0, 13], [1, 13], [2, 13], [2, 12]]); });
 test('the first piece covers the start, the next ones touch by a corner only', () => {
   const s = R.newGame(people(4));
   assert.equal(R.problem(s, 0, [[5, 5]]), 'start'); assert.equal(R.problem(s, 0, [[0, 20]]), 'out');

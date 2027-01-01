@@ -5,6 +5,7 @@ import * as glass from '../../js/glass.js';
 import { drag, LIFT } from '../../js/drag.js';
 import * as offline from '../../js/offline.js';
 import { seat, usual, canSit, ANGLE, SIDES } from '../../js/seats.js';
+import { BUTTON as FULL } from '../../js/fullscreen.js';
 import { knock, setSound } from './sound.js';
 
 const $ = id => document.getElementById(id), boardBox = $('board'), held = $('held'), marks = $('marks'), drawer = $('drawer'), dlg = $('dlg');
@@ -95,28 +96,15 @@ function words() {
   if (wanted) return 'Maintenant, touchez une pièce pour ce point.';
   if (!pick) return `${note}${name}, à vous. Touchez une pièce.`;
   if (pick.x === null) return R.fresh(s, s.turn) ? 'Touchez votre point de départ, ou glissez la pièce.' : 'Touchez un point sur le plateau, ou glissez la pièce.';
-  return pick.ok ? near() ? 'Ça marche ici. Touchez ✓, ou la pièce pour la tourner.' : 'Ça marche ici. Touchez Poser.' : WHY[pick.why];
+  return pick.ok ? 'Maintenez le doigt sur la pièce pour la poser. Touchez-la pour la tourner.' : `${WHY[pick.why]} Touchez-la pour la tourner.`;
 }
 function drawPanel() {
   const chips = $('chips'), n = s.players.length; chips.style.setProperty('--n', n);
   $('say').parentNode.style.setProperty('--c', tint(viewer()));
-  chips.innerHTML = s.players.map((p, i) => `<div class="chip${i === s.turn && !s.over ? ' on' : ''}${p.out ? ' out' : ''}" style="${style(p.colour)}" title="${p.out ? 'Ne peut plus jouer' : 'Carrés à placer'}"><i></i><span>${esc(p.name)}</span><b>${R.squares(s, i)}</b></div>`).join('') + '<button class="menu" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
+  chips.innerHTML = s.players.map((p, i) => `<div class="chip${i === s.turn && !s.over ? ' on' : ''}${p.out ? ' out' : ''}" style="${style(p.colour)}" title="${p.out ? 'Ne peut plus jouer' : 'Carrés à placer'}"><i></i><span>${esc(p.name)}</span><b>${R.squares(s, i)}</b></div>`).join('') + '<div class="tools">' + FULL + '<button class="menu" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
   buttons();
 }
-function buttons() { $('say').textContent = ''; $('say').innerHTML = words(); $('turn').disabled = $('flip').disabled = !pick; $('go').disabled = !pick?.ok; placeButtons(); }
-// On a tablet the buttons follow the piece, on the player's side of it, or beyond it when there is no room.
-const near = () => boardBox.clientWidth >= 560;
-function placeButtons() {
-  const a = $('actions'), by = near(); a.classList.toggle('near', by);
-  if (!by) { if (a.parentNode === boardBox) $('say').parentNode.append(a); a.hidden = false; a.style.transform = ''; return; }
-  if (a.parentNode !== boardBox) boardBox.append(a);
-  a.hidden = !pick || pick.x === null || !!pick.air; if (a.hidden) return;
-  const turn = angle * Math.PI / 180, dx = -Math.round(Math.sin(turn)), dy = Math.round(Math.cos(turn)), S = boardBox.clientWidth, w = 206, h = 62, bw = dx ? h : w, bh = dx ? w : h;
-  const pw = u(wide(pick.cells) * C), ph = u(tall(pick.cells) * C), cx = u(M + pick.x * C) + pw / 2, cy = u(M + pick.y * C) + ph / 2, far = (dx ? pw : ph) / 2 + h / 2 + 16;
-  let x = cx + dx * far, y = cy + dy * far; if (x < bw / 2 || x > S - bw / 2 && dx || y < bh / 2 || y > S - bh / 2 && dy) { x = cx - dx * far; y = cy - dy * far; }
-  x = Math.max(bw / 2 + 6, Math.min(S - bw / 2 - 6, x)); y = Math.max(bh / 2 + 6, Math.min(S - bh / 2 - 6, y));
-  a.style.transform = `translate(${x - w / 2}px,${y - h / 2}px) rotate(${angle}deg)`;
-}
+function buttons() { $('say').textContent = ''; $('say').innerHTML = words(); }
 // The panel goes to the player to move. The scores follow, on the other side.
 function arrange() {
   const game = document.querySelector('.game'), p = s.players[viewer()], before = boardBox.clientWidth; angle = seat(game, p.side ?? null);
@@ -162,6 +150,12 @@ function points() {
   const key = `${run}:${s.moves.length}:${pick?.piece}`; if (seen.key !== key) { const all = R.openings(s, s.turn); seen = { key, list: pick ? all.filter(o => ways(pick.piece, o).length) : all }; }
   return seen.list;
 }
+// A touch on the piece: the next quarter turn that fits over the same point, or else a plain quarter turn.
+function turnHere(square) {
+  const list = square ? ways(pick.piece, square) : []; let cells = pick.cells;
+  for (let k = 0; k < 3; k++) { cells = R.turned(cells); const way = String(cells) !== String(pick.cells) && list.find(w => String(w.cells) === String(cells)); if (way) { pick.cells = way.cells; (me().ways ??= {})[pick.piece] = way.cells; settle(way.x, way.y); return drawDrawer(); } }
+  change(R.turned); if (pick.ok === false) pick.at = square;   // the next touches come back to the same point
+}
 function touchedOpening(p) { let best = null, d = 1.3; for (const o of points()) { const e = Math.hypot(o[0] + .5 - p.x, o[1] + .5 - p.y); if (e < d) { d = e; best = o; } } return best; }
 function change(how) {
   if (!human() || !pick) return;
@@ -178,13 +172,13 @@ function carried(thing, x, y, e) {
 }
 const hand = {
   move(thing, x, y, e) {
-    if (!human()) return; if (thing.piece !== undefined && pick?.piece !== thing.piece) { wanted = null; choose(thing.piece); drawDrawer(); } if (!pick) return;
+    release(); if (thing.done || !human()) return; if (thing.piece !== undefined && pick?.piece !== thing.piece) { wanted = null; choose(thing.piece); drawDrawer(); } if (!pick) return;
     if (!thing.going) { thing.going = true; held.classList.remove('glide'); drawer.querySelector(`[data-piece="${pick.piece}"]`)?.classList.add('out'); }
     const p = carried(thing, x, y, e); Object.assign(pick, { x: p.x, y: p.y, ok: false, air: true });
-    drawHeld(); drawMarks(p.over ? nearest(p.x, p.y)?.cells ?? [] : []); $('go').disabled = true; placeButtons();
+    drawHeld(); drawMarks(p.over ? nearest(p.x, p.y)?.cells ?? [] : []);
   },
   drop(thing, x, y, moved, e) {
-    if (!human()) return;
+    release(); if (thing.done || !human()) return;
     if (!moved) return thing.tap(x, y);
     if (!pick) return; const p = carried(thing, x, y, e); if (!p.over) return back();
     settle(p.x, p.y); if (pick.ok) return;
@@ -192,7 +186,7 @@ const hand = {
     const gap = ([a, b]) => Math.min(...there().map(([c, d]) => Math.hypot(a - c, b - d))), near = R.openings(s, s.turn).map(o => [gap(o), o]).filter(o => o[0] < 2).sort((a, b) => a[0] - b[0]);
     for (const [, o] of near) if (over(o)) return;
   },
-  cancel() { if (pick) back(); },
+  cancel(thing) { release(); if (pick && thing.going) back(); },
 };
 function back() { Object.assign(pick, { x: null, y: null, ok: false, air: false }); drawHeld(); drawMarks(); buttons(); drawDrawer(); }
 drag(drawer, { ...hand, pick(e) { const b = e.target.closest('.slot'); if (!human() || !b) return null; const piece = +b.dataset.piece; return { piece, tap() { if (pick?.piece !== piece) { const old = pick?.ok ? there() : null; choose(piece); const at = wanted; wanted = null; draw(); if (at) over(at) || draw(); else if (old) { const o = R.openings(s, s.turn).find(a => old.some(c => String(c) === String(a))); if (o) over(o); } } else if (pick.x !== null) back(); else { pick = null; draw(); } } }; } });
@@ -200,15 +194,32 @@ drag(boardBox, { ...hand, pick(e) {
   if (!human() || e.target.closest('button')) return null;
   if (!pick) { const o = touchedOpening(inBoard(e.clientX, e.clientY)); return o && { tap() { wanted = String(wanted) === String(o) ? null : o; draw(); } }; }
   const p = inBoard(e.clientX, e.clientY), on = pick.x !== null && there().some(([x, y]) => p.x > x - .6 && p.x < x + 1.6 && p.y > y - .6 && p.y < y + 1.6);
-  return { grab: on ? [p.x - pick.x, p.y - pick.y] : [wide(pick.cells) / 2, tall(pick.cells) / 2], tap() {
-    const mine = pick.ok && there().find(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.y)), square = mine ? R.openings(s, s.turn).find(o => there().some(c => String(c) === String(o))) : touchedOpening(p);
-    if (square && over(square)) return; if (on && there().some(([x, y]) => x === Math.floor(p.x) && y === Math.floor(p.y))) return change(R.turned);
+  const since = performance.now(), thing = { grab: on ? [p.x - pick.x, p.y - pick.y] : [wide(pick.cells) / 2, tall(pick.cells) / 2], tap() {
+    const mine = pick.x !== null && there().find(([x, y]) => p.x > x - .3 && p.x < x + 1.3 && p.y > y - .3 && p.y < y + 1.3), square = mine ? points().find(o => there().some(c => String(c) === String(o))) : touchedOpening(p);
+    if (mine) { if (performance.now() - since < TAP) turnHere(pick.ok ? square : pick.at); return; }
+    if (square && over(square)) return;
     settle(p.x - wide(pick.cells) / 2, p.y - tall(pick.cells) / 2, 3.5);
   } };
-} });
-drawer.addEventListener('keydown', e => { const b = e.target.closest('.slot'); if (b && (e.key === 'Enter' || e.key === ' ') && human()) { e.preventDefault(); choose(+b.dataset.piece); const p = R.spots(s, s.turn, pick.cells)[0]; if (p) settle(p.x, p.y); draw(); } });
-$('turn').onclick = () => change(R.turned); $('flip').onclick = () => change(R.flipped);
-$('go').onclick = () => { if (!human() || !pick?.ok) return; const { piece } = pick, cells = there(); pick = wanted = null; played(piece, cells); };
+  if (on && pick.ok && there().some(([x, y]) => p.x > x - .3 && p.x < x + 1.3 && p.y > y - .3 && p.y < y + 1.3)) hold(thing, e.clientX, e.clientY);
+  return thing;
+}, slack: 12 });
+drawer.addEventListener('keydown', e => { const b = e.target.closest('.slot'); if (b && (e.key === 'Enter' || e.key === ' ') && human()) { e.preventDefault(); if (pick?.piece === +b.dataset.piece && pick.ok) return confirm(); choose(+b.dataset.piece); const p = R.spots(s, s.turn, pick.cells)[0]; if (p) settle(p.x, p.y); draw(); } });
+boardBox.addEventListener('contextmenu', e => e.preventDefault()); drawer.addEventListener('contextmenu', e => e.preventDefault());
+function confirm() { if (!human() || !pick?.ok) return; const { piece } = pick, cells = there(); pick = wanted = null; played(piece, cells); }
+// Holding the finger on the piece places it. Light spreads inside the piece from the finger; lifting or moving the finger stops it.
+const HOLD = 700, TAP = 260;   // a shorter touch than TAP turns the piece
+let holding = null;
+function hold(thing, x, y) {
+  const p = inBoard(x, y), px = u((p.x - pick.x) * C), py = u((p.y - pick.y) * C), side = u(C), w = wide(pick.cells) * side, h = tall(pick.cells) * side;
+  const reach = Math.max(...[[0, 0], [w, 0], [0, h], [w, h]].map(([a, b]) => Math.hypot(a - px, b - py))), ring = Math.min(w, h) < 46 || Math.max(w, h) < 90;
+  const light = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); light.setAttribute('class', 'light'); light.setAttribute('width', w); light.setAttribute('height', h);
+  light.innerHTML = `<clipPath id="shape">${pick.cells.map(([a, b]) => `<rect x="${a * side}" y="${b * side}" width="${side + .5}" height="${side + .5}"/>`).join('')}</clipPath><g clip-path="url(#shape)"><circle cx="${px}" cy="${py}" r="${reach}"/></g>${ring ? `<path class="ring" pathLength="1" d="M${px} ${py - 46}a46 46 0 1 1 -.01 0"/>` : ''}`;
+  held.append(light);
+  const time = { delay: 120, duration: HOLD - 120, fill: 'both', easing: 'linear' }, c = light.querySelector('circle'); c.style.transformOrigin = `${px}px ${py}px`;
+  c.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], time); light.querySelector('.ring')?.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], time);
+  holding = { light, timer: setTimeout(() => { release(); thing.done = true; confirm(); }, HOLD) };
+}
+function release() { if (!holding) return; clearTimeout(holding.timer); holding.light.remove(); holding = null; }
 
 // ---- The game goes on
 const save = () => keep(SAVED, s.over ? null : s);
@@ -268,7 +279,7 @@ function rules(after) {
   const q = (list, c, more = '') => list.map(([x, y]) => `<rect x="${x * 20 + 1}" y="${y * 20 + 1}" width="18" height="18" rx="3" fill="${c}" ${more}/>`).join(''), R0 = COLOURS[0].c, pic = (b, good) => `<svg viewBox="-20 -10 140 100" role="img" aria-label="${good ? 'Permis' : 'Interdit'}">${q([[0, 2], [1, 2], [1, 3]], R0)}${q(b, R0, 'opacity=".72" stroke="#fff" stroke-width="2"')}<text x="112" y="10" text-anchor="end" font-size="20" font-weight="800" fill="${good ? '#157a5b' : '#b3261e'}">${good ? '✓' : '✕'}</text></svg>`;
   open(`<h2>Règles</h2><div class="how"><figure>${pic([[2, 1], [3, 1], [3, 0]], true)}Par un coin : permis</figure><figure>${pic([[2, 2], [3, 2], [3, 1]], false)}Par un côté : interdit</figure></div>
     <p>Chacun a 21 pièces. La première couvre votre point de départ. Ensuite, chaque nouvelle pièce touche une de vos pièces par un coin, jamais par un côté. Elle peut toucher celles des autres comme elle veut.</p>
-    <p>Touchez une pièce, puis un point : elle se tourne pour entrer. Touchez encore pour voir une autre façon, ou glissez-la. Rien n’est joué avant Poser (✓). Les pièces pâles n’ont plus de place.</p>
+    <p>Touchez une pièce, puis un point : elle se tourne pour entrer. Vous pouvez aussi la glisser. Touchez-la pour la tourner, et maintenez le doigt dessus pour la poser : elle se remplit de lumière. Les pièces ne se retournent pas. Les pièces pâles n’ont plus de place.</p>
     <p>Qui ne peut plus jouer s’arrête, et les autres continuent. À la fin, le moins de carrés restants gagne.</p><div class="row"><button class="go" data-do="ok">Compris</button></div>`, () => after ? after() : dlg.close(), !!after);
 }
 function menu() {
@@ -286,7 +297,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-menu]')) s
 // The screen stays on during a game.
 let lamp = null; async function awake() { try { if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen') ?? null; } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && s) awake(); });
-let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!s) return; if (pick) Object.assign(pick, { x: null, y: null, ok: false, air: false }); made.clear(); arrange(); measure(); draw(); }, 120); });
+let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!s) return; release(); if (pick) Object.assign(pick, { x: null, y: null, ok: false, air: false }); made.clear(); arrange(); measure(); draw(); }, 120); });
 
 offline.init(() => { const p = $('kept'); if (p) p.textContent = offline.line(); });
 // Behind the first screen: the board of the last game, or an empty one.
