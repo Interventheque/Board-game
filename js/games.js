@@ -6,6 +6,7 @@
 export const ALL = [
   { id: 'block-s', name: 'Block-S', text: 'Pièces à placer · 1 à 4 joueurs', page: 'block-s/', picture: 'block-s/img/carte.webp', folder: true },
   { id: 'corridor', name: 'Corridor', text: 'Murs et chemins · 1 ou 2 joueurs', page: 'corridor/', picture: 'corridor/img/carte.webp', folder: true },
+  { id: 'crokinole', name: 'Crokinole', text: 'Jetons à lancer · 1 à 4 joueurs', page: 'crokinole/', picture: 'crokinole/img/carte.webp', folder: true },
   { id: 'bataille-navale', name: 'Bataille navale', text: 'Flottes secrètes · 1 ou 2 joueurs', page: 'bataille-navale/', picture: 'bataille-navale/img/carte.webp', folder: true },
   { id: 'conquete', name: 'Conquête', text: 'SPQR ou Dynastie · 1 à 4 joueurs', page: 'conquete.html', picture: 'img/carte-conquete.webp' },
   { id: 'trains', name: 'Trains du Canada', text: 'D’un océan à l’autre · 1 à 4 joueurs', page: 'trains/', picture: 'img/carte-trains.webp' },
