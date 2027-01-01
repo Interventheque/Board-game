@@ -38,7 +38,7 @@ export class Telephone {
     addEventListener('pointerdown', this.leve = () => eveille(), { passive: true });
   }
   pleinChange() { if (this.moi >= 0) this.dessiner(); }
-  detruire() { this.penche.detruire(); for (const n of RELACHE) removeEventListener(n, this.lache); document.removeEventListener('visibilitychange', this.veille); removeEventListener('pointerdown', this.leve); }
+  detruire() { clearTimeout(this.attenteFin); this.penche.detruire(); for (const n of RELACHE) removeEventListener(n, this.lache); document.removeEventListener('visibilitychange', this.veille); removeEventListener('pointerdown', this.leve); }
   montrerSecret(b) {
     this.cacherSecret(); const J = this.j; if (!J?.t) return; const e = this.tenu = document.createElement('div'), reste = J.t.filter(t => !G.reussi(J, t));
     e.className = 'secret'; e.innerHTML = (this.recues ? this.prises(true) : '') + this.main() + this.mesTrajets(this.voie && this.paiements().length ? this.voie.i : -1) + (reste.length ? petite(reste, J.voies) : '');
@@ -53,7 +53,7 @@ export class Telephone {
 
   recevoir(m) {
     if (m.t === 'etat') {
-      const avant = this.moi === m.side ? this.v : null; this.moi = m.side; this.offreVue = false; this.places = m.seats; this.code = m.code; this.v = m.state; this.recents = m.recents ?? []; this.envoi = false; this.voie = this.carte = null; this.trajets = false; if (!avant || avant.phase === 'fin') { this.garde = new Set(); this.pigees = []; this.recues = false; }
+      const avant = this.moi === m.side ? this.v : null; this.moi = m.side; this.offreVue = false; this.places = m.seats; this.code = m.code; this.v = m.state; this.devoile = !!m.devoile; this.patienter(); this.recents = m.recents ?? []; this.envoi = false; this.voie = this.carte = null; this.trajets = false; if (!avant || avant.phase === 'fin') { this.garde = new Set(); this.pigees = []; this.recues = false; }
       if (this.v && ouverte() && this.attente) { this.attente = false; fermer(); }
       const t = this.touchee; this.touchee = null; if (t && this.aMoi) this.touche(t);
       if (m.retour) this.dire('Un robot a joué pendant votre absence.'); return this.dessiner();
@@ -64,14 +64,18 @@ export class Telephone {
       this.voie = this.carte = null; this.trajets = false; if (!this.j.offre.length) this.garde = new Set();
       if (!this.aMoi) this.pioche = false; else { this.recues = false; if (!avant) this.pigees = []; }
       if (this.aMoi && !avant) { if (ouverte()) fermer(); if (vibre()) navigator.vibrate?.(80); }
-      return this.dessiner();
+      this.patienter(); return this.dessiner();
     }
-    if (m.t === 'presents') { this.places = m.seats; if (!this.v || this.places[this.moi]?.relais !== this.relais) { this.relais = this.places[this.moi]?.relais; this.dessiner(); } return; }
+    if (m.t === 'devoile') { this.devoile = true; if (vibre()) navigator.vibrate?.(80); return this.dessiner(); }
+    if (m.t === 'presents') { const seul = m.table === false; if (seul !== !!this.sansTable) { this.sansTable = seul; if (this.v?.phase === 'fin') this.dessiner(); } this.places = m.seats; if (!this.v || this.places[this.moi]?.relais !== this.relais) { this.relais = this.places[this.moi]?.relais; this.dessiner(); } return; }
     if (m.t === 'lache') { const nom = this.places[m.side]?.nom; return this.dire(`${nom} a repris son propre téléphone.`); }
     if (m.t === 'partage') { this.liaison.ajouter({ side: m.side, token: m.jeton }); fermer(); return this.dire(`Ce téléphone joue aussi pour ${this.places[m.side].nom}.`); }
     if (m.t === 'touche') { if (this.passage() !== null) { this.touchee = m; return; } return this.touche(m); }
     if (m.t === 'refus') { this.envoi = false; this.dire(MESSAGES[m.code] ?? 'Ce coup n’est pas possible.'); }
   }
+  // Le gagnant se dévoile d'abord sur l'iPad. S'il est parti ou si c'est très long, un bouton montre le résultat quand même.
+  get revele() { return this.devoile || this.force; }
+  patienter() { if (this.v?.phase !== 'fin') { this.force = this.tard = false; clearTimeout(this.attenteFin); this.attenteFin = null; } else if (!this.devoile) { this.attenteFin ??= setTimeout(() => { this.tard = true; this.dessiner(); }, 300000); this.attenteFin.unref?.(); } }
   connexion(oui) { this.enLigne = oui; this.envoi = false; this.dessiner(); }
   // ---------- un téléphone pour plusieurs joueurs
   get tient() { return this.liaison?.avec?.map(x => x.side) ?? []; }
@@ -115,6 +119,7 @@ export class Telephone {
     if (a === 'plein') return enter();
     if (a === 'ajouter') return this.ajouterJoueur();
     if (a === 'passe') { this.liaison.changer(this.passage()); return; }
+    if (a === 'forcer') { this.force = true; return this.dessiner(); }
     if (a === 'retour') return this.retour();
     if (a === 'continuer') { this.recues = false; return this.dessiner(); }
     if (a === 'piger') { this.pioche = true; return this.dessiner(); }
@@ -237,6 +242,7 @@ export class Telephone {
     return [`<h1>${v.pige ? 'Prenez votre deuxième carte' : 'Prenez une carte'}</h1>${prise !== undefined ? this.prises() : ''}<div class="table-cartes ${v.pige ? 'serre' : ''}">${v.table.map((c, k) => c === null ? '<i></i>' : `<button data-a="prendre" data-k="${k}" ${G.peutPrendre(v, k) ? '' : 'disabled'} aria-label="${quelles(c, 1)}"><img src="img/carte-${nomCarte(c)}.webp" alt=""></button>`).join('')}<button data-a="prendre" data-k="-1" ${v.pioche + v.defausse ? '' : 'disabled'} aria-label="Au hasard"><img src="img/carte-dos.webp" alt=""></button></div><p class="sous">${v.pige && v.table.includes(G.LOCO) ? 'Une locomotive visible compte pour 2 cartes : pas en deuxième.' : 'Le dos vert, c’est une carte au hasard.'}${!v.pige && v.table.includes(G.LOCO) ? ' Une locomotive visible compte pour 2 cartes.' : ''}</p>${this.cachees(-1, false)}`, `${v.pige ? '' : '<button data-a="retour">Retour</button>'}${this.tenir()}`];
   }
   resultat() {
+    if (!this.revele) return [`<div class="centre"><h1>On compte les points</h1><p>${this.solo ? 'Regardez la carte : le gagnant est dévoilé à la fin.' : 'Regardez l’iPad : le gagnant est dévoilé à la fin.'}</p><p class="note">Un toucher sur la carte passe à la suite. Deux touchers rapides passent tout.</p></div>`, !this.solo && (this.sansTable || this.tard) ? '<button data-a="forcer">Voir le résultat ici</button>' : ''];
     const { J, ordre, gagnants } = this.v.score, x = J[this.moi], gagne = gagnants.includes(this.moi), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0', somme = oui => x.t.filter(y => y.ok === oui).reduce((t, { k }) => t + G.TRAJETS[k].p, 0);
     return [`<div class="centre">${badge(ordre[0], 64)}<h1>${gagne ? gagnants.length > 1 ? 'Victoire partagée !' : 'Victoire !' : `${echappe(this.places[ordre[0]].nom)} gagne`}</h1></div><ul class="rangs">${ordre.map(j => `<li class="${j === this.moi ? 'moi' : ''}">${badge(j)}<b>${echappe(this.places[j].nom)}</b><em>${J[j].total}</em></li>`).join('')}</ul><div class="bilan trois"><span>Voies<b>${x.voies}</b></span><span>Trajets réussis<b>${signe(somme(true))}</b></span><span>Trajets ratés<b>${signe(-somme(false))}</b></span><span>Longue ligne<b>${x.longue}${x.bonus ? ' <em>+10</em>' : ''}</b></span></div>${this.mesTrajets()}`, `<button class="or" data-a="encore">${this.solo ? 'Rejouer' : 'Rejouer ensemble'}</button><button data-a="quitter">Quitter</button>`];
   }

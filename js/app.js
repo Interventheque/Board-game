@@ -11,6 +11,7 @@ import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
 import { tableGuide } from './table-guide.js';
+import './no-zoom.js';
 import * as zoom from './zoom.js';
 import * as online from './online.js';
 import * as offline from './offline.js';
