@@ -1,0 +1,15 @@
+/* 4 en ligne : le style de Block-S (css/board.css), une grille au milieu et un panneau de chaque côté. app.js donne les places. */
+#jeu { position: fixed; inset: var(--t) var(--r) var(--b) var(--l); overflow: hidden; }
+#plateau { touch-action: none; } #plateau > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; } #face, #marques, #jetons { pointer-events: none; } #jetons { overflow: hidden; }
+#jetons canvas { position: absolute; will-change: transform; } #jetons .tenu { transition: left .09s ease-out; }
+#marques circle { fill: none; stroke: #fff; } #marques .ou { fill: var(--c); fill-opacity: .38; stroke: var(--c); } #marques .gagne { animation: bat 1s ease-in-out infinite; } #marques line { stroke: #fff; stroke-linecap: round; }
+@keyframes bat { 50% { opacity: .25; } } @media (prefers-reduced-motion: reduce) { #marques .gagne { animation: none; } #jetons .tenu { transition: none; } }
+.fini #jetons canvas:not(.bon) { opacity: .45; transition: opacity .4s; }
+.place .chip { height: 46px; font-size: 19px; } .place .chip i { border-radius: 50%; width: 20px; height: 20px; } .place .chip b { font-size: 20px; }
+.place .say { font-size: 20px; min-height: 48px; } .place .drawer { display: grid; grid-template-columns: repeat(var(--col), auto); align-content: space-evenly; cursor: grab; }
+.drawer i { width: var(--j); height: var(--j); background: var(--image) 50% / 100% 100%; } .drawer i.pris { opacity: .1; }
+.place .agir { min-height: 46px; font-size: 18px; } .place .agir.fort { background: #fff; color: var(--dark); }
+.place .agir[disabled] { visibility: hidden; }
+.place.flat .info { flex: 0 0 min(300px, 48%); } .place.petit .info { flex: 1; } .place.petit .say { font-size: 17px; min-height: 40px; } .place.petit .chip { height: 40px; font-size: 17px; }
+#outils { position: absolute; display: flex; gap: 6px; } #outils button { width: 46px; min-height: 46px; padding: 0; }
+.siege { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; } .siege i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); } dialog ul { margin: 0 0 10px; padding-left: 22px; font-weight: 500; line-height: 1.35; }

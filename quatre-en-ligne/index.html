@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>4 en ligne</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="4 en ligne">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b232c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icone.png">
+<link rel="apple-touch-icon" href="img/icone.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/board.css">
+<link rel="stylesheet" href="css/quatre.css">
+</head>
+<body>
+<main id="jeu">
+  <section id="plateau" role="application" aria-label="Grille de 7 colonnes et 6 rangées"><canvas id="dos"></canvas><div id="jetons"></div><canvas id="face"></canvas><svg id="marques" aria-hidden="true"></svg></section>
+  <section class="place" id="place0" aria-label="Joueur rouge"></section>
+  <section class="place" id="place1" aria-label="Joueur bleu"></section>
+  <div id="outils"></div>
+</main>
+<dialog id="fenetre"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

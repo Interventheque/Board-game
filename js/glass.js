@@ -62,3 +62,8 @@ export function board(size, C, M, { gap = Math.max(2, Math.round(C / 26)), cell 
   for (const [x, y, w, h, X, Y] of [[M, M, S - 2 * M, 14 * e, 0, 1], [M, M, 14 * e, S - 2 * M, 1, 0]]) { const s = g.createLinearGradient(x, y, x + X * w, y + Y * h); s.addColorStop(0, '#1b232c70'); s.addColorStop(1, '#1b232c00'); g.fillStyle = s; g.fillRect(x, y, w, h); }
   return canvas;
 }
+// A round token of diameter D, with a groove inside its rim.
+export function disc(D, colour, C, lift = 0) {
+  const u = C / 76, r = D / 2, dist = (x, y) => r - Math.hypot(x - r, y - r);
+  return shaded(body(D, D, colour, u, D, dist, (x, y, d) => 2.6 * u * Math.exp(-(((d - r * .42) / (2.4 * u)) ** 2))), colour, u, lift);
+}
