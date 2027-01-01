@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Sept : images</title>
+<!-- La carte de l'accueil (images.html, fenêtre de 1200 × 900) et l'icône (images.html?icone, les 512 premiers pixels). Photographier l'écran, puis enregistrer carte.webp (qualité 84) et icone.png. -->
+<link rel="stylesheet" href="../../css/fonts.css"><link rel="stylesheet" href="../../css/cards.css"><body style="margin:0"><script type="module">
+import { ICONS, back, number, special } from '../../js/cards.js';
+const icone = location.search === '?icone', [W, H, w] = icone ? [512, 512, 316] : [1200, 900, 262], cartes = icone ? [number(7, { w })] : [back('sept', { w }), number(12, { w }), special(ICONS.heart, '#c22a44', { w }), number(7, { w })], e = 26, L = cartes.length * (w + e) - e;
+document.body.innerHTML = `<div class="felt" style="position:relative;width:${W}px;height:${H}px;overflow:hidden">${cartes.map((c, i) => `<div style="position:absolute;left:${(W - L) / 2 + i * (w + e)}px;top:${(H - 1.43 * w) / 2}px">${c}</div>`).join('')}</div>`;
+</script>
