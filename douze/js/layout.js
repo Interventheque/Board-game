@@ -1,6 +1,6 @@
 // Where everything goes on the iPad, without any display. The stage has a short side of SHORT, then app.js scales it as a whole.
 // x and y are always the middle of a thing. w is the width of a card; its height is 1.4 times that.
-export const SHORT = 820, LONG = 690, DEEP = 180, SMALL = .86, DEEPER = 24;   // DEEPER: how much a card of a row leaves of the one under it
+export const SHORT = 820, LONG = 690, DEEP = 190, SMALL = .86, DEEPER = 24;   // DEEPER: how much a card of a row leaves of the one under it
 export const stage = (w, h) => { const k = Math.min(w, h) / SHORT; return { k, W: w / k, H: h / k }; };
 const TURN = { bas: 0, gauche: 90, haut: 180, droite: -90 };
 // With phones: one place per player, in front of them. The player to move is bigger.

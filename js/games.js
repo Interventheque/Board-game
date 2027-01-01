@@ -15,6 +15,7 @@ export const ALL = [
   { id: 'imposteur', name: 'L’imposteur', text: 'Mots secrets · 3 à 8 joueurs', page: 'imposteur/', picture: 'imposteur/img/carte.webp', folder: true },
   { id: 'longueur-d-onde', name: 'Longueur d’onde', text: 'Indices et cible cachée · 2 joueurs et plus', page: 'longueur-d-onde/', picture: 'longueur-d-onde/img/carte.webp', folder: true },
   { id: 'bonne-annee', name: 'La bonne année', text: 'Dates à deviner · 2 à 8 joueurs', page: 'bonne-annee/', picture: 'bonne-annee/img/carte.webp', folder: true },
+  { id: 'douze', name: 'Douze', text: 'Cartes de 1 à 12 · 1 à 4 joueurs', page: 'douze/', picture: 'douze/img/carte.webp', folder: true },
   { id: 'bataille-navale', name: 'Bataille navale', text: 'Flottes secrètes · 1 ou 2 joueurs', page: 'bataille-navale/', picture: 'bataille-navale/img/carte.webp', folder: true },
   { id: 'conquete', name: 'Conquête', text: 'SPQR ou Dynastie · 1 à 4 joueurs', page: 'conquete.html', picture: 'img/carte-conquete.webp' },
   { id: 'trains', name: 'Trains du Canada', text: 'D’un océan à l’autre · 1 à 4 joueurs', page: 'trains/', picture: 'img/carte-trains.webp' },

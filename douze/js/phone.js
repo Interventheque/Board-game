@@ -9,7 +9,7 @@ const tel = game.firstChild, name = tel.querySelector('.name'), say = tel.queryS
 let view = null, here = null, gone = false, sel, shown = '', had = 0;   // sel: the card just touched, until the iPad has answered
 function size() {   // the largest cards that fit: one row sideways, three and two upright
   const wide = innerWidth > innerHeight, n = wide ? 5 : 3, W = hand.clientWidth, H = hand.clientHeight, gap = 10;
-  return Math.floor(Math.max(50, Math.min((W - gap * (n - 1)) / n, wide ? (H - 34) / 1.4 : (H - gap - 40) / 2 / 1.4, 190)));
+  return Math.floor(Math.max(50, Math.min((W - gap * (n - 1)) / n, wide ? (H - 24) / 1.4 : (H - gap - 60) / 2 / 1.4, 190)));
 }
 function draw() {
   const v = view, trouble = gone ? 'Ce code ne marche plus. Visez celui que montre l’iPad.' : !link.on ? 'Connexion…' : here && !here.includes(TABLE) ? 'L’iPad n’est pas connecté.' : !v ? 'Attendez le début de la partie.' : '';
