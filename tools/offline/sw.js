@@ -1,4 +1,4 @@
-// Keeps both Conquête games on the device, to play without Internet.
+// Keeps both Conquête games and those of js/games.js on the device, to play without Internet.
 // tools/offline/build.mjs fills in the two lines below and writes the result as sw.js, before each deployment.
 // Online, the newest version is always the one played. Offline, the last version that was kept whole.
 const VERSION = '__VERSION__';
@@ -42,21 +42,21 @@ async function published() {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 2500);
   try { return (await (await fetch(ROOT + 'version.json', { cache: 'no-store', signal: stop.signal })).json()).version ?? null; } catch { return null; } finally { clearTimeout(timer); }
 }
-async function openPage(e) {
+async function openPage(e, path) {
   const latest = await published();
   fromNetwork = latest !== null && latest !== VERSION;
   // The browser looks for the new worker by itself after each opening. Waiting for it here would keep this one busy and block it.
   if (fromNetwork) try { return await fetch(e.request); } catch { fromNetwork = false; }
-  return await kept('') ?? fetch(e.request);
+  return await kept(path) ?? fetch(e.request);
 }
 async function file(request, path) {
-  if (fromNetwork) try { return await fetch(request); } catch (x) { if (!path.startsWith('img/')) throw x; }   // never old code in a new page
+  if (fromNetwork) try { return await fetch(request); } catch (x) { if (!/(^|\/)img\//.test(path)) throw x; }   // never old code in a new page
   return await kept(path) ?? fetch(request);
 }
 self.addEventListener('fetch', e => {
   const { request } = e, url = request.url.split(/[?#]/)[0];
   if (request.method !== 'GET' || !url.startsWith(ROOT)) return;
-  const path = url.slice(ROOT.length).replace(/^index\.html$/, '');
+  const path = url.slice(ROOT.length).replace(/(^|\/)index\.html$/, '$1');
   if (!(path in FILES)) return;   // api/, trains/ and the rest go straight to the site
-  e.respondWith(request.mode === 'navigate' && path === '' ? openPage(e) : file(request, path));
+  e.respondWith(request.mode === 'navigate' && /^$|\/$/.test(path) ? openPage(e, path) : file(request, path));
 });
