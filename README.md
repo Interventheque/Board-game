@@ -35,6 +35,7 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/fullscreen.js` : le bouton « Plein écran » à côté du menu, caché quand il ne sert à rien.
 - `js/glass.js`, `js/drag.js`, `js/seats.js`, `css/board.css` : ce que partagent les petits jeux de plateau. Les pièces de verre, le glissement du doigt, et le panneau qui va du côté de la personne qui joue sans que le plateau bouge.
 - `fonts/`, `css/fonts.css` : les polices, sous licence SIL OFL.
+- `bataille-navale/` : Bataille navale. Sons mixés par `tools/bataille-navale/sons.py` à partir d'enregistrements CC0 de Kenney, d'OpenGameArt (paquet npm `game-sound-effects`) et du SFX Kit de Wyzowl ; les vagues sont celles de Conquête.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
 
 ## Sources de la carte

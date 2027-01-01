@@ -37,18 +37,18 @@ function placer() {
   const { L, H, debout, petit } = mesurer(); u = Math.floor(debout ? Math.min((L - 24) / N, (H - (petit ? 190 : 260)) / N) : Math.min((H - (petit ? 24 : 100)) / N, (L - (petit ? 300 : 440)) / N));
   jeu.style.setProperty('--c', COULEURS[qui]);
   jeu.innerHTML = `<section id="placer"><div class="mer" id="mienne" style="--u:${u}px;--c:${COULEURS[qui]}"></div><div class="mots"><button id="menu" aria-label="Menu">${trait('M4 6.500h16M4 12h16M4 17.500h16')}</button><h1>${esc(nom(qui))}, place ta flotte</h1><p>Glisse un navire.<br>Touche-le pour le tourner.</p><div class="actions"><button class="blanc" id="melanger" aria-label="Placer au hasard" title="Placer au hasard">${MELANGER}</button><button class="blanc" id="termine">J’ai terminé</button></div></div></section>`;
-  poser(); $('melanger').onclick = () => { flottes[qui] = melanger(); poser(); }; $('termine').onclick = termine; $('menu').onclick = menu; $('mienne').onpointerdown = saisir;
+  poser(); $('melanger').onclick = () => { flottes[qui] = melanger(); poser(); son.jouer('vagues'); }; $('termine').onclick = termine; $('menu').onclick = menu; $('mienne').onpointerdown = saisir;
 }
 const poser = () => { $('mienne').innerHTML = flottes[qui].map(x => navire(x)).join(''); };
 function saisir(e) {
   const mer = $('mienne'), r = mer.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, k = Math.floor(y / u) * N + Math.floor(x / u), f = flottes[qui], b = f.find(n => cases(n).includes(k)); if (!b || mer.dataset.pris) return;
   e.preventDefault(); mer.dataset.pris = '1'; mer.setPointerCapture(e.pointerId); const el = mer.querySelector(`[data-n=${b.n}]`); let bouge = false, but = b;
   const suivre = ev => { if (ev.pointerId !== e.pointerId) return; const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY; if (!bouge && Math.hypot(dx, dy) < 9) return;
-    if (!bouge) { bouge = true; el.classList.add('pris'); mer.insertAdjacentHTML('afterbegin', '<i id="ici"></i>'); }
+    if (!bouge) { bouge = true; son.jouer('vagues'); el.classList.add('pris'); mer.insertAdjacentHTML('afterbegin', '<i id="ici"></i>'); }
     el.style.left = `${b.c * u + dx}px`; el.style.top = `${b.l * u + dy}px`; but = plusProche(f, { ...b, l: b.l + dy / u, c: b.c + dx / u });
     const g = NAVIRES[b.n]; $('ici').style.cssText = `${case_(but.l * N + but.c)};width:${(but.v ? 1 : g) * u}px;height:${(but.v ? g : 1) * u}px`; };
   const fin = ev => { if (ev.pointerId !== e.pointerId) return; for (const t of ['pointermove', 'pointerup', 'pointercancel']) mer.removeEventListener(t, t === 'pointermove' ? suivre : fin); delete mer.dataset.pris;
-    if (ev.type === 'pointercancel') but = b; else if (!bouge) but = tourner(f, b, k);
+    if (ev.type === 'pointercancel') but = b; else if (!bouge) { but = tourner(f, b, k); son.jouer('vagues'); }
     flottes[qui] = f.map(n => n.n === b.n ? but : n); poser(); };
   mer.addEventListener('pointermove', suivre); mer.addEventListener('pointerup', fin); mer.addEventListener('pointercancel', fin);
 }
