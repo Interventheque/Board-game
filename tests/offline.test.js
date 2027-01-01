@@ -19,8 +19,8 @@ test('each game of the list has its page and its picture, and everything they as
     for (const [, path] of read(`${id}/index.html`).matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(new URL(path, `https://x/${id}/`).pathname.slice(1) in files, `${id}: ${path}`);
   }
 });
-test('the home page shows the five games, and the way to each is kept', () => {
-  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', 'Bataille navale', 'Conquête', 'Trains du Canada']);
+test('the home page shows the six games, and the way to each is kept', () => {
+  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', 'Mémoire', 'Bataille navale', 'Conquête', 'Trains du Canada']);
   for (const g of ALL) { assert.ok(g.picture in files, g.picture); assert.ok(g.id === 'trains' || g.page in files, g.page); }
 });
 test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
@@ -33,8 +33,8 @@ test('one Home Screen icon covers the home page and every game', () => {
   for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
   for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
 });
-// Bataille navale can also have an icon of its own: it opens on the game, and the way back to the home page stays full screen.
-test('the icon of Bataille navale opens the game and still covers the home page', () => {
-  assert.ok(read('bataille-navale/index.html').includes('rel="manifest" href="manifest.json"')); const m = JSON.parse(read('bataille-navale/manifest.json')), at = 'https://x/bataille-navale/manifest.json';
-  assert.equal(new URL(m.start_url, at).href, 'https://x/bataille-navale/'); assert.equal(new URL(m.scope, at).href, 'https://x/'); assert.ok('bataille-navale/img/icone.png' in files && 'bataille-navale/manifest.json' in files);
+// These games can also have an icon of their own: it opens on the game, and the way back to the home page stays full screen.
+for (const id of ['bataille-navale', 'memoire']) test(`the icon of ${id} opens the game and still covers the home page`, () => {
+  assert.ok(read(`${id}/index.html`).includes('rel="manifest" href="manifest.json"')); const m = JSON.parse(read(`${id}/manifest.json`)), at = `https://x/${id}/manifest.json`;
+  assert.equal(new URL(m.start_url, at).href, `https://x/${id}/`); assert.equal(new URL(m.scope, at).href, 'https://x/'); assert.ok(`${id}/img/icone.png` in files && `${id}/manifest.json` in files);
 });
