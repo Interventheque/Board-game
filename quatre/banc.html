@@ -62,7 +62,7 @@ async function go() {
     if (Math.random() < .15) { const bad = pl.hand.find(id => !R.may(s, s.turn, id)); if (bad !== undefined) { press(card(bad)); await nap(60); count('refus'); if (state().n !== s.n) trouble('carte refusée jouée'); if (stop === 'refus') { note = 'refus'; return out(); } } }
     if (m.play !== undefined) { press(card(m.play)); const ask = R.asks(R.table(s), pl.hand, m.play); if (ask) { await until(() => root.querySelector('.ask'), 'choix'); if (stop === ask) { note = ask; return out(); } const sel = { colour: s.phones ? `[data-colour="${m.colour}"]` : `[data-t=colour][data-i="${m.colour}"]`, other: s.phones ? `[data-other="${m.other}"]` : `[data-t=other][data-i="${m.other}"]` }[ask]; press(root.querySelector(sel)); count(ask); } }
     else if (m.keep) { press(root.querySelector(s.phones ? '[data-do=keep]' : '[data-t=keep]')); count('keep'); } else { press(s.phones && Math.random() < .5 ? f.querySelector('[data-do=draw]') : d.querySelector('[data-t=deck]')); count('draw'); }
-    played++; await until(() => { const x = state(); return !x || x.n !== s.n; }, `coup ${JSON.stringify(m)} ${JSON.stringify({ n: s.n, turn: s.turn, due: s.due, drawn: s.drawn })}`, 4000); out();
+let went = false; for (let t = 0; t < 1200 && !went; t += 20) { await nap(20); const x = state(); went = !x || x.n !== s.n; } if (went) { played++; out(); } else { count('reprise'); stuck(s); }   // a phone waits for the iPad's answer before it takes another touch
   }
   if (q.has('perte')) {
     const s2 = state(), f = phone(s2, s2.turn), src = f.src; await nap(900); for (const ws of [...all]) if (ws.id === f.id) ws.close(); f.remove();
