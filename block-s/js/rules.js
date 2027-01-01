@@ -5,20 +5,19 @@ export const SHAPES = DRAWN.map(s => s.split('/').flatMap((row, y) => [...row].f
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 
 const tidy = cells => { const x0 = Math.min(...cells.map(c => c[0])), y0 = Math.min(...cells.map(c => c[1])); return cells.map(([x, y]) => [x - x0, y - y0]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
-// A quarter turn to the right, and the mirror. Both take and give tidy squares.
+// A quarter turn to the right. Pieces are never flipped over: Jay's rule, unlike the game people know.
 export const turned = cells => tidy(cells.map(([x, y]) => [-y, x]));
-export const flipped = cells => tidy(cells.map(([x, y]) => [-x, y]));
-// All the different ways to hold each shape.
+// The different ways to hold each shape, each one a quarter turn after the other.
 export const WAYS = SHAPES.map(cells => {
   const seen = new Map(); let c = tidy(cells);
-  for (let f = 0; f < 2; f++) { for (let r = 0; r < 4; r++) { seen.set(String(c), c); c = turned(c); } c = flipped(c); }
+  for (let r = 0; r < 4; r++) { seen.set(String(c), c); c = turned(c); }
   return [...seen.values()];
 });
 
-// Two or three players start inside a smaller board, at the same distance from one another; four start in the corners.
+// Everyone starts in a corner, clockwise. Fewer players, smaller board. Checked with robots: the empty corner favours nobody.
 export const BOARDS = {
-  2: { size: 14, starts: [[4, 9], [9, 4]] },
-  3: { size: 17, starts: [[3, 12], [8, 3], [13, 12]] },
+  2: { size: 14, starts: [[0, 13], [13, 0]] },
+  3: { size: 17, starts: [[0, 16], [0, 0], [16, 0]] },
   4: { size: 20, starts: [[0, 19], [0, 0], [19, 0], [19, 19]] },
 };
 

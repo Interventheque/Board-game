@@ -31,6 +31,7 @@ Pour jouer en plein écran sur iPad : ouvrir le lien dans Safari, toucher Partag
 - `js/offline.js`, `tools/offline/` : le jeu hors ligne. Wrangler lance `build.mjs` avant chaque mise en ligne : il écrit `sw.js`, qui garde tous les fichiers sur l'appareil, et `version.json`. Rien à tenir à jour à la main. Sur un ordinateur, ajouter `?hors-ligne` à l'adresse pour l'essayer.
 - `js/games.js` : la liste des autres jeux du menu. Une ligne y suffit pour qu'un jeu ait sa carte et sa copie hors ligne.
 - `block-s/` : Block-S, le jeu de pièces qui se touchent par les coins (règles, robots, écran).
+- `js/fullscreen.js` : le bouton « Plein écran » à côté du menu, caché quand il ne sert à rien.
 - `js/glass.js`, `js/drag.js`, `js/seats.js`, `css/board.css` : ce que partagent les petits jeux de plateau. Les pièces de verre, le glissement du doigt, et le panneau qui va du côté de la personne qui joue sans que le plateau bouge.
 - `fonts/`, `css/fonts.css` : les polices, sous licence SIL OFL.
 - `tests/` : vérification des règles et du robot, avec `npm test`.
