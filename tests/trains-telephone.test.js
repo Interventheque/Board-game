@@ -1,5 +1,6 @@
 // Le téléphone d'un joueur, sans navigateur : ce qui est écrit à l'écran pendant une partie complète.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const noeud = () => ({ innerHTML: '', setAttribute() {}, textContent: '', dataset: {}, style: { setProperty() {} }, classList: { toggle() {}, add() {}, remove() {} }, E: {}, addEventListener(t, f) { this.E[t] = f; }, querySelector: () => null, enfants: [], append(x) { this.enfants.push(x); x.parent = this; }, remove() { if (this.parent) this.parent.enfants = this.parent.enfants.filter(x => x !== this); } });
 const dlg = Object.assign(noeud(), { open: false, showModal() { this.open = true; }, close() { this.open = false; } }), F = {}, D = {};
@@ -109,4 +110,9 @@ test('téléphone : relevé, la main et les trajets paraissent; reposé, tout di
     const a = decider(G.vue(s, j), j, 'moyen', r); if (a.type === 'piger' && !s.pige) { tel.action({ a: 'piger' }); T.secret('piger à plat'); tel.action({ a: 'prendre', k: a.k }); T.secret('carte prise à plat'); if (a.k < 0 && salle.etat.pige) assert.match(T.ecran(), /Vous avez pigé<.small><b>une carte au hasard/); } else if (a.type === 'construire') { tel.recevoir({ t: 'touche', i: a.i, k: a.k, carte: null }); T.secret('construire à plat'); assert.ok(!/class="paie"/.test(T.ecran())); H.tenir(null, 75); assert.match(T.ecran(), /class="paie"/); tel.action({ a: 'construire' }); } else T.faire(S.coup(salle, j, a, r));
   }
   assert.equal(salle.etat.phase, 'fin'); assert.ok(vues > 15); tel.detruire();
+});
+test('les couches de la carte sont superposées : aucune règle de style ne décale les voies des villes', () => {
+  const css = readFileSync(new URL('../trains/css/trains.css', import.meta.url), 'utf8');
+  assert.match(css, /\.plan > svg, \.plan > canvas \{ margin: 0; padding: 0; position: absolute; left: 0; top: 0;/);
+  for (const c of ['fond', 'bas', 'locos']) assert.doesNotMatch(css, new RegExp(`(^|[\\s},])\\.${c} \\{[^}]*(margin|padding|top|transform|translate|display)`, 'm'), c);
 });

@@ -5,7 +5,7 @@
 const FICHIERS = {
  "../js/music.js": "1a5368a91a6e77a4",
  "../js/qr.js": "6e10fa8451a5ce80",
- "css/trains.css": "1184d7766cf841cf",
+ "css/trains.css": "85141b756291f647",
  "fonts/alegreya-sans-500.woff2": "dedb7e4dce28b07c",
  "fonts/alegreya-sans-700.woff2": "1a2f3006ecc70434",
  "fonts/alegreya-sans-800.woff2": "0edde0f55307d85e",
@@ -54,7 +54,7 @@ const FICHIERS = {
  "./": "fa6e717abe5c232b",
  "js/aide.js": "5777d93b1ab59c6d",
  "js/anciens.js": "a72c19b37c59883d",
- "js/app.js": "679cb3ff446feb89",
+ "js/app.js": "ff7dfbab4078f82f",
  "js/billets.js": "987ab2f3e8f0b7bc",
  "js/dessins.js": "855f88684948470e",
  "js/enregistres.js": "8087661b59ed72f6",
@@ -79,7 +79,7 @@ const FICHIERS = {
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "69569abd27eef100"
 };
-const VERSION = '859adba39ecd15c3';
+const VERSION = 'bf19ad729fa05860';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

@@ -32,7 +32,7 @@ function accueil() {
   const modes = `<div class="modes"><button data-mode="solo" aria-pressed="${solo}"><b>Solo sur cet iPad</b><span>Vous contre 1 à 3 robots. Sans téléphone, même sans Internet.</span></button><button data-mode="table" aria-pressed="${!solo}"><b>Mode table</b><span>L’iPad au milieu, chaque joueur avec son téléphone. Avec Internet.</span></button></div>`;
   racine.className = 'accueil';
   racine.innerHTML = `<div class="feuille"><a class="retour" href="../" data-a="menu">← Jeux de société</a><img class="loco" src="img/wagon-locomotive.webp" alt=""><h1>Trains du Canada</h1><p>Construisez des voies d’un océan à l’autre et reliez les villes de vos trajets secrets.</p>
-    ${tel ? revenir + code + '<section><h3>Préparer une table</h3><p>Une table se prépare sur un iPad posé à plat. Chaque joueur prend ensuite son téléphone.</p></section>' : modes + (solo ? enSolo() : enLigne ? revenir + aTable() + code : SANS_RESEAU)}<p class="bas"><button data-a="guide">Voir comment jouer</button><button data-a="regles">Règles du jeu</button></p></div>`;
+    ${tel ? revenir + code + '<section><h3>Préparer une table</h3><p>Une table se prépare sur un iPad posé à plat. Chaque joueur prend ensuite son téléphone.</p></section>' : modes + (solo ? enSolo() : enLigne ? revenir + aTable() + code : SANS_RESEAU)}<p class="bas-page"><button data-a="guide">Voir comment jouer</button><button data-a="regles">Règles du jeu</button></p></div>`;
   racine.onsubmit = e => { e.preventDefault(); rejoindre(); };
   racine.onclick = async e => {
     const b = e.target.closest('button, .retour'); if (!b) return; const d = b.dataset, redessiner = () => { const y = racine.scrollTop; accueil(); racine.scrollTop = y; };
