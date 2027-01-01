@@ -15,7 +15,7 @@ class Appareil {
   dire(m) { this.ws.send(JSON.stringify(m)); }
   recevoir(m) {
     this.recu.push(m.t); if (m.t === 'refus') throw new Error('refusé : ' + m.code);
-    if (m.t === 'etat') this.side = m.side;
+    if (m.t === 'etat') { this.side = m.side; this.choisi = false; }
     const d = m.t === 'coups' ? m.steps.at(-1) : m; if (!d.state) return;
     // Aucun message ne doit contenir la main ou les trajets d'une autre place.
     for (const e of m.t === 'coups' ? m.steps : [m]) { e.state.J.forEach((J, j) => { assert.ok(j === this.side || !('m' in J) && !('offre' in J) && (e.state.phase === 'fin' || !('t' in J)), 'une main a fui'); }); assert.equal(typeof e.state.pioche, 'number'); for (const x of e.ev ?? []) if (x.t === 'pige' && x.k === -1) assert.equal(x.c === null, x.j !== this.side, 'une carte du paquet a fui'); else if (x.t === 'voie') assert.deepEqual(Object.keys(x).sort(), ['i', 'j', 'k', 'l', 'n', 'pts', 'q', 't'], 'seules les cartes payées se montrent'); }
@@ -23,6 +23,7 @@ class Appareil {
     this.seq = d.seq; const s = this.etat = d.state; if (s.phase === 'fin') return this.ok();
     if (this.side === 9) return;
     const moi = s.J[this.side], choisir = s.phase === 'choix' && moi.offre.length; if (!choisir && (s.phase !== 'jeu' || s.tour !== this.side)) return;
+    if (choisir) { if (this.choisi) return; this.choisi = true; }   // sa réponse est en route
     if (this.coupures && ++this.coups % this.coupures === 0) { this.retours++; this.seq = undefined; this.ws.close(); return this.ouvrir(); }
     this.dire({ t: 'coup', seq: this.seq, action: decider(s, this.side, 'moyen', Math.random) });
   }

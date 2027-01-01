@@ -32,7 +32,9 @@ export class Solo extends Table {
     super.recevoir(m);
   }
   async derouler() { await super.derouler(); if (!this.occupe && this.v && !this.mort) this.dessus(); }
-  async montrer(e) { this.recents = e.recents ?? []; for (const x of e.ev) if (!x.j && ['pige', 'voie', 'garde'].includes(x.t)) this.panneau.pigees = x.t !== 'pige' ? [] : [...this.v.pige ? this.panneau.pigees : [], { c: x.c, vue: true }]; await super.montrer(e); }
+  async montrer(e) { this.recents = e.recents ?? []; for (const x of e.ev) if (!x.j && ['pige', 'voie', 'garde'].includes(x.t)) this.panneau.pigees = x.t !== 'pige' ? [] : [...this.v.pige ? this.panneau.pigees : [], { c: x.c, vue: true }]; const avant = this.v.J[0]; await super.montrer(e);
+    // Votre trajet vient d'être complété : on le tamponne tout de suite.
+    if (e.ev.some(x => x.t === 'voie' && !x.j)) for (const k of e.state.J[0].t) if (!G.reussi(avant, k) && G.reussi(e.state.J[0], k) && !this.mort) { const ms = 1500 * this.allure(), oter = this.juger(0, G.TRAJETS[k], true, ms); await this.pause(ms); oter(); } }
   cible(j, nom) {
     const e = this.racine.querySelector(j ? `[data-robot="${j}"]` : nom === 'dos-trajet' ? '.milieu' : `.tas[data-c="${nom}"]`) ?? this.racine.querySelector('.bande'), r = e.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: 0 };
@@ -45,12 +47,12 @@ export class Solo extends Table {
   }
   toucher(x, y) {
     const v = this.v, dans = (r, m = 5) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m; if (!v || ouverte()) return;
-    if (this.occupe || this.file.length) { this.presse = true; return; }
+    if (this.occupe || this.file.length) return this.passer();
     if (v.phase === 'choix') return this.dire('Choisissez d’abord vos trajets'); if (v.phase === 'fin') return this.resultat();
     const l = R.touchee(this.g, this.pos, x, y); if (l >= 0) { const J = v.J[l]; return this.dire(`${l ? this.places[l].nom : 'Vous'} : ${J.pts} point${J.pts > 1 ? 's' : ''}, ${J.w} wagon${J.w > 1 ? 's' : ''}`); }
     this.agir(x, y, v, P.disposition(this.g, false), dans);
   }
-  resultat() { super.resultat(); this.liaison.dire({ t: 'vu' }); this.dessus(); }
+  resultat(fete) { super.resultat(fete); this.liaison.dire({ t: 'vu' }); this.dessus(); }
 }
 
 // Ce que montrerait le téléphone, réparti autour de la carte. Il lit la même partie que l'écran, au même moment.
@@ -70,7 +72,7 @@ class Panneau extends Telephone {
   menu() { this.solo.menu(); }
   action(d) {
     if (this.occupe && d.a !== 'menu' && d.a !== 'trajet') return;
-    if (d.a === 'trajet') { this.vu = this.vu === +d.t ? null : +d.t; jouerSon('choix'); return this.solo.dessus(); }
+    if (d.a === 'trajet') { this.vu = this.vu === +d.t ? null : +d.t; jouerSon('touche'); return this.solo.dessus(); }
     super.action(d); if (d.a === 'cocher') this.solo.dessus(); if (d.a === 'cote') this.solo.dessus();
   }
   // Les trajets à tracer sur la carte : ceux qu'on choisit, ou celui qu'on vient de toucher.

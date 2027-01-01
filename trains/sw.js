@@ -5,7 +5,7 @@
 const FICHIERS = {
  "../js/music.js": "1a5368a91a6e77a4",
  "../js/qr.js": "6e10fa8451a5ce80",
- "css/trains.css": "73bc7f03760d2476",
+ "css/trains.css": "65ef8ef2aeb21531",
  "fonts/alegreya-sans-500.woff2": "dedb7e4dce28b07c",
  "fonts/alegreya-sans-700.woff2": "1a2f3006ecc70434",
  "fonts/alegreya-sans-800.woff2": "0edde0f55307d85e",
@@ -22,10 +22,10 @@ const FICHIERS = {
  "img/carte-rose.webp": "9935a11e6f8eeb3a",
  "img/carte-turquoise.webp": "3ead15dab0dcaf7e",
  "img/carte-vert.webp": "f7a4dd8d0200d6fc",
- "img/fond.webp": "876b90969b8668b9",
+ "img/fond.webp": "61660dd0b5bec114",
  "img/icone.png": "fa497a2470448b28",
  "img/locos.webp": "2360ccc2e4af7419",
- "img/mini.webp": "2ce47933799338b9",
+ "img/mini.webp": "cd236375c5885b24",
  "img/trains-0-0.webp": "5bdf4ee3c6ceacfc",
  "img/trains-0-1.webp": "31747490833b9902",
  "img/trains-0-2.webp": "7b0fa29ed68c533f",
@@ -57,6 +57,7 @@ const FICHIERS = {
  "js/app.js": "679cb3ff446feb89",
  "js/billets.js": "987ab2f3e8f0b7bc",
  "js/dessins.js": "855f88684948470e",
+ "js/enregistres.js": "8087661b59ed72f6",
  "js/guide.js": "8b18c01af4d28498",
  "js/horsligne.js": "09cc80140cc39544",
  "js/inclinaison.js": "53e39cabcb87de38",
@@ -66,19 +67,19 @@ const FICHIERS = {
  "js/parcours.js": "5795614323f4f307",
  "js/plateau.js": "0f4ef35db739c48c",
  "js/regles.js": "218145ffb421da26",
- "js/reseau.js": "f088be0554664de0",
+ "js/reseau.js": "13426aded82ccd1c",
  "js/robots.js": "36ef9506392d0e44",
  "js/salle.js": "9dad50dc279c29ce",
- "js/solo.js": "ec734c77b8ac92fb",
- "js/sons.js": "37a958bc54e7d7d7",
- "js/table.js": "121dfffbcc1970ea",
+ "js/solo.js": "3b4e6c9218546d79",
+ "js/sons.js": "0ab499324413ceb7",
+ "js/table.js": "3d458e05b4830f62",
  "js/teinte.js": "008585ae8bf6e5e5",
- "js/telephone.js": "f5803987576a8f60",
- "js/trace.js": "430e383b53c05c9c",
- "js/wagons.js": "dfa98fd9c088c406",
+ "js/telephone.js": "e74c3a1db99eab10",
+ "js/trace.js": "083ebd3949ddb6a3",
+ "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "69569abd27eef100"
 };
-const VERSION = '58f2bddc2d55b47a';
+const VERSION = '0e715627c5504fa4';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

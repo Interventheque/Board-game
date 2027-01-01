@@ -1,13 +1,13 @@
-// Les sons, calculés sur place : carte, wagon posé, sifflet à vapeur, petite fanfare. Seul l'iPad en joue.
+// Les sons : de vrais bruits de cartes, de bois et de vapeur (enregistres.js). S'ils manquent, des sons calculés les remplacent. Seul l'iPad en joue.
 // La musique est jouée par l'orchestre de Conquête (js/music.js), sur un air écrit pour ce jeu. Elle est éteinte au départ.
 import { musician, TUNES } from '../../js/music.js';
 const lire = k => { try { return localStorage.getItem(k); } catch { return null; } }, noter = (k, x) => { try { localStorage.setItem(k, x); } catch {} };
 let ctx = null, sortie = null, actif = lire('trains-son') !== 'non', musique = lire('trains-musique') === 'oui', ecran = false, muettes = new Set((lire('trains-sons-muets') ?? '').split(',').filter(Boolean));
 // Les familles qu'on peut éteindre une à une : [titre, ce qu'on entend, un exemple, les sons].
 export const FAMILLES = {
-  cartes: ['Cartes', 'Cartes prises, choix touchés', 'carte', ['carte', 'choix']],
-  trains: ['Trains', 'Wagons posés, sifflet, locomotive qui avance', 'sifflet', ['wagon', 'sifflet', 'roule']],
-  annonces: ['Annonces', 'Trajets, dernier tour, victoire', 'trajet', ['trajet', 'cloche', 'fin']],
+  cartes: ['Cartes', 'Cartes prises, lancées ou mélangées', 'glisse', ['glisse', 'tourne', 'eventail', 'melange', 'touche']],
+  trains: ['Trains', 'Wagons de bois, sifflet, vapeur', 'toc', ['toc', 'tchou', 'sifflet', 'accroche']],
+  annonces: ['Annonces', 'Cloche à votre tour, coup de tampon, victoire', 'tour', ['tour', 'cloche', 'tampon', 'froisse', 'pluie']],
 };
 const mes = l => l.join(' ').trim().split(/\s+/).map(x => { const [n, d] = x.split(':'); return [n === '-' ? null : +n, +d]; });
 // « Le train du soir » : une valse lente en ré, guitare et flûte, composée pour ce jeu.
@@ -32,7 +32,7 @@ export function reglerFamille(k, oui) { oui ? muettes.delete(k) : muettes.add(k)
 export function enPartie(oui) { ecran = oui; air(); }
 export function reveiller() {
   try {
-    if (!ctx) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {} ctx = new (window.AudioContext ?? window.webkitAudioContext)(); sortie = ctx.createGain(); sortie.connect(ctx.destination); }
+    if (!ctx) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {} ctx = new (window.AudioContext ?? window.webkitAudioContext)(); sortie = ctx.createGain(); sortie.connect(ctx.destination); charger(); }
     if (ctx.state !== 'running') ctx.resume().then(air).catch(() => {}); else air();
   } catch {}
 }
@@ -45,18 +45,30 @@ function souffle(quand, duree, { f = 2000, q = .8, fort = .2 } = {}) {
   const t = ctx.currentTime + quand, n = Math.ceil(ctx.sampleRate * duree), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const s = ctx.createBufferSource(), p = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; p.type = 'bandpass'; p.frequency.value = f; p.Q.value = q; g.gain.value = fort; s.connect(p).connect(g).connect(ctx.destination); s.start(t);
 }
-const SONS = {
-  carte: () => souffle(0, .13, { f: 3200, fort: .35 }),
-  choix: () => note(620, 0, .09, { type: 'triangle', fort: .07 }),
-  wagon: () => { souffle(0, .07, { f: 900, q: 2, fort: .5 }); note(190, 0, .11, { type: 'triangle', fort: .2, vers: 120 }); },
-  roule: () => souffle(0, .09, { f: 620, q: 1.2, fort: .16 }),
+// Les sons de secours, calculés sur place.
+const toc = () => { souffle(0, .07, { f: 900, q: 2, fort: .5 }); note(190, 0, .11, { type: 'triangle', fort: .2, vers: 120 }); }, papier = () => souffle(0, .13, { f: 3200, fort: .35 }), ting = t => { note(880, t, .6, { fort: .07 }); note(1760, t, .35, { fort: .03 }); };
+const SECOURS = {
+  glisse: papier, tourne: papier, eventail: papier, melange: () => [0, .1, .2, .3, .4].forEach(t => souffle(t, .12, { f: 2800, fort: .2 })), touche: () => note(620, 0, .06, { type: 'triangle', fort: .05 }),
+  toc, accroche: toc, tchou: () => [0, .15, .3, .45].forEach(t => souffle(t, .12, { f: 620, q: 1.2, fort: .16 })), tampon: toc, froisse: () => [0, .08, .17].forEach(t => souffle(t, .09, { f: 4200, fort: .2 })), pluie: papier,
   sifflet: () => { for (const f of [440, 554, 659]) { note(f, 0, .34, { type: 'triangle', fort: .045, attaque: .05 }); note(f, .4, .75, { type: 'triangle', fort: .05, vers: f * .97, attaque: .06 }); } souffle(0, 1, { f: 2600, fort: .05 }); },
-  trajet: () => [523, 659, 784].forEach((f, i) => note(f, i * .07, .22, { type: 'triangle', fort: .07 })),
-  cloche: () => [0, .28, .56].forEach(t => { note(880, t, .6, { fort: .1 }); note(1760, t, .35, { fort: .04 }); }),
-  fin: () => [[392, 0], [523, .16], [659, .32], [784, .48], [659, .7], [784, .84], [1047, 1.02]].forEach(([f, t], i) => { note(f, t, i === 6 ? 1.2 : .3, { type: 'triangle', fort: .11 }); note(f / 2, t, i === 6 ? 1.2 : .3, { fort: .07 }); }),
+  tour: () => ting(0), cloche: () => { ting(0); ting(.28); },
 };
+// Les enregistrements : deux à cinq versions des sons fréquents, jamais deux fois la même de suite, à peine plus haut ou plus bas chaque fois.
+let table = null, voix = []; const tampons = new Map(), dernier = {}, VOIX = 3;
+async function charger() {
+  try {
+    table = ctx.createDynamicsCompressor(); table.threshold.value = -9; table.ratio.value = 8; table.attack.value = .002; const g = ctx.createGain(); g.gain.value = 1.7; g.connect(table).connect(ctx.destination); table.entree = g;
+    const { ENREGISTRES } = await import('./enregistres.js');
+    for (const [n, l] of Object.entries(ENREGISTRES)) { const B = []; for (const x of l) { const o = Uint8Array.from(atob(x), c => c.charCodeAt(0)); B.push(await new Promise((ok, non) => ctx.decodeAudioData(o.buffer, ok, non))); } tampons.set(n, B); }
+  } catch {}   // un vieux navigateur garde les sons calculés
+}
+function enregistre(n, { fort = 1, rapide = 1 } = {}) {
+  const B = tampons.get(n); if (!B) return false; const t = ctx.currentTime; voix = voix.filter(x => x > t); if (voix.length >= VOIX && FAMILLE[n] !== 'annonces' && n !== 'sifflet') return true;   // jamais plus de trois à la fois
+  let k = Math.floor(Math.random() * B.length); if (B.length > 1 && k === dernier[n]) k = (k + 1) % B.length; dernier[n] = k;
+  const s = ctx.createBufferSource(), g = ctx.createGain(), net = FAMILLE[n] === 'annonces' || n === 'sifflet'; s.buffer = B[k]; s.playbackRate.value = rapide * (net ? 1 : .96 + Math.random() * .08); g.gain.value = fort * (net ? 1 : .85 + Math.random() * .2); s.connect(g).connect(table.entree); s.start(); voix.push(t + Math.min(B[k].duration, .5)); return true;
+}
 const FAMILLE = Object.fromEntries(Object.entries(FAMILLES).flatMap(([k, [, , , l]]) => l.map(n => [n, k])));
-export function jouerSon(n) {
+export function jouerSon(n, o) {
   if (!actif || muettes.has(FAMILLE[n]) || !ctx || ctx.state !== 'running') return;
-  try { SONS[n]?.(); if (FAMILLE[n] === 'annonces' || n === 'sifflet') orchestre.duck(ctx, n === 'fin' ? 5 : 2); } catch {}   // la musique recule un peu
+  try { if (!enregistre(n, o)) SECOURS[n]?.(); if (['cloche', 'sifflet'].includes(n)) orchestre.duck(ctx, 2); } catch {}   // la musique recule un peu
 }

@@ -1,7 +1,7 @@
 // L'iPad à plat sur la table : la carte, les trains et les cartes à piger. Il ne reçoit aucune main et aucun trajet.
 import * as G from './regles.js';
 import * as P from './plateau.js';
-import { dessiner, planche } from './wagons.js';
+import { dessiner, planche, CHUTE, POSE } from './wagons.js';
 import { badge, echappe, JOUEUR } from './dessins.js';
 import * as R from './parcours.js';
 import { jouerSon, reveiller, sonActif, reglerSon, musiqueActive, reglerMusique, familleActive, reglerFamille, FAMILLES, enPartie } from './sons.js';
@@ -11,12 +11,14 @@ import { ouvrir, fermer, ouverte, montrerRegles, MESSAGES, FERMER } from './aide
 import { adresse, eveille } from './liaison.js';
 import { qr } from '../../js/qr.js';
 
-const attendre = ms => new Promise(ok => setTimeout(ok, ms)), NIVEAU = { facile: 'facile', moyen: 'moyen', difficile: 'difficile' };
+const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches, NIVEAU = { facile: 'facile', moyen: 'moyen', difficile: 'difficile' };
+// Un seul rythme pour tout : TEMPS est le temps d'un wagon. Une carte en prend trois, une annonce une douzaine.
+const TEMPS = 165;
 let vite = false; try { vite = localStorage.getItem('trains-vite') === 'oui'; } catch {}
 
 export class Table {
   constructor(racine, quitter) {
-    Object.assign(this, { racine, quitter, v: null, places: [], cotes: null, absents: [], choix: null, carte: null, avis: '', mot: '', quart: 0, fixe: null, file: [], occupe: false, presse: false, coups: 0, enLigne: false, pos: [], roule: new Map(), ouvert: -1 });
+    Object.assign(this, { racine, quitter, v: null, places: [], cotes: null, absents: [], choix: null, carte: null, avis: '', mot: '', quart: 0, fixe: null, file: [], occupe: false, presse: false, coups: 0, enLigne: false, pos: [], roule: new Map(), ouvert: -1, sauts: new Set() });
     racine.className = 'table'; teindre('#fbf3df');
     racine.innerHTML = '<div class="plan"><svg class="fond"></svg><svg class="bas"></svg><canvas></canvas><svg class="haut"></svg><svg class="locos"></svg><div class="vol"></div><div class="sieges" hidden></div></div>';
     const $ = s => racine.querySelector(s); Object.assign(this, { plan: $('.plan'), fond: $('.fond'), bas: $('.bas'), toile: $('canvas'), haut: $('.haut'), locos: $('.locos'), vol: $('.vol'), sieges: $('.sieges') });
@@ -46,7 +48,7 @@ export class Table {
       if (!m.state) return this.salon();
       const debut = !this.v; this.v = m.state; enPartie(true); this.sieges.hidden = true; if (ouverte() && this.attente) { this.attente = false; fermer(); }
       if (this.v.phase !== 'fin') this.montree = false; this.pos = this.v.J.map((x, j) => this.v.score ? this.v.score.J[j].total : x.pts); this.ligne = null; this.mesurerLignes();
-      this.orienter(); this.tout(); if (debut) jouerSon('sifflet'); if (this.v.phase === 'fin') this.resultat(); return;
+      this.orienter(); this.tout(); this.sonne = this.v.phase === 'jeu' ? this.v.tour : -1; if (this.v.phase === 'fin') this.resultat(); else if (debut && !this.v.coups) this.distribuer(); return;
     }
     if (m.t === 'coups') { this.file.push(...m.steps); return this.derouler(); }
     if (m.t === 'presents') { this.absents = m.absents; this.places = m.seats; if (this.v) this.dessus(); return; }
@@ -71,72 +73,101 @@ export class Table {
     this.haut.innerHTML = (this.trajet ? P.lignes(this.g, [this.trajet]) : '') + P.gares(this.g, this.quart, this.trajet ? [this.trajet.a, this.trajet.b] : villes) + P.interfaceTable(v, this.places, this.g, { cotes: this.cotes, quart: this.quart, choix: this.choix, carte: this.carte, bulle: this.choix && [P.motVoie(this.choix[0]), 'À confirmer sur le téléphone'], avisHaut: !this.avis, avis: this.avis || this.note || (v.phase === 'choix' ? 'Choisissez vos trajets sur vos téléphones' : ''), mot, absents: this.absents, ouvert: this.ouvert, longue: this.longue }); this.placer();
   }
   dire(t, ms = 2200) { this.mot = t; this.dessus(); clearTimeout(this.motFin); this.motFin = setTimeout(() => { this.mot = ''; if (this.v && !this.mort) this.dessus(); }, ms); }
-  async annoncer(t, ms = 2300) { this.avis = t; this.dessus(); await attendre(ms * (vite ? .6 : 1)); this.avis = ''; }
+  async annoncer(t, ms = TEMPS * 14) { this.avis = t; this.dessus(); await this.pause(ms * (vite ? .6 : 1)); this.avis = ''; }
+  // Attendre et animer, en laissant un toucher passer à la suite.
+  pause(ms) { return new Promise(ok => { const fin = () => { clearTimeout(t); this.sauts.delete(fin); ok(); }, t = setTimeout(fin, ms); this.sauts.add(fin); }); }
+  async animer(e, cles, o) { let x; try { x = e.animate(cles, o); } catch { return; } const fin = () => { try { x.finish(); } catch {} }; this.sauts.add(fin); try { await x.finished; } catch {} this.sauts.delete(fin); }
+  passer() { const t = performance.now(); this.presse = this.montree && t - (this.tape ?? -1e4) < 500 ? 2 : true; this.tape = t; for (const f of [...this.sauts]) f(); }   // à la fin, deux touchers de suite passent tout
 
   // ---------- les coups, un à la fois, assez lentement pour les suivre
   async derouler() {
     if (this.occupe) return; this.occupe = true;
     while (this.file.length && !this.mort) { const e = this.file.shift(); try { await this.montrer(e); } catch (x) { console.error(x); } this.v = e.state; this.coups = e.seq; this.choix = this.carte = null; this.orienter(); this.tout(); }
-    this.occupe = this.presse = false;
-    if (this.v?.phase === 'fin' && !this.montree && !this.mort) { this.montree = true; await this.finale(); if (!this.mort) this.resultat(); }
+    this.occupe = this.presse = false; if (this.v?.phase === 'jeu' && !this.mort) { if (this.sonne !== this.v.tour && this.personne(this.v.tour) && this.v.fin !== this.v.nb) jouerSon('tour'); this.sonne = this.v.tour; }
+    if (this.v?.phase === 'fin' && !this.montree && !this.mort) { this.montree = true; await this.finale(); if (!this.mort) this.resultat(true); }
   }
   allure() { return (this.presse || this.file.length > 14 ? .25 : 1) * (vite ? .5 : 1); }
   async montrer(e) {
     const a = this.allure(), D = P.disposition(this.g, this.cotes.includes(2)); this.mot = ''; if (e.ev.some(x => x.t === 'voie')) this.ramasser();
-    if (e.robot) await attendre(420 * a);
+    if (e.robot) await this.pause(TEMPS * 2.5 * a);
     for (const x of e.ev) {
       if (x.t === 'pige') {
-        const de = x.k < 0 ? D.paquet : D.cartes[x.k]; jouerSon('carte');
+        const de = x.k < 0 ? D.paquet : D.cartes[x.k], mienne = this.solo && !x.j; jouerSon('glisse');
         if (x.k >= 0) { this.v = { ...this.v, table: this.v.table.map((c, k) => k === x.k ? null : c) }; this.carte = null; this.dessus(); }
-        await this.voler(x.k < 0 ? 'dos' : P.nomCarte(x.c), de, x.j, 480 * a);
+        // Du paquet, la carte part à l'envers et se retourne seulement devant la personne seule. Une carte visible se retourne en entrant dans la main.
+        const vol = this.voler(x.k < 0 ? 'dos' : P.nomCarte(x.c), de, x.j, TEMPS * 3.2 * a, { puis: x.k < 0 ? mienne ? P.nomCarte(x.c) : null : mienne ? null : 'dos' });
+        if (x.k >= 0 && !e.ev.some(y => y.t === 'changees') && e.state.table[x.k] !== null) { await this.pause(TEMPS * 1.4 * a); await Promise.all([vol, this.servir(x.k, e.state.table[x.k], a)]); } else await vol;
       } else if (x.t === 'voie') {
         this.choix = null; const voie = this.v.voie.map((z, i) => i === x.i ? z.map((w, k) => k === x.k ? x.j : w) : z); this.v = { ...this.v, voie };
-        await planche(x.j, this.quart).fin; this.bas.innerHTML = P.voies(this.v, this.g, this.quart); this.dessus(); this.lancer(x, a); await attendre(260 * a); await this.poser(x.i, x.k, x.n, a); this.points(x, a); this.mesurerLignes(x); this.rouler(x.j, (this.pos[x.j] ?? 0) + x.pts, a);   // elle roule pendant que la suite se joue
-      } else if (x.t === 'garde' && this.v.phase === 'jeu') { jouerSon('trajet'); await this.voler('dos-trajet', D.trajets, x.j, 520 * a); }
+        await planche(x.j, this.quart).fin; this.bas.innerHTML = P.voies(this.v, this.g, this.quart); this.dessus(); this.lancer(x, a); await this.pause(TEMPS * 1.6 * a); await this.poser(x.i, x.k, x.n, a); this.points(x, a); this.mesurerLignes(x); this.rouler(x.j, (this.pos[x.j] ?? 0) + x.pts, a);   // elle roule pendant que la suite se joue
+      } else if (x.t === 'garde' && this.v.phase === 'jeu') { jouerSon('tourne'); await this.voler('dos-trajet', D.trajets, x.j, TEMPS * 3.2 * a); }
       else if (x.t === 'debut') await this.commencer(x.j);
-      else if (x.t === 'changees') await this.annoncer('Trois locomotives : on change les cartes', 1700);
-      else if (x.t === 'dernier') { jouerSon('cloche'); await this.annoncer(`Dernier tour : il reste ${e.state.J[x.j].w} wagon${e.state.J[x.j].w > 1 ? 's' : ''} à ${this.places[x.j].nom}`, 3000); }
+      else if (x.t === 'changees') { await this.annoncer('Trois locomotives : on change les cartes', TEMPS * 9 * Math.max(a, .5)); await this.etaler(e.state.table, a); }
+      else if (x.t === 'melange') jouerSon('melange');
+      else if (x.t === 'dernier') { const w = e.state.J[x.j].w, moi = this.solo && !x.j, nom = echappe(this.places[x.j].nom); jouerSon('cloche'); await this.affiche(x.j, 'Dernier tour !', `${moi ? 'Il vous reste' : `Il reste à ${nom}`} ${w ? `${w} wagon${w > 1 ? 's' : ''}` : 'aucun wagon'}. Chacun joue encore une fois${moi ? ', vous aussi' : ''}.`, this.quart, TEMPS * 19); }
     }
   }
   // Où va une carte prise par ce joueur.
   cible(j) { return P.disposition(this.g, this.cotes.includes(2)).cotes[this.cotes[j]]; }
   // « X commence ! » en grand, tourné vers ce joueur.
-  async commencer(j) {
-    const e = document.createElement('div'), moi = this.solo && !j; e.className = 'commence'; e.innerHTML = `<div>${badge(j, 110)}<b>${moi ? 'Vous commencez !' : `${echappe(this.places[j].nom)} commence !`}</b></div>`; e.style.setProperty('--tour', this.quartDe(j) * 90 + 'deg');
-    this.plan.append(e); jouerSon('sifflet'); await attendre(2300 * (vite ? .6 : 1)); e.remove();
+  async commencer(j) { jouerSon('sifflet'); await this.affiche(j, this.solo && !j ? 'Vous commencez !' : `${echappe(this.places[j].nom)} commence !`, '', this.quartDe(j), TEMPS * 14); }
+  async affiche(j, titre, sous, quart, ms) {
+    const e = document.createElement('div'); e.className = 'commence'; e.innerHTML = `<div>${badge(j, 110)}<b>${titre}</b>${sous ? `<p>${sous}</p>` : ''}</div>`; e.style.setProperty('--tour', quart * 90 + 'deg');
+    this.plan.append(e); await this.pause(ms * (vite ? .6 : 1)); if (!calme()) await this.animer(e, [{ opacity: 1 }, { opacity: 0 }], { duration: TEMPS }); e.remove();
   }
   quartDe(j) { return this.fixe ?? (this.personne(j) ? this.cotes[j] : this.quart); }
-  async voler(nom, de, j, ms) {
-    const a = this.cible(j, nom), im = new Image(); im.src = `img/carte-${nom}.webp`;
-    Object.assign(im.style, { left: de.x + 'px', top: de.y + 'px', width: de.w + 'px', height: de.h + 'px' }); this.vol.append(im);
-    const dx = a.x - de.x - de.w / 2, dy = a.y - de.y - de.h / 2;
-    try { await im.animate([{ transform: 'none' }, { transform: `translate(${dx * .5}px, ${dy * .5 + 30}px) scale(1.5) rotate(${a.r / 2}deg)`, offset: .5 }, { transform: `translate(${dx}px, ${dy}px) scale(.45) rotate(${a.r}deg)`, opacity: .4 }], { duration: ms, easing: 'ease-in-out' }).finished; } catch {}
-    im.remove();
+  // Une carte à deux faces, posée sur la table.
+  volante(nom, autre, r) {
+    const e = document.createElement('div'); e.className = 'volante'; Object.assign(e.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    for (const [n, c] of [[nom, 'dessus'], [autre, 'dessous']]) if (n) { const im = new Image(); im.src = `img/carte-${n}.webp`; im.className = c; e.append(im); } this.vol.append(e); return e;
   }
+  // Une carte glisse jusque chez un joueur. puis : ce qu'elle montre en se retournant en chemin.
+  async voler(nom, de, j, ms, { puis = null } = {}) {
+    if (calme()) return this.pause(ms * .5); const a = this.cible(j, puis && puis !== 'dos' ? puis : nom), e = this.volante(nom, puis, de), dx = a.x - de.x - de.w / 2, dy = a.y - de.y - de.h / 2, f = puis ? 180 : 0;
+    const pas = (x, y, r, s, tour) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s}) perspective(900px) rotateY(${tour}deg)`;
+    await this.animer(e, [{ transform: pas(0, 0, 0, 1, 0) }, { transform: pas(dx * .08, dy * .08 + 10, a.r * .1, 1.14, 0), offset: .18 }, { transform: pas(dx * .62, dy * .62 + 12, a.r * .7, 1.2, f * .55), offset: .6 }, { transform: pas(dx * .93, dy * .93, a.r, .72, f), opacity: 1, offset: .88 }, { transform: pas(dx, dy, a.r, .5, f), opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.35,.05,.35,1)' }); e.remove();
+  }
+  // Une nouvelle carte sort du paquet et se retourne à sa place dans la rangée.
+  async servir(k, c, a, delai = 0) {
+    const D = P.disposition(this.g, !this.solo && this.cotes.includes(2)), de = D.paquet, r = D.cartes[k], mettre = () => { this.v = { ...this.v, table: this.v.table.map((x, q) => q === k ? c : x) }; if (!this.mort) this.dessus(); }; if (calme()) return mettre();
+    const e = this.volante('dos', P.nomCarte(c), de), dx = r.x - de.x, dy = r.y - de.y, pas = (q, s, tour) => `translate(${dx * q}px, ${dy * q + (s - 1) * 60}px) scale(${s}) perspective(900px) rotateY(${tour}deg)`; if (delai) e.style.opacity = 0;
+    if (delai) { await this.pause(delai * a); e.style.opacity = 1; } jouerSon('tourne', { fort: delai || k ? .7 : .9 });
+    await this.animer(e, [{ transform: pas(0, 1, 0) }, { transform: pas(.35, 1.13, 0), offset: .35 }, { transform: pas(.85, 1.1, 130), offset: .75 }, { transform: pas(1, 1, 180) }], { duration: TEMPS * 2.6 * a, easing: 'cubic-bezier(.3,.1,.3,1)' }); mettre(); e.remove();
+  }
+  async etaler(cartes, a) { this.v = { ...this.v, table: cartes.map(() => null) }; this.dessus(); jouerSon('melange'); await Promise.all(cartes.map((c, k) => c === null ? 0 : this.servir(k, c, a, k * TEMPS * .8))); }
+  // Au départ, on mélange et on étale les cinq cartes.
+  async distribuer() { if (this.occupe) return; this.occupe = true; const v = this.v; try { await this.etaler(v.table, this.allure()); } catch (x) { console.error(x); } this.v = v; this.occupe = this.presse = false; if (!this.mort) { this.tout(); this.derouler(); } }
   poser(i, k, n, a) {
+    if (calme()) { this.trains(); jouerSon('toc'); return this.pause(TEMPS * 2 * a); }
     return new Promise(ok => {
-      const t0 = performance.now(), pas = 150 * a; let sons = 0;
-      const tic = t => { const x = (t - t0) / pas; while (sons < n && x > sons + .8) { sons++; jouerSon('wagon'); } if (this.mort) return ok(); this.trains({ i, k, t: x }); x < n + .1 ? requestAnimationFrame(tic) : (jouerSon(n > 3 ? 'sifflet' : 'choix'), ok()); };
-      requestAnimationFrame(tic);
+      const t0 = performance.now(), pas = TEMPS * a; let sons = 0, saut = false; const passe = () => { saut = true; }; this.sauts.add(passe);
+      const tic = t => {
+        const x = saut ? n + 2 : (t - t0) / pas; if (sons < n && x > sons + CHUTE) { sons = saut ? n : sons + 1; jouerSon('toc', { rapide: sons === 1 ? .9 : 1 }); } if (this.mort) return ok(); this.trains({ i, k, t: x });
+        if (x < n - 1 + POSE) return requestAnimationFrame(tic); this.sauts.delete(passe); if (n > 3) jouerSon('accroche', { fort: .7 }); ok();
+      }; requestAnimationFrame(tic);
     });
+  }
+  // L'endroit libre de la carte le plus près de ce joueur, qui ne cache aucun des points gardés.
+  libre(garde, large, haut, de, zones = P.LIBRES) {
+    const g = this.g, ecart = ([x, y]) => Math.min(...garde.map(([u, w]) => Math.hypot(Math.max(0, Math.abs(u - x) - large / 2), Math.max(0, Math.abs(w - y) - haut / 2)))), Z = zones.map(([x, y]) => P.versEcran(g, x, y)).filter(([x, y]) => x > large / 2 + 30 && x < g.W - large / 2 - 30 && y < g.H - 70), loin = Z.filter(z => ecart(z) > 46);
+    return (loin.length ? loin : Z).reduce((m, z) => { const note = loin.length ? -Math.hypot(z[0] - de.x, z[1] - de.y) : ecart(z); return !m || note > m.note ? { z, note } : m; }, null).z;
   }
   // Les cartes payées, lancées sur la table depuis la place du joueur, puis ramassées vers le paquet. Elles tombent là où elles ne cachent
   // ni la voie, ni ses villes, ni la locomotive qui avance.
   lancer({ i, k, j, n, q, l, pts }, a) {
     if (q === undefined) return; const g = this.g, L = G.LIAISONS[i], noms = [...Array(n - l).fill(q), ...Array(l).fill(G.LOCO)].map(P.nomCarte), cw = Math.round(86 * Math.max(.8, g.k)), ch = Math.round(cw * .7), pas = Math.min(cw * .52, 250 / n), large = cw + pas * (n - 1);
     const de = this.cible(j), garde = [...P.cases(i, k).map(c => P.versEcran(g, c[0], c[1])), ...[L.a, L.b].map(c => P.ville(g, c)), ...[0, .5, 1].map(f => { const p = R.place(g, this.pos[j] + pts * f); return [p.x, p.y]; })];
-    const ecart = ([x, y]) => Math.min(...garde.map(([u, w]) => Math.hypot(Math.max(0, Math.abs(u - x) - large / 2), Math.max(0, Math.abs(w - y) - ch / 2)))), Z = P.LIBRES.map(([x, y]) => P.versEcran(g, x, y)).filter(([x, y]) => x > large / 2 + 30 && x < g.W - large / 2 - 30 && y < g.H - 70), loin = Z.filter(z => ecart(z) > 46);
-    const [zx, zy] = (loin.length ? loin : Z).reduce((m, z) => { const note = loin.length ? -Math.hypot(z[0] - de.x, z[1] - de.y) : ecart(z); return !m || note > m.note ? { z, note } : m; }, null).z, tour = this.quart * 90, ang = tour * Math.PI / 180, calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const [zx, zy] = this.libre(garde, large, ch, de), tour = this.quart * 90, ang = tour * Math.PI / 180, doux = calme();
     const lot = { E: [], fini: false }; lot.E = noms.map((nom, s) => {
       const im = new Image(), u = (s - (n - 1) / 2) * pas, d = ((i * 7 + s * 13) % 9 - 4) * 1.6, v = ((i * 5 + s * 11) % 7 - 3) * 2.2, x = zx + u * Math.cos(ang) - v * Math.sin(ang), y = zy + u * Math.sin(ang) + v * Math.cos(ang), r = tour + d * 1.4 + (s - (n - 1) / 2) * 3;
       im.className = 'lancee'; im.src = `img/carte-${nom}.webp`; Object.assign(im.style, { width: cw + 'px', height: ch + 'px', left: -cw / 2 + 'px', top: -ch / 2 + 'px' }); const la = `translate(${x}px, ${y}px) rotate(${r}deg)`; im.style.transform = la; this.vol.append(im);
-      if (!calme) im.animate([{ transform: `translate(${de.x}px, ${de.y}px) rotate(${r - 160}deg) scale(.5)`, opacity: 0 }, { opacity: 1, offset: .25 }, { transform: la, opacity: 1 }], { duration: 420 * a, delay: s * 55 * a, easing: 'cubic-bezier(.15,.75,.35,1)', fill: 'backwards' }); return { im, la };
+      if (!doux) im.animate([{ transform: `translate(${de.x}px, ${de.y}px) rotate(${r - 160}deg) scale(.5)`, opacity: 0 }, { opacity: 1, offset: .25 }, { transform: la, opacity: 1 }], { duration: TEMPS * 2.6 * a, delay: s * TEMPS * .35 * a, easing: 'cubic-bezier(.15,.75,.35,1)', fill: 'backwards' }); return { im, la };
     });
-    jouerSon('carte'); lot.fin = setTimeout(() => this.ramasser(lot), (1900 + n * 55) * a); this.lot = lot;
+    jouerSon('eventail'); lot.fin = setTimeout(() => this.ramasser(lot), (TEMPS * (10 + n * 1.35)) * a); this.lot = lot;
   }
   ramasser(lot = this.lot) {
-    if (!lot || lot.fini) return; lot.fini = true; clearTimeout(lot.fin); const r = P.disposition(this.g, !this.solo && this.cotes.includes(2)).paquet, calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for (const { im, la } of lot.E) { if (calme) { im.remove(); continue; } im.animate([{ transform: la }, { transform: `translate(${r.x + r.w / 2}px, ${r.y + r.h / 2}px) rotate(0deg) scale(.5)`, opacity: .2 }], { duration: 380, easing: 'ease-in' }).finished.catch(() => {}).then(() => im.remove()); }
+    if (!lot || lot.fini) return; lot.fini = true; clearTimeout(lot.fin); const r = P.disposition(this.g, !this.solo && this.cotes.includes(2)).paquet, doux = calme();
+    for (const { im, la } of lot.E) { if (doux) { im.remove(); continue; } im.animate([{ transform: la }, { transform: `translate(${r.x + r.w / 2}px, ${r.y + r.h / 2}px) rotate(0deg) scale(.5)`, opacity: .2 }], { duration: TEMPS * 2.3, easing: 'ease-in' }).finished.catch(() => {}).then(() => im.remove()); }
   }
   points(x, a) {
     const c = P.cases(x.i, x.k), m = c[c.length >> 1], [px, py] = P.versEcran(this.g, m[0], m[1]), d = document.createElement('b'); d.textContent = '+' + x.pts; d.style.setProperty('--j', JOUEUR[x.j]); d.style.setProperty('--trait', x.j === 2 ? '#2b1d16' : '#fff'); d.style.left = px + 'px'; d.style.top = py + 'px'; d.style.setProperty('--tour', this.quart * 90 + 'deg'); this.vol.append(d); setTimeout(() => d.remove(), 1500);
@@ -154,35 +185,47 @@ export class Table {
   // ---------- le parcours des points
   placer() { const v = this.v; this.locos.innerHTML = R.locomotives(this.g, this.pos, v.phase === 'jeu' ? v.tour : -1, { sauf: [...this.roule.keys()] }); for (const r of this.roule.values()) this.locos.append(r.e); }
   // Une locomotive roule case par case jusqu'à ses nouveaux points. Rien n'attend après elle, sauf à la fin de la partie.
-  rouler(j, vers, a = 1) {
+  rouler(j, vers, a = 1, son = true) {
     const avant = this.roule.get(j); if (avant) { avant.vers = vers; return avant.fini; }
-    const de = this.pos[j]; if (de === vers) return Promise.resolve(); if (matchMedia('(prefers-reduced-motion: reduce)').matches) { this.pos[j] = vers; this.placer(); return attendre(500 * a); }
+    const de = this.pos[j]; if (de === vers) return Promise.resolve(); if (calme()) { this.pos[j] = vers; this.placer(); return this.pause(TEMPS * 3 * a); } if (son) jouerSon('tchou', { fort: .8 });
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.innerHTML = R.locomotive(j, R.place(this.g, de, 0, true), { actif: true }); const e = s.firstChild, r = { e, vers };
     r.fini = new Promise(ok => {
-      let p = de, t0 = performance.now(), fumee = t0, sons = Math.round(de); this.roule.set(j, r); this.placer(); const tourne = e.querySelector('.tourne'), image = e.querySelector('svg'), total = Math.min(1600, 420 + Math.abs(vers - de) * 80) * Math.max(a, .4);
+      let p = de, t0 = performance.now(), fumee = t0; this.roule.set(j, r); this.placer(); const tourne = e.querySelector('.tourne'), image = e.querySelector('svg'), total = Math.min(1600, 420 + Math.abs(vers - de) * 80) * Math.max(a, .4);
       const tic = t => {
         const x = Math.min(1, Math.max(0, (t - t0) / total)), y = x < .5 ? 2 * x * x : 1 - 2 * (1 - x) ** 2; p = de + (r.vers - de) * y; const q = R.place(this.g, p, 0, true), h = R.pose(q);
         e.setAttribute('transform', h.place); tourne.setAttribute('transform', h.tour); if (image) image.setAttribute('viewBox', `${h.x} ${j * 144} 144 144`);
-        if (Math.round(p) !== sons) { sons = Math.round(p); jouerSon('roule'); } if (t - fumee > 130 && x < .92) { fumee = t; this.fumer(q); }
+        if (t - fumee > 130 && x < .92) { fumee = t; this.fumer(q); }
         if (x < 1 && !this.mort) return requestAnimationFrame(tic); this.pos[j] = r.vers; this.roule.delete(j); if (!this.mort) this.placer(); ok();
       }; requestAnimationFrame(tic);
     }); return r.fini;
   }
   fumer(q) { if (this.vol.childElementCount > 24) return; const i = document.createElement('i'); i.className = 'fumee'; i.style.left = q.x + 'px'; i.style.top = q.y + 'px'; this.vol.append(i); setTimeout(() => i.remove(), 900); }
   // Toucher une locomotive ou une étiquette ouvre le billet de ce joueur un moment, devant sa place.
-  ouvrirBillet(j) { jouerSon('choix'); this.ouvert = this.ouvert === j ? -1 : j; this.dessus(); clearTimeout(this.ferme); this.ferme = setTimeout(() => { this.ouvert = -1; if (this.v && !this.mort) this.dessus(); }, 5000); }
-  // À la fin : chaque trajet se montre sur la carte, et la locomotive avance ou recule d'autant. Un toucher passe plus vite.
+  ouvrirBillet(j) { jouerSon('touche'); this.ouvert = this.ouvert === j ? -1 : j; this.dessus(); clearTimeout(this.ferme); this.ferme = setTimeout(() => { this.ouvert = -1; if (this.v && !this.mort) this.dessus(); }, 5000); }
+  // Un trajet jugé : son billet se pose près du joueur, puis reçoit le coup de tampon, ou se froisse.
+  juger(j, { a, b, p }, ok, ms) {
+    const g = this.g, A = P.ville(g, a), B = P.ville(g, b), e = document.createElement('div'), [x, y] = this.libre([A, B, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], 290, 150, this.solo ? { x: g.W / 2, y: 0 } : this.cible(j), [[735, 250], [600, 945], [1140, 915]]), t = calme() ? 0 : Math.min(1, ms / (TEMPS * 8));
+    e.className = `verdict ${ok ? 'oui' : 'non'}`; e.innerHTML = `<small>${this.solo && !j ? 'Votre trajet' : echappe(this.places[j].nom)}</small><strong>${G.NOM[a]} – ${G.NOM[b]}</strong><em>${ok ? '+' : '−'}${p}</em><i>${ok ? 'Réussi' : 'Raté'}</i>`;
+    for (const [n, v] of Object.entries({ '--j': JOUEUR[j], '--tour': this.quart * 90 + 'deg', '--t': t })) e.style.setProperty(n, v); e.style.left = x + 'px'; e.style.top = y + 'px'; this.vol.append(e);
+    const coup = setTimeout(() => jouerSon(ok ? 'tampon' : 'froisse'), TEMPS * 3.1 * t); return () => { clearTimeout(coup); if (calme()) return e.remove(); const x2 = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TEMPS, fill: 'forwards' }); x2.finished.catch(() => {}).then(() => e.remove()); };
+  }
+  // À la fin : chaque trajet se montre sur la carte, et la locomotive avance ou recule d'autant. Un toucher passe au suivant, deux de suite passent tout.
   async finale() {
-    const S = this.v.score, v = this.v, pas = ms => attendre(ms * (this.presse ? .12 : 1) * (vite ? .5 : 1)); this.occupe = true; this.presse = false; this.pos = v.J.map(x => x.pts); this.placer(); await pas(700);
+    const S = this.v.score, v = this.v, pas = ms => this.pause(ms * (vite ? .5 : 1)); this.occupe = true; this.presse = false; this.pos = v.J.map(x => x.pts); this.placer(); this.avis = 'Les trajets secrets'; this.dessus(); await pas(TEMPS * 7);
     for (const j of [...S.ordre].reverse()) for (const { k, ok } of S.J[j].t.slice().sort((a, b) => a.ok - b.ok)) {
-      if (this.mort || this.presse === 2) break; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.avis = `${this.places[j].nom} : ${G.NOM[a]} – ${G.NOM[b]}, ${ok ? 'réussi, +' : 'raté, −'}${p}`; this.dessus(); jouerSon(ok ? 'trajet' : 'choix');
-      await Promise.all([this.rouler(j, this.pos[j] + (ok ? p : -p), this.presse ? .2 : 1), pas(1500)]);
+      if (this.mort || this.presse === 2) break; this.presse = false; const { a, b, p } = G.TRAJETS[k]; this.trajet = { a, b, p, plein: true }; this.avis = `${this.places[j].nom} : ${ok ? 'réussi, +' : 'raté, −'}${p}`; this.dessus(); const ms = TEMPS * 10 * (vite ? .5 : 1), oter = this.juger(j, { a, b, p }, ok, ms);
+      await this.pause(ms * .42); const r = this.rouler(j, this.pos[j] + (ok ? p : -p), this.presse ? .2 : vite ? .5 : .8, false); await this.pause(ms * .58); if (!this.presse) await r; oter();
     }
-    this.trajet = null; const egaux = S.J.filter(x => x.bonus).length;
-    for (const j of S.ordre) if (S.J[j].bonus && !this.mort) {
-      this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.avis = `${egaux > 1 ? 'Égalité, le bonus va aussi à' : 'Plus longue ligne :'} ${this.places[j].nom}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('trajet'); await Promise.all([this.rouler(j, this.pos[j] + S.J[j].bonus), pas(2300)]);
+    this.trajet = null; this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); for (const r of this.roule.values()) await r.fini; if (!this.mort) this.pos = S.J.map((x, j) => x.total - (x.bonus || 0)); const egaux = S.J.filter(x => x.bonus).length;
+    for (const j of S.ordre) if (S.J[j].bonus && !this.mort && this.presse !== 2) {
+      this.ligne = S.J[j].ligne.map(i => [i, v.voie[i].indexOf(j)]); this.avis = `${egaux > 1 ? 'Égalité, le bonus va aussi à' : 'Plus longue ligne :'} ${this.places[j].nom}, ${S.J[j].longue} wagons, +${S.J[j].bonus}`; this.tout(); jouerSon('tampon'); this.presse = false; const r = this.rouler(j, this.pos[j] + S.J[j].bonus); await pas(TEMPS * 14); if (!this.presse) await r;
     }
     this.ligne = null; this.avis = ''; this.tout(); this.pos = S.J.map(x => x.total); this.occupe = this.presse = false; if (!this.mort) this.dessus();
+  }
+  // La victoire : quelques confettis de papier aux couleurs du gagnant et du jeu, une seule fois.
+  feter(j) {
+    if (calme()) return; const e = document.createElement('div'), C = [JOUEUR[j], '#f6ecd6', '#d9a63a', '#7a2030', '#17514f']; e.className = 'confettis';
+    e.innerHTML = [...Array(42)].map((_, q) => `<i style="left:${(q * 37 + 11) % 100}%;background:${C[q % 5]};--x:${(q * 53) % 90 - 45}px;--r:${(q * 97) % 540 - 270}deg;animation-delay:${(q * 29) % 90 / 100}s;animation-duration:${2.3 + (q * 17) % 12 / 10}s;width:${7 + q % 4 * 2}px;height:${10 + q % 3 * 4}px"></i>`).join(''); document.getElementById('dlg').append(e); setTimeout(() => e.remove(), 4600);
   }
 
   // ---------- toucher
@@ -191,7 +234,7 @@ export class Table {
     const dans = (r, m = 5) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m, v = this.v, D = P.disposition(this.g, this.cotes.includes(2));
     if (dans(D.menu)) return this.menu();
     if (dans(D.tourner)) { this.fixe = ((this.fixe ?? this.quart) + 1) % 4; this.orienter(); this.tout(); return this.dire('Les noms restent tournés comme ça. Menu : suivre le joueur', 2800); }
-    if (this.occupe || this.file.length) { this.presse = true; return; }
+    if (this.occupe || this.file.length) return this.passer();
     if (v.phase === 'fin') return this.resultat();
     const l = R.touchee(this.g, this.pos, x, y); if (l >= 0) return this.ouvrirBillet(l);
     const j = this.places.findIndex((_, k) => { const c = D.cotes[this.cotes[k]], t = c.r % 180 !== 0; return Math.abs(x - c.x) < (t ? 62 : D.pl / 2) && Math.abs(y - c.y) < (t ? D.pl / 2 : 62); });
@@ -207,7 +250,7 @@ export class Table {
       const q = paquet ? -1 : k; if (paquet ? !(v.pioche + v.defausse) : v.table[k] === null) return;
       if (!paquet && !G.peutPrendre(v, k)) return this.dire(MESSAGES.locoSeconde);
       if (this.carte === q) { this.carte = null; this.liaison.jouer({ type: 'piger', k: q }); return; }
-      this.carte = q; this.choix = null; jouerSon('choix'); this.tout(); this.liaison.dire({ t: 'touche', i: -1, carte: q }); return;
+      this.carte = q; this.choix = null; jouerSon('touche'); this.tout(); this.liaison.dire({ t: 'touche', i: -1, carte: q }); return;
     }
     if (v.pige) return this.dire('Prenez votre deuxième carte');
     if (dans(D.trajets)) { if (!v.trajets) return this.dire(MESSAGES.plusTrajets); this.choix = this.carte = null; this.tout(); if (!this.solo) this.dire('Confirmez sur votre téléphone'); return this.liaison.dire({ t: 'touche', i: -1, carte: -2 }); }
@@ -215,7 +258,7 @@ export class Table {
     if (!c) { if (this.choix) { this.choix = null; this.tout(); this.liaison.dire({ t: 'touche', i: -1 }); } else this.dessus(); return; }
     let [i, kk] = c; if (!G.libre(v, i, kk, v.tour)) { const autre = v.voie[i].findIndex((_, z) => G.libre(v, i, z, v.tour)); if (autre < 0) { this.choix = null; this.tout(); return this.dire(v.voie[i].every(z => z >= 0) ? 'Cette voie est déjà prise' : 'L’autre côté est fermé pour vous'); } kk = autre; }
     if (v.J[v.tour].w < G.LIAISONS[i].n) return this.dire(MESSAGES.pasWagons);
-    this.choix = [i, kk]; jouerSon('choix'); this.tout(); this.liaison.dire({ t: 'touche', i, k: kk });
+    this.choix = [i, kk]; jouerSon('touche'); this.tout(); this.liaison.dire({ t: 'touche', i, k: kk });
   }
 
   // ---------- avant la partie
@@ -236,7 +279,7 @@ export class Table {
       this.sieges.innerHTML = `<div class="demande">${badge(j, 58)}<b>${echappe(this.places[j].nom)}</b><p>Touchez votre place autour de l’iPad.</p></div>` + [0, 1, 2, 3].map(c => { const q = pris.indexOf(c); return `<button data-cote="${c}" class="cote c${c}" style="--j:${JOUEUR[j]}" ${q < 0 ? '' : 'disabled'} aria-label="${['En bas', 'À gauche', 'En haut', 'À droite'][c]}">${q < 0 ? `<span style="color:${j === 2 ? '#1c1d21' : '#fff'}">Ici</span>` : badge(gens[q], 50)}</button>`; }).join('');
     };
     this.sieges.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return; reveiller(); jouerSon('choix'); pris.push(+b.dataset.cote); if (pris.length < gens.length) return montrer();
+      const b = e.target.closest('button'); if (!b) return; reveiller(); jouerSon('touche'); pris.push(+b.dataset.cote); if (pris.length < gens.length) return montrer();
       const reste = [2, 1, 3, 0].filter(c => !pris.includes(c)); if (pris.length + this.places.length - gens.length < 4) reste.sort((a, b2) => (a === 2) - (b2 === 2));   // le haut en dernier : la rangée de cartes y est
       this.cotes = this.places.map((_, j) => gens.includes(j) ? pris[gens.indexOf(j)] : reste.shift());
       this.sieges.hidden = true; this.liaison.dire({ t: 'assis', cotes: this.cotes }); if (this.v) { this.orienter(); this.tout(); } fini?.();
@@ -275,13 +318,13 @@ export class Table {
   codeRetour(j, cle) { this.codePour = j; ouvrir(`<h2>${echappe(this.places[j].nom)}, visez ce code</h2><div class="salon">${qr(adresse(`?place=${this.code}.${cle}`))}<div><p>Votre téléphone retrouve votre main et vos trajets. Le code sert une seule fois, pendant 15 minutes.</p></div></div>${FERMER}`); }
 
   // ---------- la fin
-  resultat() {
-    this.montree = true; const { J, ordre, gagnants } = this.v.score, nom = j => echappe(this.places[j].nom), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0', somme = (j, oui) => J[j].t.filter(x => x.ok === oui).reduce((t, { k }) => t + G.TRAJETS[k].p, 0); jouerSon('fin');
+  resultat(fete = false) {
+    this.montree = true; if (fete) { jouerSon('sifflet'); setTimeout(() => jouerSon('pluie'), 900); } const { J, ordre, gagnants } = this.v.score, nom = j => echappe(this.places[j].nom), signe = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0', somme = (j, oui) => J[j].t.filter(x => x.ok === oui).reduce((t, { k }) => t + G.TRAJETS[k].p, 0);
     ouvrir(`<div class="fin">${gagnants.map(j => badge(j, 74)).join('')}<h2>${this.solo && gagnants.length === 1 ? gagnants[0] ? `${nom(gagnants[0])} gagne` : 'Vous gagnez !' : gagnants.length > 1 ? `Victoire partagée : ${gagnants.map(nom).join(' et ')}` : `Victoire ${/^[aeiouyhàâéèêëîïôûœ]/i.test(this.places[gagnants[0]].nom) ? 'd’' : 'de '}${nom(gagnants[0])} !`}</h2></div>
       <table class="score"><tr><th></th><th>Voies</th><th>Trajets réussis</th><th>Trajets ratés</th><th>Plus longue ligne</th><th>Total</th></tr>${ordre.map(j => `<tr class="${gagnants.includes(j) ? 'un' : ''}"><th>${badge(j)} ${nom(j)}</th><td>${J[j].voies}</td><td>${signe(somme(j, true))}</td><td>${signe(-somme(j, false))}</td><td>${J[j].longue} wagons${J[j].bonus ? ' <b>+10</b>' : ''}</td><td class="total">${J[j].total}</td></tr>`).join('')}</table>
       <div class="trajets">${ordre.map(j => `<div><h3>${badge(j, 24)} ${nom(j)}</h3><ul>${J[j].t.slice().sort((a, b) => b.ok - a.ok).map(({ k, ok }) => `<li class="${ok ? 'oui' : 'non'}"><b>${ok ? '+' : '−'}${G.TRAJETS[k].p}</b> ${G.NOM[G.TRAJETS[k].a]} – ${G.NOM[G.TRAJETS[k].b]}</li>`).join('')}</ul></div>`).join('')}</div>
       <div class="rang"><button class="or" data-a="encore">${this.solo ? 'Rejouer' : 'Rejouer ensemble'}</button><button data-a="fermer">Voir la carte</button><button data-a="quitter">Quitter</button></div>`, d => {
       if (d.a === 'encore') { fermer(); this.liaison.dire({ t: 'revanche' }); } if (d.a === 'quitter') this.quitter();
-    }, { classe: 'grand' });
+    }, { classe: 'grand' }); if (fete) this.feter(gagnants[0]);
   }
 }

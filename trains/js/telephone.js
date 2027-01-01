@@ -20,6 +20,8 @@ function petite(trajets, voies = []) {
 }
 
 const RELACHE = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur', 'pagehide'], TENIR = '<button class="tenir">Maintenir pour voir ma main</button>';
+// Une vibration courte à votre tour, sur les téléphones qui savent vibrer (Android). Le téléphone ne fait aucun son.
+const vibre = () => { try { return localStorage.getItem('trains-vibre') !== 'non'; } catch { return true; } };
 export class Telephone {
   constructor(racine, quitter) {
     Object.assign(this, { racine, quitter, v: null, moi: -1, places: [], voie: null, carte: null, trajets: false, garde: new Set(), tenu: null, message: '', enLigne: false, envoi: false, pigees: [], offreVue: false });
@@ -57,7 +59,7 @@ export class Telephone {
       this.recents = m.steps.at(-1).recents ?? []; if (m.steps.some(e => e.par === this.moi)) this.envoi = false;
       this.voie = this.carte = null; this.trajets = false; if (!this.j.offre.length) this.garde = new Set();
       if (!this.aMoi) this.pioche = false; else { this.recues = false; if (!avant) this.pigees = []; }
-      if (this.aMoi && !avant) { if (ouverte()) fermer(); navigator.vibrate?.(80); }
+      if (this.aMoi && !avant) { if (ouverte()) fermer(); if (vibre()) navigator.vibrate?.(80); }
       return this.dessiner();
     }
     if (m.t === 'presents') { this.places = m.seats; if (!this.v || this.places[this.moi]?.relais !== this.relais) { this.relais = this.places[this.moi]?.relais; this.dessiner(); } return; }
@@ -235,8 +237,8 @@ export class Telephone {
   }
   menu() {
     const joue = this.v && this.v.phase !== 'fin';
-    ouvrir(`<h2>Menu</h2><p>Partie ${this.code}. Vous pouvez fermer et revenir : votre place est gardée.</p><div class="rang"><button data-m="guide">Voir comment jouer</button><button data-m="regles">Règles</button><button data-m="incline">Inclinaison : ${this.penche.marche ? 'activée' : 'réglages'}</button>${joue ? '<button data-m="partager">Partager ce téléphone</button>' : ''}${joue ? '<button data-m="robot">Laisser un robot finir</button>' : ''}<button data-m="quitter">Quitter</button><button class="or" data-a="fermer">Retour au jeu</button></div>`, d => {
-      if (d.m === 'regles') return montrerRegles(); if (d.m === 'guide') return montrerGuide('table'); if (d.m === 'incline') return this.reglerInclinaison(); if (d.m === 'partager') return this.partager(); if (d.m === 'quitter') { fermer(); return this.quitter(); }
+    ouvrir(`<h2>Menu</h2><p>Partie ${this.code}. Vous pouvez fermer et revenir : votre place est gardée.</p><div class="rang"><button data-m="guide">Voir comment jouer</button><button data-m="regles">Règles</button>${navigator.vibrate ? `<button data-m="vibre" aria-pressed="${vibre()}">Vibrer à mon tour : ${vibre() ? 'oui' : 'non'}</button>` : ''}<button data-m="incline">Inclinaison : ${this.penche.marche ? 'activée' : 'réglages'}</button>${joue ? '<button data-m="partager">Partager ce téléphone</button>' : ''}${joue ? '<button data-m="robot">Laisser un robot finir</button>' : ''}<button data-m="quitter">Quitter</button><button class="or" data-a="fermer">Retour au jeu</button></div>`, d => {
+      if (d.m === 'regles') return montrerRegles(); if (d.m === 'guide') return montrerGuide('table'); if (d.m === 'vibre') { const oui = !vibre(); try { localStorage.setItem('trains-vibre', oui ? 'oui' : 'non'); } catch {} if (oui) navigator.vibrate(80); return this.menu(); } if (d.m === 'incline') return this.reglerInclinaison(); if (d.m === 'partager') return this.partager(); if (d.m === 'quitter') { fermer(); return this.quitter(); }
       if (d.m === 'robot') ouvrir('<h2>Laisser un robot finir ?</h2><p>Il garde votre main et vos trajets jusqu’à la fin de la partie. Vous ne pourrez pas reprendre votre place.</p><div class="rang"><button data-m="oui">Oui, un robot finit</button><button class="or" data-a="fermer">Non</button></div>', () => { this.liaison.dire({ t: 'relais', comment: 'fin' }); fermer(); });
     });
   }
