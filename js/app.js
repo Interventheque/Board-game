@@ -142,7 +142,7 @@ function settle(result, fight) {
   }
   if (s.turn !== before.turn) { marched = ''; keep = 1; ghost = null; }
   if (s.turn !== before.turn || s.phase !== before.phase && s.phase !== 'occupy' && before.phase !== 'occupy' && !(moving && s.phase === 'fortify')) from = to = battle = null;   // the tokens keep showing a last move while it is played
-  if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) settled = performance.now();
+  if (s.phase === 'reinforce' && !s.reinforcements && before.reinforcements) { settled = performance.now(); extra = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) { stepSince = shownSeq; ghost = null; }
   if (s.phase !== before.phase || s.turn !== before.turn) calm = performance.now() + 700;
   let turn = null, drew = null, won = null, out = false, known = false;   // known: the board already showed this army
@@ -264,6 +264,7 @@ function nextStep() {
     show(step, step.type);
     if (won && s.phase === 'attack' && !plan) attackFrom(won);
     if (ending) return goToEnd();
+    if (early.length && !(s.phase === 'reinforce' && s.reinforcements)) { const list = early; early = []; for (const p of list) touch(p, shownSeq); }
     // Touches that answered a question count for what follows it. The board may still show the question when the next ones are made.
     if (!plan && !away(s.turn) && (won && s.phase === 'attack' || wants.length)) {
       stepSince = asked;
@@ -299,7 +300,7 @@ const NET = {
   steady() { if (!busy && !net.inbox.length && endPlan()) note = 'Campagne arrêtée : la connexion a été coupée.'; NET.status(); },
   refused(code) { later = []; ending = null; endPlan(); note = PROBLEMS[code] ?? 'Ce coup n’est pas permis.'; draw(); },
   snapshot(m) {
-    stopScene(); fresh(); later = []; next = []; ending = null; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
+    stopScene(); fresh(); later = []; next = []; early = []; ending = null; fast = false; shownSeq = m.seq; ahead = new Map(); aimAt = -1; stepSince = 0; ghost = null; $('seats').hidden = true;
     s = m.state; choosing = false; useWorld(); names = m.seats.map(x => x.name); stats = m.stats; news = m.news ?? [];
     if (dlg.open) dlg.close();
     // Someone who arrives just after the deal still sees the dice and the deal.
@@ -425,6 +426,7 @@ function hold(e) {
   me.timer = setTimeout(again, 420);
 }
 map.addEventListener('pointermove', e => { if (holding && (zoom.isPalm(e) || Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 14)) release(); });
+let lastAt = -1e4, lastOn = null;   // the last touch on the board
 let heldOn = false;   // the click that ends a long touch places nothing more
 for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => { down.delete(e.pointerId); if (holding) { heldOn = holding.n > 0; release(); setTimeout(() => { heldOn = false; }, 60); } }, true);
 map.addEventListener('contextmenu', e => { if (isBoard()) e.preventDefault(); });
@@ -444,6 +446,11 @@ map.addEventListener('click', e => {
   if (shield >= 0) return look(shield);
   if (lookAt !== null) { lookAt = null; note = ''; if (isBoard()) draw(false); }
   const p = provinceAt(e);
+  if (isBoard()) {
+    // A double touch attacks at once, however quick. Only a finger that bounces on the glass counts once.
+    const now = performance.now(), bounce = p === lastOn && now - lastAt < 80; lastOn = p; lastAt = now;
+    if (bounce && s.phase !== 'setup' && s.phase !== 'reinforce') return;
+  }
   if (isBoard()) { if (!isBot(s.turn)) { net.send({ t: 'touche', p, at: shownSeq }); foresee(p); } } else tap(p);
 });
 // The board shows a touch at once, before the phone and the server have answered, and puts itself right if they disagree.
@@ -603,6 +610,7 @@ function showShare() {
 }
 // A touch on the board, received by the phone of the player to move.
 let stepSince = 0;   // the position where this step of the turn began: a touch made on an older map says nothing about it
+let extra = null, early = [];   // extra: the touch too many on the province placed last; early: touches made before the last army is confirmed
 let next = [], settled = 0;   // next: provinces touched while the phone asks something that the touch answers; settled: when the last army was placed
 function touch(p, seen) {
   if (ending || seen < stepSince || !isPhone() || !net.started || busy || away(s.turn) || hidden.size || s.phase === 'over' || s.phase === 'deal') return;
@@ -614,11 +622,15 @@ function touch(p, seen) {
     if (p === null || p === s.occupy.from && !next.length && !net.waiting) return;
     next.push(p); move({ type: 'occupy', n: amount }); return;
   }
+  // The last armies are on their way to the server: what is touched meanwhile is already about the attack.
+  if (s.phase === 'reinforce' && s.reinforcements && !G.mustTrade(s) && later.length + (net.waiting ? 1 : 0) >= s.reinforcements) { if (early.length < 8) early.push(p); return; }
   // Everything is placed: touching a province that can attack goes on to the attacks. "Revenir aux renforts" undoes it.
   if (s.phase === 'reinforce' && !s.reinforcements && !G.mustTrade(s) && p !== null) {
     if (next.length || net.waiting) { next.push(p); return; }
     // One touch too many while placing is not an attack.
-    if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); return; }
+    if (p === s.placed.at(-1)?.[0] && performance.now() - settled < 900) { settled = performance.now(); extra = p; return; }
+    // Unless an enemy beside it comes next: then it was the province that attacks.
+    if (extra !== null && extra === s.placed.at(-1)?.[0] && s.armies[extra] > 1 && G.targets(s, extra).includes(p)) { next.push(extra, p); extra = null; move({ type: 'endReinforce' }); return; }
     if (s.owner[p] === s.turn && s.armies[p] > 1 && (G.targets(s, p).length || G.reachable(s, p).length)) { next.push(p); move({ type: 'endReinforce' }); return; }
     note = s.owner[p] !== s.turn ? 'Choisissez une de vos provinces.' : s.armies[p] < 2 ? PROBLEMS.needTwo : 'Cette province est isolée.'; return draw();
   }
