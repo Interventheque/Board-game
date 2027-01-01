@@ -48,6 +48,8 @@ Versions les plus anciennes prévues, d'après la syntaxe du code : Safari 14.1,
 
 `TEMPS`, dans `table.js`, est le temps d'un wagon : toutes les animations en découlent. Un toucher passe la suite, **Animations : rapides** les abrège, et « réduire les animations » de l'appareil les enlève.
 
+À la fin, `compter()`, dans `table.js`, compte les trajets joueur par joueur, dans l'ordre des places, puis la plus longue ligne, et dévoile ensuite le gagnant. Elle garde son rythme lent même avec les animations rapides. L'iPad envoie alors `devoile`, et les téléphones montrent le résultat.
+
 ## Hors ligne
 
 `trains/sw.js` garde tout le jeu sur l'iPad, polices, `js/fullscreen.js`, `js/no-zoom.js`, `js/qr.js` et `js/music.js` compris. Sa portée est `/trains/` et ses caches s'appellent `trains-…` : il ne touche à rien d'autre, et les autres jeux ne doivent pas effacer ces caches. L'adresse `/api/` passe toujours tout droit.
