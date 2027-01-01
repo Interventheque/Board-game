@@ -19,8 +19,8 @@ test('each game of the list has its page and its picture, and everything they as
     for (const [, path] of read(`${id}/index.html`).matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(new URL(path, `https://x/${id}/`).pathname.slice(1) in files, `${id}: ${path}`);
   }
 });
-test('the home page shows the six games, and the way to each is kept', () => {
-  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', '4 en ligne', 'Bataille navale', 'Conquête', 'Trains du Canada']);
+test('the home page shows the seven games, and the way to each is kept', () => {
+  assert.deepEqual(ALL.map(g => g.name), ['Block-S', 'Corridor', '4 en ligne', 'Pivot', 'Bataille navale', 'Conquête', 'Trains du Canada']);
   for (const g of ALL) { assert.ok(g.picture in files, g.picture); assert.ok(g.id === 'trains' || g.page in files, g.page); }
 });
 test('nothing comes from another site', () => assert.ok(![read('index.html'), read('conquete.html'), read('css/home.css'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
@@ -34,7 +34,7 @@ test('one Home Screen icon covers the home page and every game', () => {
   for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
 });
 // These games can also have an icon of their own: it opens on the game, and the way back to the home page stays full screen.
-for (const id of ['bataille-navale', 'quatre-en-ligne']) test(`the icon of ${id} opens the game and still covers the home page`, () => {
+for (const id of ['bataille-navale', 'quatre-en-ligne', 'pivot']) test(`the icon of ${id} opens the game and still covers the home page`, () => {
   assert.ok(read(`${id}/index.html`).includes('rel="manifest" href="manifest.json"')); const m = JSON.parse(read(`${id}/manifest.json`)), at = `https://x/${id}/manifest.json`;
   assert.equal(new URL(m.start_url, at).href, `https://x/${id}/`); assert.equal(new URL(m.scope, at).href, 'https://x/'); assert.ok(`${id}/img/icone.png` in files && `${id}/manifest.json` in files);
 });
