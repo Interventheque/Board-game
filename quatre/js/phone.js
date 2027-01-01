@@ -13,12 +13,12 @@ const tel = game.firstChild, name = tel.querySelector('.name'), say = tel.queryS
 let view = null, here = null, gone = false, sent = null, asked = null, hint = '', quiet = 0, old = [], shown = '';   // sent: the card on its way to the iPad, until the iPad has answered
 function draw() {
   const v = view, trouble = gone ? 'Ce code ne marche plus. Visez celui que montre l’iPad.' : !link.on ? 'Connexion…' : here && !here.includes(TABLE) ? 'L’iPad n’est pas connecté.' : !v ? 'Attendez le début de la partie.' : '';
-  const on = !!v?.on && !trouble; tel.classList.toggle('on', on); tel.classList.toggle('still', !on && !(v?.t.rules.jump && !trouble)); name.hidden = !v; say.textContent = trouble || hint || v.say; if (!v) return;
+  const on = !!v?.on && !trouble; tel.classList.toggle('on', on); tel.classList.toggle('still', !on && !((v?.t.rules.jump || v?.t.give) && !trouble)); name.hidden = !v; say.textContent = trouble || hint || v.say; if (!v) return;
   name.innerHTML = esc(v.name); if (asked && !on && asked.k === 'colour') asked = null;
-  acts.innerHTML = trouble || v.over ? '' : `${on ? v.t.drawn !== null ? '<button type="button" data-do="keep">Garder</button>' : `<button type="button" data-do="draw">Piger${v.t.due ? ` ${v.t.due.n}` : ''}</button>` : ''}${v.call ? `<button type="button" class="call" data-do="say">${CALL}</button>` : ''}${v.forgot ? `<button type="button" class="call" data-do="catch">${esc(v.forgot)} a oublié !</button>` : ''}`;
-  const list = v.hand.filter(id => id !== sent), W = hand.clientWidth, H = hand.clientHeight, f = fan(list.length, W, H - 16, 200), now = JSON.stringify([list, W, H, asked, v.t.drawn, on]); if (now === shown) return; shown = now;
+  acts.innerHTML = trouble || v.over ? '' : `${v.draw ? v.t.drawn !== null ? '<button type="button" data-do="keep">Garder</button>' : `<button type="button" data-do="draw">Piger${v.t.due ? ` ${v.t.due.n}` : ''}</button>` : ''}${v.call ? `<button type="button" class="call" data-do="say">${CALL}</button>` : ''}${v.forgot ? `<button type="button" class="call" data-do="catch">${esc(v.forgot)} a oublié !</button>` : ''}`;
+  const list = v.hand.filter(id => id !== sent), W = hand.clientWidth, H = hand.clientHeight, f = fan(list.length, W, H - 16, 200), now = JSON.stringify([list, W, H, asked, v.t.drawn, v.picked, on]); if (now === shown) return; shown = now;
   const added = old.length ? list.filter(id => !old.includes(id)) : []; old = list;
-  hand.innerHTML = list.map((id, i) => `<button type="button" data-id="${id}" aria-label="${label(id)}" class="${asked?.id === id || on && v.t.drawn === id ? 'up' : ''}" style="left:${W / 2 + f.at[i].x - f.w / 2}px;top:${H / 2 + 6 + f.at[i].y - f.w * .7}px;z-index:${i + 1}">${card(id, f.w)}</button>`).join('')
+  hand.innerHTML = list.map((id, i) => `<button type="button" data-id="${id}" aria-label="${label(id)}" class="${asked?.id === id || v.picked === id || on && v.t.drawn === id ? 'up' : ''}" style="left:${W / 2 + f.at[i].x - f.w / 2}px;top:${H / 2 + 6 + f.at[i].y - f.w * .7}px;z-index:${i + 1}">${card(id, f.w)}</button>`).join('')
     + (!asked ? '' : asked.k === 'colour' ? `<div class="ask"><div class="colours">${INK.map((x, c) => `<button type="button" class="colour" data-colour="${c}" aria-label="${x.name}">${shape(c)}</button>`).join('')}</div></div>` : `<div class="ask"><p>Échanger votre main avec :</p><div class="others">${v.others.map(([i, n, k]) => `<button type="button" data-other="${i}">${esc(n)}<small>${k} carte${k > 1 ? 's' : ''}</small></button>`).join('')}</div></div>`);
   // The cards just taken come in from the iPad's side.
   added.forEach((id, k) => hand.querySelector(`[data-id="${id}"]`).animate([{ transform: 'translateY(-70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: k * 50, fill: 'backwards', easing: 'ease-out' }));
@@ -32,6 +32,7 @@ const tell = m => link.say({ take: 0, ...m });
 function no(text, el) { hint = text; clearTimeout(quiet); quiet = setTimeout(() => { hint = ''; draw(); }, 2600); draw(); el?.firstChild.animate([0, -7, 7, -4, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 300 }); }
 function touch(id, el) {
   const v = view; if (sent !== null) return; asked = null; if (v.over) return;
+  if (v.t.give) return v.on ? go({ give: id }) : null;
   if (!(v.on && fits(v.t, v.hand, id)) && !jumps(v.t, id)) return no(v.on ? refused(v.t, id) : 'Ce n’est pas encore votre tour.', el);
   const k = asks(v.t, v.hand, id); if (k) { asked = { id, k }; hint = k === 'colour' ? 'Choisissez la couleur.' : ''; return draw(); }
   go({ play: id });

@@ -3,8 +3,9 @@
 <div id="out">…</div>
 <script>window.issues = []; window.trouble = t => { issues.push(t); out(); }; window.out = () => {};</script>
 <script type="module">
-// Plays whole games with simulated touches, the phones being frames beside the iPad. n, bots, mode=pass, ipad=834x1194, v=maison, target=, moves=, fast=, hands=12,5 (sizes), stop=colour|other|drawn|due|last, codes, menu, rules, perte, propre
-import * as Relay from './banc-relay.js'; import * as R from './js/rules.js'; import { botMove } from './js/bot.js'; import { SIDES } from '../js/seats.js';
+// Plays whole games with simulated touches, the phones being frames beside the iPad. n, bots, mode=pass, ipad=834x1194, v=maison, target=, moves=, fast=, carte=12 (stops when the player to move holds so many), stop=colour|other|drawn|due|last|give|stuck|see, codes, menu, rules, perte, propre
+import * as Relay from './banc-relay.js'; import * as R from './js/rules.js'; import { botMove, botGive } from './js/bot.js'; import { SIDES } from '../js/seats.js';
+for (const w of await navigator.serviceWorker?.getRegistrations() ?? []) await w.unregister();   // an old copy would hide the changes
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), nap = ms => new Promise(r => setTimeout(r, ms));
 window.FAST = +q.get('fast') || 1; window.OFFLINE = q.has('offline');
 const n = +q.get('n') || 3, mode = q.get('mode') ?? 'phones', bots = +q.get('bots') || 0, [w, h] = (q.get('ipad') ?? '1194x834').split('x').map(Number), moves = q.has('moves') ? +q.get('moves') : Infinity, stop = q.get('stop');
@@ -44,6 +45,14 @@ async function go() {
     if (call && Math.random() < .5) { count(call.dataset.do ?? call.dataset.t); if (call.dataset.do === 'catch' && stop === 'oubli') { note = 'oubli'; return out(); } call.click(); await nap(60); continue; }
     const jump = s.phones && s.players.findIndex((x, i) => i !== s.turn && !x.bot && x.hand.some(id => R.jumps(R.table(s), id)));
     if (jump !== false && jump >= 0 && Math.random() < .6) { const id = s.players[jump].hand.find(id => R.jumps(R.table(s), id)), b = doc(phone(s, jump)).querySelector(`[data-id="${id}"]`); if (b) { b.click(); if (!R.asks(R.table(s), s.players[jump].hand, id)) { await nap(80); if (state()?.pile.includes(id)) { count('jump'); played++; } continue; } } }
+    if (s.give) {
+      const who = s.give.need.find(i => !s.players[i].bot && !(i in s.give.picks)); if (who === undefined) { await nap(40); stuck(s); continue; }
+      if (!s.phones) { const see = d.querySelector('[data-t=see]'); if (see) { press(see); await nap(20); } if (!d.querySelector('[data-t=hand]')) { await nap(25); continue; } }
+      if (stop === 'give') { note = 'give'; await nap(300); return out(); }
+      const id = botGive(s, who), b = s.phones ? doc(phone(s, who)).querySelector(`.tel.on [data-id="${id}"]`) : d.querySelector(`[data-t=hand][data-i="${id}"]`); if (!b) { await nap(25); stuck(s); continue; }
+      press(b); await until(() => { const x = state(); return !x || !x.give || who in x.give.picks; }, 'carte donnée', 4000); count('give'); played++; continue;
+    }
+    if (R.stuck(s)) { const see = d.querySelector('[data-t=see]'); if (see) press(see); if (stop === 'stuck') { await nap(300); note = 'stuck'; return out(); } await nap(30); stuck(s); continue; }
     if (pl.bot || s.due && !R.mayAnswer(s)) { await nap(30); continue; }
     const m = botMove(s, 'normal'), f = s.phones && doc(phone(s, s.turn)), root = s.phones ? f : d;
     if (s.phones) { if (!(f.querySelector('.tel.on') && same([...f.querySelectorAll('.hand > [data-id]')].map(b => +b.dataset.id), pl.hand))) { await nap(25); if (state()?.n === s.n) stuck(s); continue; } }
