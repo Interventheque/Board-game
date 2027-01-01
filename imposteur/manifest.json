@@ -1,0 +1,6 @@
+{
+  "id": "./", "name": "L’imposteur", "short_name": "L’imposteur", "lang": "fr",
+  "start_url": "./", "scope": "../", "display": "fullscreen", "orientation": "any",
+  "background_color": "#1b232c", "theme_color": "#1b232c",
+  "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]
+}
