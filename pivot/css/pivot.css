@@ -1,0 +1,23 @@
+/* Pivot : les espaces, le menu et le fond de Corridor (corridor.css), et un plateau de quatre quarts qui tournent. --u : une unité du plateau, qui en fait 760. */
+#table { touch-action: none; background: url(../img/socle.webp) 50% / 100% 100%; border-radius: calc(var(--u) * 26); box-shadow: 0 8px 26px #0009; }
+.quart { position: absolute; left: calc(var(--u) * (62 + var(--x) * 326)); top: calc(var(--u) * (62 + var(--y) * 326)); width: calc(var(--u) * 310); height: calc(var(--u) * 310); pointer-events: none; }
+.quart > * { position: absolute; inset: 0; will-change: transform; } .quart .bois, .quart .relief { border-radius: calc(var(--u) * 28); background-size: 100% 100%; }
+.quart .bois { box-shadow: 0 0 calc(var(--u) * 9) #0c0502; } .quart.leve { z-index: 2; } .quart.leve .bois { box-shadow: 0 0 calc(var(--u) * 34) 2px #0c0502; }
+.quart .relief { background-image: url(../img/relief.webp); } .quart .apres { opacity: 0; }
+.bille { position: absolute; width: calc(var(--u) * 96); height: calc(var(--u) * 96); left: calc(var(--u) * (7 + var(--c) * 100)); top: calc(var(--u) * (7 + var(--l) * 100)); background: 50% / 100% 100%; transition: opacity .4s; }
+.b0 { background-image: url(../img/bille-0.webp); } .b1 { background-image: url(../img/bille-1.webp); }
+.bille::after { content: ''; position: absolute; inset: 7%; border-radius: 50%; border: calc(var(--u) * 5) solid #fff; opacity: 0; } .bille.derniere::after { opacity: .9; }
+.fini .bille:not(.bonne) { opacity: .4; } .fini .bonne::after { animation: bat 1.3s ease-in-out infinite backwards; animation-delay: calc(var(--i) * .13s); } @keyframes bat { 0%, 100% { opacity: 0; } 15%, 75% { opacity: 1; } }
+#tenue { z-index: 3; pointer-events: none; transform: scale(1.14); transition: left .09s ease-out, top .09s ease-out; }
+/* Les flèches, deux par quart, le long du bord du plateau. Toute la bande du bord se touche. */
+#fleches button { position: absolute; min-height: 0; padding: 0; background: none; border-radius: 12px; display: grid; place-items: center; z-index: 1; animation: vient .3s ease-out; } @keyframes vient { from { opacity: 0; } }
+#fleches svg { position: absolute; left: 50%; top: 50%; margin: calc(var(--u) * -25) 0 0 calc(var(--u) * -66); width: calc(var(--u) * 132); height: calc(var(--u) * 50); fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; } #fleches rect { fill: var(--c); stroke: #fff; stroke-width: 2.5; }
+#fleches button:active svg { filter: brightness(1.25); }
+.espace { position: relative; } .mots b { font-family: "Alegreya Sans", Optima, sans-serif; margin-left: auto; font-size: 26px; } .mots .b0 { background-image: url(../img/bille-0.webp); } .mots .b1 { background-image: url(../img/bille-1.webp); } .mots h2 i { background-color: transparent; background-position: 50%; background-size: 120% 120%; width: 30px; height: 30px; } .mots p { min-height: 2.5em; }
+.agir { flex: none; min-width: 120px; } .agir.fort { background: #fff; color: var(--nuit); } .agir:disabled { visibility: hidden; }
+.cote .mots { min-height: 0; } .cote .mots h2 { flex-wrap: wrap; } .cote .mots u { flex: 1 1 calc(100% - 40px); font-size: 22px; } .cote .mots b { width: 100%; margin: 4px 0 0; font-size: 44px; } .cote .agir { width: 100%; } .cote .mots p { min-height: 5em; margin-top: 14px; }
+.petit .mots h2 i { width: 20px; height: 20px; } .petit .mots b { font-size: 19px; } .petit.cote .mots b { font-size: 28px; } .petit.cote .mots u { font-size: 16px; } .petit .agir { min-width: 84px; font-size: 16px; min-height: 42px; } .petit.cote .mots { min-height: 0; } .cote .mots h2 { flex-wrap: wrap; } .cote .mots u { flex: 1 1 calc(100% - 40px); font-size: 22px; } .cote .mots b { width: 100%; margin: 4px 0 0; font-size: 44px; }
+.siege { grid-template-columns: 1fr; }
+@media (prefers-reduced-motion: reduce) { #fleches button, .fini .bonne::after { animation: none; } .fini .bonne::after { opacity: 1; } #tenue { transition: none; } }
+.etiq { font-size: 17px; opacity: .85; margin: 4px 0 -8px; }
+@media (max-width: 480px) { .rang [data-v] { padding-inline: 2px; font-size: 16px; } }
