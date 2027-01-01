@@ -35,7 +35,7 @@ export function tablePages({ token }) {
       'Rien n’est encore lancé. Pour changer d’idée, touchez une autre de vos provinces.'],
     ['Votre tour : lancer l’attaque', scene(token, { lit: 'phone', map: box, armies: near, marks: { lit: [me], aim: [foe], over: arrow(me, foe) }, screen: duel(7, 3) + key(112, 'Jusqu’au bout', { w: 45 }) + key(112, 'Campagne', { x: 57, w: 34 }) + key(136, 'Attaquer', { gold: true, h: 24 }), onPhone: [[3, 50, 168]] }),
       '<b>3.</b> Sur votre téléphone, touchez « Attaquer ». Les dés partent de votre écran et arrivent sur l’iPad.',
-      '« Jusqu’au bout » relance jusqu’à la conquête. « Campagne » enchaîne plusieurs provinces. <b>Quand on vous attaque</b>, votre téléphone s’allume : touchez « Lancer mes dés ».'],
+      '« Jusqu’au bout » relance jusqu’à la conquête. Pour enchaîner, touchez les provinces l’une après l’autre sur l’iPad : c’est une campagne. <b>Quand on vous attaque</b>, votre téléphone s’allume : touchez « Lancer mes dés ».'],
     ['Après une conquête', scene(token, { lit: 'both', map: box, armies: { ...near, [me]: [0, 1], [foe]: [0, 5] }, marks: { lit: [foe], aim: [next] }, screen: title(`${foe} est à vous !`, 'Combien avancent ?') + `<text x="50" y="104" text-anchor="middle" style="font:700 26px Cinzel,Georgia,serif" fill="${GOLD}">5</text>` + key(136, 'Avancer', { gold: true, h: 24 }), onMap: [on('ou', next, beyond)], onPhone: [['ou', 50, 168]] }),
       'Sur votre téléphone, choisissez combien d’armées avancent, puis touchez « Avancer ».',
       '<b>Plus rapide :</b> touchez tout de suite la prochaine province sur l’iPad. Toutes les armées avancent, et l’attaque suivante est déjà choisie.'],

@@ -8,6 +8,8 @@ import { TURNED as romeTurned } from './turned.js';
 import * as chinaShapes from './china/map-shapes.js';
 import { PLACES as chinaPlaces } from './china/places.js';
 import { TURNED as chinaTurned } from './china/turned.js';
+import { YOUZHOU_SHAPE, JIZHOU_SHAPE } from './china/two-norths.js';
+import { TURNED as northsTurned } from './china/turned-2.js';
 
 const sea = (x, y, text, more = '', kind = '') => `<text class="sea-name${kind}" x="${x}" y="${y}"${more}>${text}</text>`;
 
@@ -55,8 +57,7 @@ const LOOKS = {
     sign: r => `<text class="rn" y="-1.300">${r.name}</text><text class="rb" y="5.900">+${r.bonus}</text>`,   // written on the ground of the region
     labels: { Luoyang: [-19, 1], Bohai: [6, -9.3], Nanyang: [-20, 4.2], Runan: [17.5, 2], Jiangling: [19.8, 2], Lujiang: [6, -10.6], "Chang'an": [-18.5, 2] },
     under: sea(20, 24, 'Steppes', ' style="font-size:8.500px"', ' wild') + sea(20, 137, 'Tibet', ' style="font-size:8.500px"', ' wild')
-      + sea(318, 88, 'Mer Jaune', ' style="font-size:6.200px"') + sea(344, 134, 'Mer de Chine', ' style="font-size:6.600px"')
-      + `<image href="img/china/prunier.webp" x="-30" y="228" width="52" height="57.600"/>`,
+      + sea(318, 88, 'Mer Jaune', ' style="font-size:6.200px"') + sea(344, 134, 'Mer de Chine', ' style="font-size:6.600px"'),
     over: chinaShapes.PEAKS.map(([x, y, k, size]) => `<image class="peak" href="img/china/mont-${k}.webp" x="${(x - 10 * size).toFixed(1)}" y="${(y - 13.2 * size).toFixed(1)}" width="${20 * size}" height="${20 * size}"/>`).join(''),
     pieces: {
       soldat: { w: 360, h: 264, cx: 1.6, cz: 16.5, span: 61.2, rows: 6, size: 57.6, half: 6 },
@@ -75,6 +76,10 @@ const LOOKS = {
     guide: { box: [138, 66, 140, 105], me: 'Chenliu', foe: 'Xiapi', friend: 'Luoyang', next: 'Guangling', beyond: [2, -29] },
   },
 };
+// Youzhou and Jizhou instead of Hebei: another painting, and one sign more.
+LOOKS['china-2'] = { ...LOOKS.china, TURNED: northsTurned, relief: 'relief-2', signs: [...LOOKS.china.signs, [187, 101.5]],
+  REGION_SHAPES: [YOUZHOU_SHAPE, ...LOOKS.china.REGION_SHAPES.slice(1), JIZHOU_SHAPE] };
+for (const k in LOOKS) LOOKS[k].relief = `${LOOKS[k].folder}${LOOKS[k].relief ?? 'relief'}.jpg`;
 export const look = id => LOOKS[mapId(id)];
 
 export let world = '', W, REGIONS, PROVINCES, SEA, SHAPES, REGION_SHAPES, PLACES, TURNED, SIGNS, TABLE_SIGNS, TINT, EDGE, PLAIN, ROBOTS;

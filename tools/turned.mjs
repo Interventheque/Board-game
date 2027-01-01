@@ -1,10 +1,11 @@
 // Finds where each province name goes when the labels of the map face another side of the table,
 // and writes js/turned.js or js/china/turned.js. Run it again when the map, a name or a shield moves:
-//   node tools/turned.mjs rome|china
+//   node tools/turned.mjs rome|china|china-2
 import { writeFileSync } from 'node:fs';
 import { setWorld, W, PROVINCES, TABLE_SIGNS as SHIELD } from '../js/world.js';
 
-const map = process.argv[2] === 'china' ? 'china' : 'rome'; setWorld(map);
+const id = ['china', 'china-2'].includes(process.argv[2]) ? process.argv[2] : 'rome', map = id === 'rome' ? id : 'china'; setWorld(id);
+const file = { rome: '../js/turned.js', china: '../js/china/turned.js', 'china-2': '../js/china/turned-2.js' }[id];
 
 // Width of each name at 5.5 units, measured in the browser with getComputedTextLength().
 const WIDTH = { china: [11.7,13.3,20.7,14.9,18.4,17.7,5.4,13.2,15.6,19.4,16.4,21.1,18.9,17.3,20.2,14.7,14.6,12.1,23.3,23.2,20,6,16.8,23.2,20.5,18.6,16.4,22.1,16.9,14,19.4,13.4,16.6],
@@ -62,5 +63,5 @@ const lines = [45, 90, 135, 180, 225, 270, 315].map(a => {
   console.log(a, bad.length ? bad.join('; ') : 'nothing overlaps', '| above:', at.filter(c => c.y < 0).length, 'smaller:', at.filter(c => c.k < 1).length, 'shifted:', at.filter(c => Math.abs(c.x) > 4).length);
   return `  ${a}: ${JSON.stringify(at.map(c => [c.x, c.y, c.k]))},`;
 });
-writeFileSync(new URL(map === 'china' ? '../js/china/turned.js' : '../js/turned.js', import.meta.url), `// Made by tools/turned.mjs. For each side of the table, where each name goes around its token,
+writeFileSync(new URL(file, import.meta.url), `// Made by tools/turned.mjs. For each side of the table, where each name goes around its token,
 // as its reader sees it: [right, down, size]. The angle is how far the label is turned.\nexport const TURNED = {\n${lines.join('\n')}\n};\n`);

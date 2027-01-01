@@ -10,7 +10,7 @@ const id = name => PROVINCES.findIndex(p => p.name === name);
 export function view(token, box, armies, { lit = [], aim = [], over = '' } = {}, place = 'class="lesson"') {
   const at = Object.entries(armies).map(([name, [side, n]]) => { const p = PROVINCES[id(name)], [dx, dy] = labelAt(p); return `<text class="nm" x="${p.x + dx}" y="${p.y + dy}">${name}</text><g class="t" transform="translate(${p.x} ${p.y})">${token(side, n)}</g>`; }).join('');
   const line = (names, colour) => names.map(name => `<path d="${SHAPES[id(name)]}" fill="none" stroke="${colour}" stroke-width="2.4" stroke-linejoin="round"/>`).join('');
-  return `<svg ${place} viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${W.folder}relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${SHAPES.map(d => `<path class="p" d="${d}"/>`).join('')}${W.over}${line(lit, '#ffd75e')}${line(aim, '#fff')}${over}${at}</svg>`;
+  return `<svg ${place} viewBox="${box}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="${W.relief}" x="-50" width="500" height="300" preserveAspectRatio="none"/>${SHAPES.map(d => `<path class="p" d="${d}"/>`).join('')}${W.over}${line(lit, '#ffd75e')}${line(aim, '#fff')}${over}${at}</svg>`;
 }
 export const arrow = (a, b, bend = 8) => {
   const A = PROVINCES[id(a)], B = PROVINCES[id(b)], d = Math.hypot(B.x - A.x, B.y - A.y), u = [(B.x - A.x) / d, (B.y - A.y) / d];
@@ -35,7 +35,7 @@ function screens({ token, die }) {
       'On compare le plus haut dé de chacun, puis le deuxième. <b>À égalité, le défenseur gagne.</b> Ici, chacun perd une armée.'],
     ['Attaquer plus vite', view(token, war.far, { [a]: [0, 12], [b]: [1, 3], [c]: [1, 2], [d]: [2, 1] }, { lit: [a], over: arrow(a, b) + arrow(b, c, 5) + arrow(c, d, 5) }),
       '<b>Jusqu’au bout</b> relance les dés jusqu’à la conquête. « Garder au moins » arrête l’attaque avant de vider votre province.',
-      `<b>Campagne</b> enchaîne plusieurs conquêtes : touchez les provinces dans l’ordre, puis lancez. À partir de <b>10 armées</b>, ${W.machines} attaque pour vous. Les dés restent les mêmes.`],
+      `Pour enchaîner plusieurs conquêtes, touchez les provinces l’une après l’autre, puis <b>Lancer la campagne</b>. À partir de <b>10 armées</b>, ${W.machines} attaque pour vous. Les dés restent les mêmes.`],
     ['3. La fortification et les cartes', view(token, move.box, move.armies, { lit: move.path, over: arrow(...move.path) }),
       'À la fin du tour, faites <b>un seul déplacement</b> entre deux de vos provinces reliées, pour protéger vos frontières.',
       'Votre première conquête du tour donne <b>une carte</b>. Échangez vos cartes contre des armées pendant les renforts. Plus vous attendez, plus elles rapportent.'],

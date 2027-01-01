@@ -1,7 +1,7 @@
 // Display and touch controls for one shared screen. Every move goes through
 // play() in rules.js; this file never changes the game state itself.
 import { setWorld, look as lookOf, W, REGIONS, PROVINCES, SEA, SHAPES, REGION_SHAPES, TURNED, SIGNS, TABLE_SIGNS, TINT, EDGE, PLAIN, ROBOTS, labelAt } from './world.js';
-import { MAPS, mapId } from './maps.js';
+import { MAPS, mapId, gameOf } from './maps.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
@@ -172,6 +172,15 @@ function planCampaign() {
   const first = to; plan = { start: from, path: first === null ? [] : [first], leave: 1, floor: Math.max(2, Math.min(5, s.armies[from] - 1)), running: false, stopping: false };
   to = battle = null; note = ''; draw();
 }
+// With a target chosen, touching a province beyond it goes on from there: the way becomes a campaign by itself.
+// A province beside both goes on too; touching the target again takes it back, to choose another one.
+const beyond = () => s.phase === 'attack' && !plan && from !== null && to !== null && s.armies[from] > 2 && s.owner[to] !== s.turn ? planNext({ start: from, path: [to] }) : [];
+let aimedAt = 0;   // when the target was touched: a nervous second touch does not take it back
+// Such a way with a single province left is an ordinary attack again.
+function shorten() {
+  if (!plan.bySteps || plan.path.length > 1) return;
+  from = plan.start; to = plan.path[0] ?? null; plan = null;
+}
 function planTap(p) {
   if (p === null) return;
   const i = plan.path.indexOf(p);
@@ -179,7 +188,7 @@ function planTap(p) {
   else if (p === plan.start) plan.path = [];
   else if (planNext().includes(p)) plan.path.push(p);
   else note = s.owner[p] === s.turn ? 'Cette province est déjà à vous.' : `${name(p)} ne touche pas à ${name(planEnd())}.`;
-  draw();
+  shorten(); draw();
 }
 function goOn() {
   if (!plan?.running || busy) return;
@@ -329,7 +338,7 @@ const token = (side, n) => {
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
 // The music of the map while a game is open; around a table, only the board plays it.
-const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? mapId(s.map) : null);
+const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? gameOf(s.map) : null);
 // The browser tab: the platform while one chooses, then the game being played.
 let choosing = true;
 function tab() {
@@ -340,7 +349,7 @@ function tab() {
 }
 // The screen follows the map of the game shown: its board, its colours and its words.
 function useWorld(id = s.map) {
-  document.body.dataset.map = mapId(id); tab();
+  document.body.dataset.map = gameOf(id); tab();
   if (!setWorld(id)) return;
   document.querySelector('.spqr').textContent = W.title;
   held = lookAt = facing = null; buildMap(); scene.prepare(); zoom.fitTo(W.view, W.table);
@@ -349,7 +358,7 @@ function buildMap() {
   const F = W.folder, grad = W.colours.map(([light, c, dark], i) => `<radialGradient id="g${i}" cx=".35" cy=".28" r=".95"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`).join('');
   const label = (p, i) => `<text class="nm" id="n${i}" transform="translate(${p.x + labelAt(p)[0]} ${p.y + labelAt(p)[1]})">${p.name}</text>`;
   map.setAttribute('aria-label', W.aria);
-  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="${F}relief.jpg" x="-50" width="500" height="300" preserveAspectRatio="none"/>${W.under}`
+  map.innerHTML = `<defs>${grad}</defs><g id="world"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none"/><g class="beyond"><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 -145.6)"/><image href="${F}around.jpg" x="-190" y="-56" width="760" height="420" preserveAspectRatio="none" transform="matrix(1 0 0 -1.6 0 946.4)"/></g><image href="${W.relief}" x="-50" width="500" height="300" preserveAspectRatio="none"/>${W.under}`
     + REGIONS.map((_, k) => `<path class="hold" id="h${k}" d="${REGION_SHAPES[k]}"/>`).join('')
     + PROVINCES.map((p, i) => `<path class="p" id="p${i}" data-p="${i}" d="${SHAPES[i]}"/>`).join('')
     + `<g id="spill" pointer-events="none"></g><g pointer-events="none">${W.over}</g>`
@@ -430,7 +439,9 @@ function tap(p) {
   if (p === null) { from = to = battle = null; return draw(); }
   if (s.phase === 'setup') return move({ type: 'place', p });
   if (s.phase === 'reinforce') return move({ type: 'place', p, n: Math.max(1, Math.min(step, s.reinforcements)) });
-  if (from !== null && choices().includes(p)) { to = p; battle = null; amount = s.armies[from] - 1; return draw(); }
+  if (p === to && s.phase === 'attack' && performance.now() - aimedAt > 600) { to = battle = null; return draw(); }
+  if (beyond().includes(p)) { planCampaign(); plan.bySteps = true; return planTap(p); }
+  if (from !== null && choices().includes(p)) { if (p !== to) aimedAt = performance.now(); to = p; battle = null; amount = s.armies[from] - 1; return draw(); }
   if (p === from) { from = to = battle = null; return draw(); }
   if (s.owner[p] === s.turn) {
     battle = null; from = p; to = null;
@@ -640,7 +651,7 @@ function padView() {
     if (from === null) return { body: `<h2>À l’attaque !</h2>${last}${say || '<p class="do">Touchez la province qui attaque, puis sa cible.</p>'}`, foot: (G.canGoBack(s) && !battle ? small(['data-pad="back"', 'Revenir aux renforts']) : '') + large('data-pad="next"', done) };
     if (to === null) return { body: `${versus(from, null, true)}${last}${say || '<p class="do">Touchez la cible sur la carte.</p>'}`, foot: (campaign() ? small(['data-plan="1"', 'Campagne']) : '') + large('data-pad="next"', done) };
     if (more) return { body: `<p>Nombre de dés pour « Attaquer »</p><div class="small">${[1, 2, 3].map(n => `<button data-want="${n}" aria-pressed="${n === diceNow()}" ${n > mostDice() ? 'disabled' : ''}>${n}</button>`).join('')}</div><p>« Jusqu’au bout », en gardant au moins</p>${count1('keep', keeping())}`, foot: '<button class="link" data-pad="more">Retour</button>' };
-    return { body: `${versus(from, to, true)}${last}${say}`, foot: small([`data-dice="all"`, 'Jusqu’au bout'], campaign() && ['data-plan="1"', 'Campagne']) + large(`data-dice="${diceNow()}"`, diceNow() < mostDice() ? `Attaquer avec ${many(diceNow(), 'dé')}` : 'Attaquer') + '<button class="link" data-pad="more">Autres choix</button>' };
+    return { body: `${versus(from, to, true)}${last}${say || (beyond().length && !battle ? '<p class="do">Pour aller plus loin, touchez la province suivante.</p>' : '')}`, foot: small([`data-dice="all"`, 'Jusqu’au bout'], campaign() && ['data-plan="1"', 'Campagne']) + large(`data-dice="${diceNow()}"`, diceNow() < mostDice() ? `Attaquer avec ${many(diceNow(), 'dé')}` : 'Attaquer') + '<button class="link" data-pad="more">Autres choix</button>' };
   }
   const finish = large('data-pad="next"', 'Finir mon tour'), again = G.canGoBack(s) ? small(['data-pad="back"', 'Revenir aux attaques']) : '';
   if (from === null) return { body: `<h2>Un dernier déplacement ?</h2>${say || '<p class="do">Touchez la province de départ, puis celle d’arrivée.</p>'}`, foot: again + finish };
@@ -659,7 +670,7 @@ function hintNow() {
   if (plan) return plan.running ? null : plan.path.length ? ['phone', 'Touchez « Lancer la campagne », ici, ou ajoutez une province sur l’iPad.'] : ['ipad', 'Touchez sur l’iPad les provinces à prendre, dans l’ordre.'];
   if (s.phase === 'occupy') return ['phone', 'Touchez « Avancer », ici, ou la prochaine province sur l’iPad.'];
   if (s.phase === 'attack') return from === null ? ['ipad', 'Touchez sur l’iPad une de vos provinces d’au moins 2 armées. Pour arrêter : « Finir les attaques », ici.']
-    : to === null ? ['ipad', 'Touchez sur l’iPad une province ennemie voisine.'] : ['phone', 'Touchez « Attaquer », ici. Vos dés partiront vers l’iPad.'];
+    : to === null ? ['ipad', 'Touchez sur l’iPad une province ennemie voisine.'] : ['phone', 'Touchez « Attaquer », ici, ou la province suivante sur l’iPad pour enchaîner.'];
   return from === null ? ['phone', 'Rien à déplacer ? Touchez « Finir mon tour », ici. Sinon, touchez sur l’iPad la province de départ.']
     : to === null ? ['ipad', 'Touchez sur l’iPad la province d’arrivée.'] : ['phone', 'Choisissez le nombre, puis touchez « Déplacer et finir », ici.'];
 }
@@ -899,7 +910,7 @@ function draw(wake = true) {
   }
   const way = plan ?? (busy && !ghost?.running ? null : ghost);
   if (way && !way.running) { from = way.start; to = null; }
-  const hits = way ? planNext(way) : choices(), focus = way && lookAt === null ? [way.start, ...way.path, ...hits] : lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to];
+  const hits = way ? planNext(way) : choices(), focus = way && lookAt === null ? [way.start, ...way.path, ...hits] : lookAt !== null ? PROVINCES.map((_, i) => i).filter(i => PROVINCES[i].region === lookAt) : s.phase === 'occupy' ? [s.occupy.from, s.occupy.to] : from === null ? [] : to === null ? [from, ...hits] : [from, to, ...(!busy && (!away(s.turn) || isBoard() && !isBot(s.turn)) ? beyond() : [])];
   map.classList.toggle('dimmed', focus.length > 0);
   PROVINCES.forEach((_, i) => {
     $('p' + i).setAttribute('class', 'p' + (!focus.includes(i) ? '' : lookAt !== null ? s.owner[i] === viewer() ? ' lit' : ' hit' : i === focus[0] ? ' sel' : way?.path.includes(i) ? ' hit chosen' : ' hit'));
@@ -964,7 +975,7 @@ function onAct(d) {
   if (d.go) confirmAmount();
   if (d.drop) { plan = null; from = to = null; draw(); }
   if (d.plan) planCampaign();
-  if (d.back) { plan.path.pop(); note = ''; draw(); }
+  if (d.back) { plan.path.pop(); note = ''; shorten(); draw(); }
   if (d.leave) { plan.leave = Math.max(1, Math.min(20, plan.leave + +d.leave)); draw(); }
   if (d.keep) { keep = Math.max(1, Math.min(G.mostKept(s, from, to), keeping() + +d.keep)); draw(); }
   if (d.floor) { plan.floor = Math.max(2, Math.min(s.armies[plan.start], plan.floor + +d.floor)); draw(); }
@@ -1070,19 +1081,22 @@ function showStart() {
       seg(kinds.map(k => [`data-seat="${side}" data-kind="${k}"`, kind === k, KIND[k]]), `Qui joue ${COLOURS[side]} ?`)}${
       kind === 'bot' ? seg(Object.entries(LEVEL).map(([k, title]) => [`data-robot="${side}" data-level="${k}"`, wish.levels[side] === k, title]), `Niveau de ${ROBOTS[side]}`) : `<span>${kind === 'human' ? W.kingdoms ? `Royaume de ${PLAIN[side]}` : 'Joue sur cet appareil' : 'Ne font que se défendre'}</span>`}</div></div>`;
   };
+  const north = (id, title, text) => `<button data-north="${id}" aria-pressed="${wish.map === id}"><b>${title}</b><span>${text}</span></button>`;
   const rivals = old ? [0, 1, 2].filter(k => old.s.sides[k] !== 'neutral').map(k => esc(old.names[k])) : [];
   const noOne = !wish.sides.includes('human');
-  const board = id => `<button data-map="${id}" aria-pressed="${wish.map === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
+  const board = id => `<button data-map="${id}" aria-pressed="${gameOf(wish.map) === id}"><i></i><b>${lookOf(id).name}</b><span>${lookOf(id).where} · 33 provinces</span></button>`;
   open(`${old ? `<button class="resume" data-do="resume"><b>Reprendre la partie en cours</b><span>${old.s.phase === 'setup' || old.s.phase === 'deal' ? 'Placement' : `Tour ${old.s.round}`} · ${lookOf(old.s.map).name} · ${rivals.length === 2 ? rivals.join(' contre ') : listed(rivals)}</span></button>` : ''}
-    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2>${online.available() ? '<a class="other" href="trains/"><i></i><span><b>Trains du Canada</b>Autre jeu · mode table · 2 à 4 joueurs</span></a>' : ''}<div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
+    <h2 class="name">Jeux de société <small>Nouvelle partie</small></h2>${online.available() ? '<a class="other" href="trains/"><i></i><span><b>Trains du Canada</b>Autre jeu · mode table · 2 à 4 joueurs</span></a>' : ''}<div class="maps" role="group" aria-label="Carte">${Object.keys(MAPS).filter(id => gameOf(id) === id).map(board).join('')}</div><div class="players">${[0, 1, 2].map(player).join('')}</div>
     <button class="gold start" data-do="new" ${noOne ? 'disabled' : ''}>${noOne ? 'Il faut au moins un joueur' : 'Commencer la partie'}</button>
     <div class="more">${online.available() ? '<button data-do="online">Jouer en ligne</button><button data-do="table">Mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button><button data-do="options" aria-expanded="${options}">Options</button></div>
+    ${options && gameOf(wish.map) === 'china' ? `<h3>Le Nord de la Chine</h3><div class="opts">${north('china', 'Une grande région', 'Hebei : 8 provinces, +5')}${north('china-2', 'Deux régions', 'Youzhou +2 et Jizhou +3, 4 provinces chacune')}</div>` : ''}
     ${options ? `<h3>Valeur des cartes</h3><div class="opts">${pick('soldiers', '1 ou 2 soldats', 'On échange le total de soldats')}${pick('sets', 'Séries de 1993', 'Trois symboles pareils ou différents')}</div>` : ''}
     ${online.lastCode() ? `<div class="row"><button data-do="rejoin" style="flex:1">Revenir à la partie en ligne ${online.lastCode()}</button></div>` : ''}`, d => {
     keepNames();
     const at = dlg.scrollTop;
-    if (d.map || d.cards || d.seat || d.level || d.do === 'options') {
-      if (d.map) wish.map = d.map;
+    if (d.map || d.north || d.cards || d.seat || d.level || d.do === 'options') {
+      if (d.map && gameOf(wish.map) !== d.map) wish.map = d.map === 'china' ? wish.north ?? d.map : d.map;
+      if (d.north) wish.map = wish.north = d.north;
       if (d.cards) wish.cards = d.cards;
       if (d.seat) wish.sides = wish.sides.map((k, i) => i === +d.seat ? d.kind : k);
       if (d.level) wish.levels = wish.levels.map((l, i) => i === +d.robot ? d.level : l);
@@ -1217,13 +1231,32 @@ const fill = () => { try { const r = filled() ? (document.exitFullscreen || docu
 const offerFull = () => { $('wide').hidden = !canFill || !!filled() || navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches; };
 $('wide').onclick = fill; offerFull();
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, offerFull);
+// The menu: a few pages, each with one kind of thing, so that nothing has to be searched for.
+let page = 'partie';
 function showMenu() {
-  const full = canFill, on = filled();
-  open(`<h2>Menu</h2><p>${isBoard() ? `Mode table, partie ${net.code}. Vous pouvez fermer le jeu et revenir plus tard.` : net ? `Partie en ligne ${net.code}. Vous jouez ${esc(names[net.side])}. Vous pouvez fermer le jeu et revenir plus tard.` : 'La partie est enregistrée sur cet iPad après chaque coup.'}</p><div class="row">${full ? `<button data-do="full">${on ? 'Quitter le plein écran' : 'Plein écran'}</button>` : ''}${isBoard() ? '<button data-do="players">Joueurs</button><button data-do="places">Changer les places</button>' : ''}<button data-do="regions">Régions</button>${net?.table ? '<button data-do="guide">Guide du mode table</button>' : ''}<button data-do="learn">Apprendre à jouer</button><button data-do="rules">Règles</button>${isPhone() ? `<button data-do="share">Partager ce téléphone</button>${canQuit().length ? '<button data-do="surrender">Se rendre</button>' : ''}` : ''}${net ? '<button data-do="device">Changer d’appareil</button><button data-do="quit">Quitter la partie</button>' : '<button data-do="new">Nouvelle partie</button>'}<button class="gold" data-do="close">Retour au jeu</button></div>
-    <h3>${isPhone() ? 'Son des dés' : 'Son'}</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-loud="${v}" aria-pressed="${!!v === loud}">${title}</button>`).join('')}</div>${isPhone() ? '' : `${loud ? `<div class="opts sounds"><button role="switch" data-music aria-checked="${music}"><span><b>Musique</b>${W.tune}</span></button>${Object.entries(FAMILIES).map(([k, [title, text]]) => `<button role="switch" data-family="${k}" aria-checked="${!muted.includes(k)}"><span><b>${title}</b>${text}</span></button>`).join('')}</div>` : ''}
-    ${isPhone() ? `<h3>Indices : où toucher</h3><div class="seg">${[[1, 'Activés'], [0, 'Coupés']].map(([v, title]) => `<button data-hints="${v}" aria-pressed="${!!v === hints}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant un tour, le téléphone dit quoi toucher et sur quel appareil.</p>` : ''}
-    ${isBoard() ? `<h3>Dés du défenseur</h3><div class="seg">${[[5, '5 secondes'], [3, '3 secondes'], [0, 'Automatiques']].map(([v, title]) => `<button data-defence="${v}" aria-pressed="${v === defence}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Le temps pour lancer ses dés avant qu’ils partent seuls.</p><h3>Tourner les noms vers le joueur</h3><div class="seg">${[[1, 'Activé'], [0, 'Coupé']].map(([v, title]) => `<button data-turning="${v}" aria-pressed="${!!v === turning}">${title}</button>`).join('')}</div>` : ''}
-    <h3>Animations</h3><div class="seg">${SPEEDS.map(([v, title]) => `<button data-speed="${v}" aria-pressed="${v === motion}">${title}</button>`).join('')}</div><p style="font-size:16px;margin-top:6px">Pendant une attaque, touchez la carte pour passer l’animation.</p>`}`, d => {
+  const full = canFill, on = filled(), phone = isPhone();
+  const go = (act, title, text) => `<button class="line" data-do="${act}"><span><b>${title}</b>${text}</span></button>`;
+  const flip = (data, on, title, text) => `<button class="line" role="switch" ${data} aria-checked="${!!on}"><span><b>${title}</b>${text}</span></button>`;
+  const choose = (key, list, now, title, text) => `<div class="line"><span><b>${title}</b>${text}</span><div class="seg" role="group" aria-label="${title}">${list.map(([v, name]) => `<button data-${key}="${v}" aria-pressed="${v === now}">${name}</button>`).join('')}</div></div>`;
+  const hush = flip(`data-loud="${loud ? 0 : 1}"`, loud, phone ? 'Son des dés' : 'Tous les sons', phone ? 'Sur ce téléphone' : 'Coupe ou remet tout d’un coup');
+  const pages = {
+    partie: ['Partie', go('regions', 'Régions et bonus', 'Les provinces de chaque région et ce qu’elle rapporte') + go('rules', 'Règles', 'Le tour, les combats et les cartes') + go('learn', 'Apprendre à jouer', 'La leçon en images')
+      + (net?.table && !isBoard() ? go('guide', 'Guide du mode table', 'Où toucher, sur l’iPad et sur le téléphone') : '')
+      + (phone ? go('share', 'Partager ce téléphone', 'Jouer aussi pour un autre joueur') + (canQuit().length ? go('surrender', 'Se rendre', 'Vos armées deviennent des Neutres') : '') : '')
+      + (net ? go('device', 'Changer d’appareil', 'Continuer cette partie ailleurs') + go('quit', 'Quitter la partie', 'Revenir à l’écran de départ') : go('new', 'Nouvelle partie', 'Choisir le jeu, les joueurs et les options'))],
+    ...(isBoard() ? { table: ['Table', go('players', 'Joueurs', 'Qui est là, et les robots') + go('places', 'Changer les places', 'Qui est assis de quel côté') + go('guide', 'Guide du mode table', 'Où toucher, sur l’iPad et sur le téléphone')
+      + choose('defence', [[5, '5 s'], [3, '3 s'], [0, 'Seuls']], defence, 'Dés du défenseur', 'Le temps pour les lancer avant qu’ils partent seuls')
+      + flip(`data-turning="${turning ? 0 : 1}"`, turning, 'Tourner les noms', 'Vers le joueur dont c’est le tour')] } : {}),
+    ...(phone ? { aide: ['Réglages', hush + flip(`data-hints="${hints ? 0 : 1}"`, hints, 'Indices : où toucher', 'Pendant un tour, le téléphone dit quoi toucher et sur quel appareil')] } : {
+      son: ['Son', hush + (loud ? flip('data-music', music, 'Musique', W.tune) + Object.entries(FAMILIES).map(([k, [title, text]]) => flip(`data-family="${k}"`, !muted.includes(k), title, text)).join('') : '')],
+      vue: ['Affichage', choose('speed', SPEEDS, motion, 'Animations', 'Pendant une attaque, touchez la carte pour passer') + (full ? flip('data-do="full"', on, 'Plein écran', 'Cache les barres du navigateur') : '')],
+    }),
+  };
+  if (!pages[page]) page = 'partie';
+  const where = isBoard() ? `Mode table, partie ${net.code}, enregistrée` : net ? `Partie en ligne ${net.code}, enregistrée. Vous jouez ${esc(names[net.side])}` : 'Partie enregistrée après chaque coup';
+  open(`<div class="menu"><h2>Menu <small>${where}</small></h2><div class="tabs" role="tablist">${Object.entries(pages).map(([k, [title]]) => `<button role="tab" data-page="${k}" aria-selected="${k === page}">${title}</button>`).join('')}</div>
+    <div class="lines" role="tabpanel">${pages[page][1]}</div><button class="gold" data-do="close">Retour au jeu</button></div>`, d => {
+    if (d.page) { page = d.page; return showMenu(); }
     if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
     if (d.music !== undefined) { music = !music; keepOptions(); playMusic(); return dlg.querySelector('[data-music]').setAttribute('aria-checked', music); }
     if (d.family) {
