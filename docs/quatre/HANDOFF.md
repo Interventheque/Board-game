@@ -1,6 +1,6 @@
 # Cuatro (Uno style): where the work stands
 
-Published on January 1, 2027, when Jay said "Publish them when your testing is done". The way back is main 3c5471a. Jay chose the name, "Cuatro"; the address stays `quatre/`. To change it: `NAME` and `CALL` in `quatre/js/look.js`, the titles in `quatre/index.html` and `quatre/manifest.json`, the line in `js/games.js` and `tests/offline.test.js`.
+Published on January 1, 2027, when Jay said "Publish them when your testing is done". The way back is main bde77e4. Jay chose the name, "Cuatro"; the address stays `quatre/`. To change it: `NAME` and `CALL` in `quatre/js/look.js`, the titles in `quatre/index.html` and `quatre/manifest.json`, the line in `js/games.js` and `tests/offline.test.js`.
 
 ## Jay's decisions (January 1, 2027)
 - Four versions, chosen when the game is created: classic, house rules (three switches), deadly (who cannot play is out), teams (two against two).
