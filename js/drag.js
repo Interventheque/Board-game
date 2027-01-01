@@ -5,7 +5,7 @@
 export const LIFT = { touch: 64, pen: 24, mouse: 0 };   // how far above the finger to draw the thing, so that it stays visible
 export function drag(root, { pick, move, drop, cancel = () => {}, slack = 8 }) {
   let now = null;
-  // In Safari's full screen, a finger sliding down would leave it.
+  // The page itself must not move. (Leaving Safari's full screen by sliding down cannot be prevented: see fullscreen.js.)
   root.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
   const end = () => { const d = now; now = null; return d; };
   root.addEventListener('pointerdown', e => {
