@@ -3,4 +3,5 @@
 // The picture of the card is <id>/img/carte.webp (wide, 240 × 112).
 export const GAMES = [
   { id: 'block-s', name: 'Block-S', text: 'Pièces à placer · 1 à 4 joueurs' },
+  { id: 'corridor', name: 'Corridor', text: 'Murs et chemins · 1 ou 2 joueurs' },
 ];
