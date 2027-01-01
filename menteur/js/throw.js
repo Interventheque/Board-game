@@ -9,7 +9,7 @@ const HALFWAY = about([0, 0, 1], Math.PI), dot = (a, b) => a.reduce((t, x, i) =>
 // values: the numbers; spots: for each, { x, y, w } in the pixels of the box, its middle and its width; colour: of the player.
 // Resolves with true when they have stopped there, or with false when the device cannot draw them or something else took their place.
 export function throwDice(box, values, spots, colour) {
-  if (!values.length || !ready()) return Promise.resolve(false);
+  if (!values.length || !ready(true)) return Promise.resolve(false);
   const mine = take(), wide = box.clientWidth, high = box.clientHeight, size = spots[0].w * NEAR, k = COLOURS[colour], random = Math.random, any = n => (random() - .5) * n;
   const o = { host: box, x: wide / 2, y: high / 2, wide, high, size, turn: 0, eye: EYE, star: true, colours: [{ paint: rgb(k.dye), pip: rgb(k.pip) }] }; fit(o);
   const to = spots.map(s => [(s.x - wide / 2) / size * NEAR, (high / 2 - s.y) / size * NEAR, .5]), mid = [0, 1].map(i => to.reduce((t, p) => t + p[i], 0) / to.length), low = -high / 2 / size - 1.2, far = mid[1] - low;

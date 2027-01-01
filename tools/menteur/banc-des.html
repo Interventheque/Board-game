@@ -1,7 +1,8 @@
 <!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="../css/board.css"><link rel="stylesheet" href="css/menteur.css"><style>body{background:#5a3a24;overflow:auto}.b{position:relative;width:700px;height:260px;margin:8px;background:#0003}.b i{position:absolute}#o{white-space:pre}</style><div id="o"></div><div class="b" id="a"></div><div class="b" id="z"></div>
 <script type="module">// TEMPORARY: the throw stopped half-way, then its end beside the pictures that take its place.
 const q = new URLSearchParams(location.search), at = +q.get('t') || 500, o = document.getElementById('o'), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), t0 = now(); performance.now = () => Math.min(now(), t0 + 1e9);
-const { throwDice } = await import('./js/throw.js'), { ready } = await import('../js/dice.js'), { die } = await import('./js/look.js'); o.textContent = `WebGL 2 : ${ready()}`;
+const { fakeGL } = await import('./faux-gl.js'), real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? fakeGL(this) : real.call(this, t, ...a); };
+const { throwDice } = await import('./js/throw.js'), { ready } = await import('../js/dice.js'), { die } = await import('./js/look.js'); o.textContent = `WebGL 2 : ${ready(true)}`;
 const v = [1, 2, 3, 4, 5].map(n => q.has('s') ? n % 6 + 1 : n), spots = v.map((_, i) => ({ x: 110 + i * 120, y: 130, w: 100 })), k = +q.get('k') || 0; document.getElementById('z').innerHTML = v.map((n, i) => die(n, '', k).replace('style="', `style="left:${60 + i * 120}px;top:80px;--d:100px;`)).join('');
 const start = now(); let stop = null; performance.now = () => start; window.requestAnimationFrame = f => raf(() => f(start + Math.min(at, now() - start)));
 throwDice(document.getElementById('a'), v, spots, k).then(r => { o.textContent += ` · fini : ${r}`; }).catch(e => { o.textContent += ' · ' + e.stack; });</script>

@@ -88,24 +88,26 @@ in vec3 at; in vec3 out3; uniform mat3 lie; uniform vec3 pos; uniform float size
 void main() { local = at; flatN = out3; vec3 w = lie * at * size + pos; world = w;
   float near = w.z * eye.x - w.y * eye.y, s = 1. / (1. - near / eye.z); vec2 p = vec2(w.x, w.y * eye.x + w.z * eye.y) * s;
   p = mat2(view.z, view.w, -view.w, view.z) * p; gl_Position = vec4(p * view.xy, -near * .04, 1.); }`, `#version 300 es
-precision highp float; in vec3 local; in vec3 flatN; in vec3 world; uniform mat3 lie; uniform vec3 paint; uniform vec3 pip; uniform vec3 light; uniform vec3 eye; uniform float alpha; uniform float star; out vec4 colour;
+precision highp float; in vec3 local; in vec3 flatN; in vec3 world; uniform mat3 lie; uniform vec3 paint; uniform vec3 pip; uniform vec3 light; uniform vec3 eye; uniform float alpha; out vec4 colour;
 float dots(vec2 u, int n, out vec2 away) { float best = 9.; away = vec2(0.); const float g = .235;
   for (int i = 0; i < 7; i++) { bool on = i == 0 ? (n % 2 == 1) : i < 3 ? n > 1 : i < 5 ? n > 3 : n == 6;
     vec2 c = i == 0 ? vec2(0.) : i == 1 ? vec2(-g, g) : i == 2 ? vec2(g, -g) : i == 3 ? vec2(g, g) : i == 4 ? vec2(-g, -g) : i == 5 ? vec2(-g, 0.) : vec2(g, 0.);
     float d = length(u - c); if (on && d < best) { best = d; away = u - c; } } return best; }
-// A star with five points instead of the single dot, for the games where 1 is a joker.
-float starry(vec2 p) { const vec2 a = vec2(.809017, -.587785), b = vec2(-.809017, -.587785); const float r = .33, f = .46; p.x = abs(p.x); p -= 2. * max(dot(a, p), 0.) * a; p -= 2. * max(dot(b, p), 0.) * b; p.x = abs(p.x); p.y -= r; vec2 e = f * vec2(-a.y, a.x) - vec2(0., 1.); float h = clamp(dot(p, e) / dot(e, e), 0., r); return length(p - e * h) * sign(p.y * e.x - p.x * e.y); }
 void main() { vec3 a = abs(local); vec3 n = normalize(flatN), t1, t2; vec2 u; int k;
   if (a.z > a.x && a.z > a.y) { k = local.z > 0. ? 1 : 6; u = local.xy; t1 = vec3(1, 0, 0); t2 = vec3(0, 1, 0); }
   else if (a.y > a.x) { k = local.y > 0. ? 2 : 5; u = local.xz; t1 = vec3(1, 0, 0); t2 = vec3(0, 0, 1); }
   else { k = local.x > 0. ? 3 : 4; u = local.yz; t1 = vec3(0, 1, 0); t2 = vec3(0, 0, 1); }
-  vec2 away; float r = k == 1 ? .115 : .088, d = dots(u, k, away); if (k == 1 && star > .5) { d = starry(u) + r; away = vec2(0.); } float soft = fwidth(d), in1 = 1. - smoothstep(r - soft, r + soft, d);
+  vec2 away; float r = k == 1 ? .115 : .088, d = dots(u, k, away), soft = fwidth(d), in1 = 1. - smoothstep(r - soft, r + soft, d);
   n = normalize(n + in1 * (away.x * t1 + away.y * t2) / r * .75); n = normalize(lie * n);
   vec3 base = mix(paint, pip, in1); base *= base; vec3 look = normalize(vec3(0., -eye.y, eye.x)), h = normalize(light + look);
   float lit = max(0., dot(n, light)), sky = .5 + .5 * n.z, low = smoothstep(-.1, .75, world.z), rim = pow(1. - max(0., dot(n, look)), 4.);
   float shine = pow(max(0., dot(n, h)), 60.) * .55 + pow(max(0., dot(n, h)), 10.) * .10;
   vec3 c = base * (1.55 * lit * vec3(1., .96, .88) + (.18 + .42 * sky) * mix(.55, 1., low) * vec3(.88, .95, 1.06)) + (shine + rim * .16) * (1. - .6 * in1);
   colour = vec4(sqrt(c / (1. + .22 * c)), 1.) * alpha; }`];
+// For the games where 1 is a joker, a second program: a star with five points instead of the single dot. The first one stays as it was.
+export const STARRED = [DIE[0], DIE[1].replace('void main()', `float starry(vec2 p) { const vec2 a = vec2(.809017, -.587785), b = vec2(-.809017, -.587785); const float r = .33, f = .46; p.x = abs(p.x); p -= 2. * max(dot(a, p), 0.) * a; p -= 2. * max(dot(b, p), 0.) * b; p.x = abs(p.x); p.y -= r;
+  vec2 e = f * vec2(-a.y, a.x) - vec2(0., 1.); float h = clamp(dot(p, e) / dot(e, e), 0., r); return length(p - e * h) * sign(p.y * e.x - p.x * e.y); }
+void main()`).replace('d = dots(u, k, away), soft =', 'd = dots(u, k, away); if (k == 1) { d = starry(u) + r; away = vec2(0.); } float soft =')];
 // On the table: soft shadows, and the gold frame of the dice that win.
 const GROUND = [`#version 300 es
 in vec2 at; uniform vec4 box; uniform vec4 view; uniform vec3 eye; out vec2 p;
@@ -123,30 +125,31 @@ function mesh() {
   }
   return [new Float32Array(points), new Uint16Array(index)];
 }
-let gl, canvas, die, ground, count, failed = false;
+let gl, canvas, die, starred, ground, count, failed = false;
 export function fit({ host, before = null, x, y, wide, high }) {
   const dense = Math.min(2, devicePixelRatio || 1, Math.sqrt(3.2e6 / (wide * high))), W = Math.round(wide * dense), H = Math.round(high * dense);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   canvas.style.cssText = `position:absolute;pointer-events:none;width:${wide}px;height:${high}px;left:${x - wide / 2}px;top:${y - high / 2}px`;
   if (canvas.parentNode !== host) host.insertBefore(canvas, before);
 }
-export function ready() {
+function make([v, f]) {
+  const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
+  gl.bindAttribLocation(p, 0, 'at'); gl.bindAttribLocation(p, 1, 'out3'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+  return new Proxy({ p }, { get: (o, k) => k in o ? o[k] : o[k] = gl.getUniformLocation(p, k) });
+}
+// star: for dice with a star. false when the device cannot draw them.
+export function ready(star = false) {
   if (failed) return false;
-  if (gl && !gl.isContextLost()) return true;
+  if (gl && !gl.isContextLost()) return !star || !!(starred ??= make(STARRED) || 0);
   canvas?.remove(); canvas = document.createElement('canvas'); canvas.id = 'dice';
   gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true }); if (!gl) { failed = true; return false; }
-  const make = ([v, f]) => {
-    const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
-    gl.bindAttribLocation(p, 0, 'at'); gl.bindAttribLocation(p, 1, 'out3'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
-    return new Proxy({ p }, { get: (o, k) => k in o ? o[k] : o[k] = gl.getUniformLocation(p, k) });
-  };
-  die = make(DIE); ground = make(GROUND); if (!die || !ground) { failed = true; return false; }
+  starred = undefined; die = make(DIE); ground = make(GROUND); if (!die || !ground) { failed = true; return false; }
   const [points, index] = mesh(); count = index.length;
   die.shape = gl.createVertexArray(); gl.bindVertexArray(die.shape); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
   ground.shape = gl.createVertexArray(); gl.bindVertexArray(ground.shape); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  return true;
+  return !star || ready(true);
 }
 // The outline of points on the table, as at most 8 edges: normal and distance.
 function outline(points) {
@@ -167,10 +170,10 @@ export function paint(o, list, alpha = 1) {
     gl.uniform3fv(ground.edge, outline(q)); gl.uniform1f(ground.blur, blur); gl.uniform1f(ground.alpha, .5 / (1 + high * .5) * alpha * d.alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform2f(ground.yaw, Math.cos(d.yaw ?? 0), Math.sin(d.yaw ?? 0)); gl.uniform4f(ground.box, d.p[0] - 1, d.p[1] - 1, d.p[0] + 1, d.p[1] + 1); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
-  common(die); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(die.light, ...light.map(x => x / Math.hypot(...light))); gl.uniform1f(die.star, o.star ? 1 : 0);
+  const body = o.star ? starred : die; common(body); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(body.light, ...light.map(x => x / Math.hypot(...light)));
   for (const d of list) {
     const q = mul(d.q, d.names), m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap(v => turn(q, v)), k = o.colours[d.side];
-    gl.uniformMatrix3fv(die.lie, false, m); gl.uniform3f(die.pos, ...d.p); gl.uniform1f(die.size, d.scale); gl.uniform3f(die.paint, ...k.paint); gl.uniform3f(die.pip, ...k.pip); gl.uniform1f(die.alpha, alpha * d.alpha);
+    gl.uniformMatrix3fv(body.lie, false, m); gl.uniform3f(body.pos, ...d.p); gl.uniform1f(body.size, d.scale); gl.uniform3f(body.paint, ...k.paint); gl.uniform3f(body.pip, ...k.pip); gl.uniform1f(body.alpha, alpha * d.alpha);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
 }
