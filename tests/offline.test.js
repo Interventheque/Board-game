@@ -19,5 +19,4 @@ test('each game of the list has its page and its picture, and everything they as
     for (const [, path] of read(`${id}/index.html`).matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(new URL(path, `https://x/${id}/`).pathname.slice(1) in files, `${id}: ${path}`);
   }
 });
-test('the home page shows the games, and the way to each is kept', () => {
 <<<<<<< HEAD

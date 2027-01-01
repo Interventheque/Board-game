@@ -5,4 +5,4 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-12-01",
   // Writes sw.js and version.json, the list of files kept on the iPad to play without Internet.
-  "build": { "command": "node tools/offline/build.mjs && node tools/trains-horsligne.mjs", "watch_dir": ["css", "fonts", "img", "js", "block-s", "corridor", "quatre-en-ligne", "crokinole", "bataille-navale", "tools/offline"] },
+  "build": { "command": "node tools/offline/build.mjs && node tools/trains-horsligne.mjs", "watch_dir": ["css", "fonts", "img", "js", "block-s", "corridor", "quatre-en-ligne", "crokinole", "memoire", "bataille-navale", "tools/offline"] },

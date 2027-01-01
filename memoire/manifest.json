@@ -1,0 +1,6 @@
+{
+  "id": "./", "name": "Mémoire", "short_name": "Mémoire", "lang": "fr",
+  "start_url": "./", "scope": "../", "display": "fullscreen", "orientation": "any",
+  "background_color": "#6b3f22", "theme_color": "#4a2a16",
+  "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]
+}
