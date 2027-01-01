@@ -9,6 +9,12 @@ function etat(n,mains,o={}){const s=R.nouvelle(n,200,0);s.phase=o.phase??'jeu';s
 const M=[{nombres:[12,8,5,3,10,7],bonus:['+6','+8']},{nombres:[10,4,9,12,9],etat:'saute'},{nombres:[11,2,7],bonus:['x2','+4'],coeur:true},{nombres:[9,12,6,1],bonus:['+2']},{nombres:[11,8],etat:'arret'},{nombres:[12,10,6,4],etat:'gel'}];
 const cas={tour:n=>etat(n,M,{suite:[2]}),gel:n=>etat(n,M,{taches:[{type:'donner',carte:'gel',par:0}]}),sept:n=>etat(n,M,{suite:[11]}),double:n=>etat(n,M,{suite:[12]}),casse:n=>etat(n,[{...M[0],coeur:true},M[1],{...M[2],coeur:false},...M.slice(3)],{suite:[12]}),trois:n=>etat(n,[{nombres:[12,8]},...M.slice(1)],{taches:[{type:'donner',carte:'trois',par:0}],suite:[6,'gel',11]}),robot:n=>etat(n,M,{tour:3})};
 if(q.has('cas')){const n=+(q.get('n')??4),h=+(q.get('h')??1);localStorage.setItem('sept',JSON.stringify({voeu:{n,robots:G(6,h).map(g=>g.robot),noms:G(6,h).map(g=>g.nom)},partie:{s:cas[q.get('cas')](n),gens:G(n,h),premier:0}}));location.replace('./')}
+if(q.has('planche')){const e=+(q.get('e')??.5),g=document.createElement('div');g.style.cssText='display:flex;flex-wrap:wrap;gap:6px';document.body.append(g);
+ for(const d of q.get('planche').split(',')){const[c,n,h,W,H,ms,clic]=d.split(':');localStorage.setItem('sept',JSON.stringify({voeu:{n:+n,robots:G(6,+h).map(g=>g.robot),noms:G(6,+h).map(g=>g.nom)},partie:{s:cas[c](+n),gens:G(+n,+h),premier:0}}));
+  const b=document.createElement('div');b.style.cssText=`width:${W*e}px;height:${H*e}px;overflow:hidden;position:relative`;const f=document.createElement('iframe');f.style.cssText=`width:${W}px;height:${H}px;border:0;transform:scale(${e});transform-origin:0 0;position:absolute`;f.src='./';b.append(f);g.append(b);
+  await new Promise(ok=>{f.onload=ok});await new Promise(ok=>setTimeout(ok,350));if(ms!=='menu'){f.contentDocument.querySelector('[data-do=reprendre]').click();if(clic){await new Promise(ok=>setTimeout(ok,700));f.contentDocument.querySelector(clic==='p'?'#paquet':`.rangee[data-j="${clic}"]`).click()}await new Promise(ok=>setTimeout(ok,+ms));
+   if(q.has('fige')){f.contentWindow.setTimeout=()=>0;f.contentDocument.getAnimations().forEach(a=>{try{a.pause()}catch{}})}}}
+ log('prêt')}
 if(q.has('auto')){
  const n=+(q.get('n')??4),h=+(q.get('h')??1),v=+(q.get('v')??8),buts=+(q.get('but')??100),W=+(q.get('w')??1194),H=+(q.get('t')??834),parties=+(q.get('parties')??1);
  localStorage.setItem('sept',JSON.stringify({voeu:{n,but:buts,robots:G(6,h).map(g=>g.robot),noms:G(6,h).map(g=>g.nom),son:100}}));
