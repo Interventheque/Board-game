@@ -5,7 +5,8 @@ import { MAPS, mapId, gameOf } from './maps.js';
 import * as G from './rules.js';
 import { botMove } from './bot.js';
 import * as scene from './scene.js';
-import { sound, setSound, setMusic, setMuted, FAMILIES } from './sound.js';
+import { sound, setSound, setMusic, setVolumes, FAMILIES } from './sound.js';
+import { STEPS, level } from './volume.js';
 import { blank, record, luck } from './stats.js';
 import { add, forget, digest } from './news.js';
 import { learn, offer, seen } from './tutorial.js';
@@ -61,18 +62,19 @@ const PHASES = { deal: 'Distribution', setup: 'Placement', reinforce: 'Renforts'
 
 // ---------- settings: animation speed, 0 turns them off
 const SPEEDS = [[1, 'Normales'], [.5, 'Rapides'], [0, 'Coupées']], OPTIONS = 'spqr-reglages';
-let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = true, music = false, muted = [], busy = false, marched = '', inAir = null;
-try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = o?.loud ?? loud; music = o?.music === true; muted = (o?.muted ?? []).filter(k => FAMILIES[k]); } catch {}
-setMuted(muted);
+let motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, loud = 100, music = 0, volumes = Object.fromEntries(Object.keys(FAMILIES).map(k => [k, 100])), busy = false, marched = '', inAir = null;
+try { const o = JSON.parse(localStorage.getItem(OPTIONS)); motion = o?.motion ?? motion; loud = level(o?.loud); music = o?.music === true ? 100 : level(o?.music, 0);
+  for (const k in FAMILIES) volumes[k] = level(o?.volumes?.[k] ?? !o?.muted?.includes(k)); } catch {}   // muted: how it was kept when a family was only on or off
+setVolumes(volumes);
 // halt: a campaign stops by itself when few armies are left. Off unless someone asks for it: on the iPad of the table for everyone (tableHalt), then on each phone for its own player.
 let halt = false, tableHalt = false;
 try { const o = JSON.parse(localStorage.getItem(OPTIONS)); halt = o?.halt === true; tableHalt = o?.tableHalt === true; } catch {}
 const lowest = n => halt ? Math.max(2, Math.min(5, n - 1)) : 2;
 function setHalt(on) { halt = on; if (plan && !plan.running) { plan.floor = lowest(s.armies[plan.start]); draw(false); } keepOptions(); }
 const sendPace = () => net.send({ t: 'allure', v: motion, d: defence, c: halt });
-const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, music, muted, wish, typed, places, quarter, turning, defence, hints, taught, halt, tableHalt })); } catch {} };
+const keepOptions = () => { try { localStorage.setItem(OPTIONS, JSON.stringify({ motion: isPhone() ? ownMotion : motion, loud, music, volumes, wish, typed, places, quarter, turning, defence, hints, taught, halt, tableHalt })); } catch {} };
 function setLoud(value) {
-  loud = value; setSound(loud && !isPhone());   // around a table, only the board is heard
+  loud = value; setSound(isPhone() ? 0 : loud);   // around a table, only the board is heard
 }
 const setBusy = on => { busy = on; document.body.classList.toggle('busy', on); };
 function stopScene() { opening = ''; duel = heard = ruled = defendNow = null; felt?.clear(); clearTimeout(planTimer); plan = trail = null; scene.cancel(); setBusy(false); marched = ''; }
@@ -350,7 +352,7 @@ const token = (side, n) => {
 };
 const badge = side => `<svg viewBox="-10.6 -10.6 21.2 21.2" aria-hidden="true">${token(side)}</svg>`;
 // The music of the map while a game is open; around a table, only the board plays it.
-const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? gameOf(s.map) : null);
+const playMusic = () => setMusic(music && !choosing && !isPhone() && s ? gameOf(s.map) : null, music);
 // The browser tab: the platform while one chooses, then the game being played.
 let choosing = true;
 function tab() {
@@ -648,7 +650,7 @@ function dress() {
   const role = net?.started ? isBoard() ? 'board' : isPhone() ? 'phone' : '' : '';
   if (role !== dressed) {
     dressed = role; document.body.classList.remove('board', 'phone'); if (role) document.body.classList.add(role);
-    $('tools').hidden = role !== 'board'; zoom.lock(role === 'board'); setSound(loud && role !== 'phone'); if (role !== 'phone') cover();
+    $('tools').hidden = role !== 'board'; zoom.lock(role === 'board'); setSound(role === 'phone' ? 0 : loud); if (role !== 'phone') cover();
     if (role === 'board') layMap(); else { zoom.flip(0); $('say').hidden = true; }
     stayAwake();
   }
@@ -819,7 +821,7 @@ let thrown = '', field = {};   // field: the armies left during a fight, before 
 // The dice roll off the top of the phone toward the iPad, then the phone keeps the plain numbers.
 // Around a table only the iPad is heard, except for these dice while they are on the phone.
 async function fly(values, side) {
-  if (loud) { setSound(true); setTimeout(() => setSound(loud && !isPhone()), 1200); }
+  if (loud) { setSound(loud); setTimeout(() => setSound(isPhone() ? 0 : loud), 1200); }
   const sky = document.createElement('div'); sky.className = 'sky'; document.body.append(sky);   // they leave by the real top edge of the phone
   const gone = performance.now() + HANDOVER - 40;
   try { return await sendDice(sky, values, side, { hit: (...a) => { if (performance.now() < gone) clatter(...a); } }); } catch { return null; } finally { sky.remove(); }
@@ -1372,7 +1374,8 @@ function showMenu() {
   const go = (act, title, text) => `<button class="line" data-do="${act}"><span><b>${title}</b>${text}</span></button>`;
   const flip = (data, on, title, text) => `<button class="line" role="switch" ${data} aria-checked="${!!on}"><span><b>${title}</b>${text}</span></button>`;
   const choose = (key, list, now, title, text) => `<div class="line"><span><b>${title}</b>${text}</span><div class="seg" role="group" aria-label="${title}">${list.map(([v, name]) => `<button data-${key}="${v}" aria-pressed="${v === now}">${name}</button>`).join('')}</div></div>`;
-  const hush = flip(`data-loud="${loud ? 0 : 1}"`, loud, phone ? 'Son des dés' : 'Tous les sons', phone ? 'Sur ce téléphone' : 'Coupe ou remet tout d’un coup');
+  const volume = (key, now, title, text) => choose(key, STEPS.map(v => [v, `${v} %`]), now, title, text);
+  const hush = volume('loud', loud, phone ? 'Son des dés' : 'Tous les sons', phone ? 'Sur ce téléphone' : 'Règle tout d’un coup');
   const prudent = flip(`data-halt="${halt ? 0 : 1}"`, halt, 'Arrêt automatique des campagnes', isBoard() ? 'Pour toute la table, quand il reste peu d’armées' : phone ? 'Pour vos campagnes, quand il reste peu d’armées' : 'Quand il reste peu d’armées');
   const pages = {
     partie: ['Partie', go('regions', 'Régions et bonus', 'Les provinces de chaque région et ce qu’elle rapporte') + go('rules', 'Règles', 'Le tour, les combats et les cartes') + go('learn', 'Apprendre à jouer', 'La leçon en images')
@@ -1384,7 +1387,7 @@ function showMenu() {
       + choose('defence', [[5, '5 s'], [3, '3 s'], [0, 'Seuls']], defence, 'Dés du défenseur', 'Le temps pour les lancer avant qu’ils partent seuls')
       + prudent + flip(`data-turning="${turning ? 0 : 1}"`, turning, 'Tourner les noms', 'Vers le joueur dont c’est le tour')] } : {}),
     ...(phone ? { aide: ['Réglages', hush + flip(`data-hints="${hints ? 0 : 1}"`, hints, 'Indices : où toucher', 'Pendant un tour, le téléphone dit quoi toucher et sur quel appareil') + prudent] } : {
-      son: ['Son', hush + (loud ? flip('data-music', music, 'Musique', W.tune) + Object.entries(FAMILIES).map(([k, [title, text]]) => flip(`data-family="${k}"`, !muted.includes(k), title, text)).join('') : '')],
+      son: ['Son', hush + (loud ? volume('music', music, 'Musique', W.tune) + Object.entries(FAMILIES).map(([k, [title, text]]) => volume(`family="${k}" data-volume`, volumes[k], title, text)).join('') : '')],
       vue: ['Affichage', choose('speed', SPEEDS, motion, 'Animations', 'Pendant une attaque, touchez la carte pour passer') + (full ? flip('data-do="full"', on, 'Plein écran', 'Cache les barres du navigateur') : '')],
     }),
   };
@@ -1393,12 +1396,10 @@ function showMenu() {
   open(`<div class="menu"><h2>Menu <small>${where}</small></h2><div class="tabs" role="tablist">${Object.entries(pages).map(([k, [title]]) => `<button role="tab" data-page="${k}" aria-selected="${k === page}">${title}</button>`).join('')}</div>
     <div class="lines" role="tabpanel">${pages[page][1]}</div><button class="gold" data-do="close">Retour au jeu</button></div>`, d => {
     if (d.page) { page = d.page; return showMenu(); }
-    if (d.loud) { setLoud(d.loud === '1'); keepOptions(); return showMenu(); }
-    if (d.music !== undefined) { music = !music; keepOptions(); playMusic(); return dlg.querySelector('[data-music]').setAttribute('aria-checked', music); }
-    if (d.family) {
-      const off = !muted.includes(d.family); muted = off ? [...muted, d.family] : muted.filter(k => k !== d.family); setMuted(muted); keepOptions();
-      dlg.querySelector(`[data-family="${d.family}"]`).setAttribute('aria-checked', !off); return off || sound(FAMILIES[d.family][2]);   // turned on: it is heard at once
-    }
+    const at = dlg.scrollTop, again = () => { keepOptions(); showMenu(); dlg.scrollTop = at; };
+    if (d.loud) { setLoud(+d.loud); if (!phone) sound('place'); return again(); }
+    if (d.music) { music = +d.music; playMusic(); return again(); }
+    if (d.family) { volumes[d.family] = +d.volume; setVolumes(volumes); sound(FAMILIES[d.family][2]); return again(); }   // heard at once
     if (d.defence) { defence = +d.defence; keepOptions(); sendPace(); return showMenu(); }
     if (d.turning) { turning = d.turning === '1'; keepOptions(); turnLabels(); draw(false); return showMenu(); }
     if (d.speed) { motion = +d.speed; keepOptions(); if (isBoard()) sendPace(); return showMenu(); }

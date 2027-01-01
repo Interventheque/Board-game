@@ -1,17 +1,35 @@
-// Les bruits, fabriqués par le navigateur, qui ne les permet qu'après un premier toucher.
-let c = null, actif = true, bruit = null;
-export const regler = v => { actif = v; };
-function eveiller() { const A = window.AudioContext || window.webkitAudioContext; if (!actif || !A) return;
-  if (!c) { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {} c = new A(); bruit = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  if (c.state !== 'running') c.resume().catch(() => {}); }
+// Les bruits : de vrais enregistrements mixés (../sons, faits par tools/bataille-navale/sons.py), et les vagues de Conquête, fabriquées ici.
+// Le navigateur ne permet le son qu'après un premier toucher ; les fichiers se préparent à ce moment-là.
+import { gain, level, touched } from '../../js/volume.js';
+const FICHIERS = ['canon', 'missile', 'explosion0', 'explosion1', 'naufrage', 'plouf'], pistes = {};
+let c = null, sortie = null, actif = 50, bruit = null, tour = 0;
+export const regler = v => { actif = level(v, 50); if (sortie) sortie.gain.value = gain(actif); if (actif && touched()) eveiller(); };
+function eveiller() {
+  const A = window.AudioContext || window.webkitAudioContext; if (!actif || !A) return;
+  if (!c) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}   // la musique de l'iPad continue
+    c = new A(); sortie = c.createGain(); sortie.gain.value = gain(actif); const limite = c.createDynamicsCompressor(); limite.threshold.value = -10; limite.ratio.value = 6; limite.attack.value = .002; sortie.connect(limite); limite.connect(c.destination);
+    bruit = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const n of FICHIERS) fetch(`sons/${n}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((ok, non) => c.decodeAudioData(b, ok, non))).then(b => { pistes[n] = b; }).catch(() => {});
+  }
+  if (c.state !== 'running') c.resume().catch(() => {});
+}
 for (const e of ['pointerup', 'click', 'keydown']) document.addEventListener(e, eveiller, true);
-// Un souffle filtré : la fréquence glisse de f0 à f1, le volume monte en « att » puis s'éteint en « long ».
-function souffle(type, f0, f1, fort, att, long, q = .7, dans = 0) { const t = c.currentTime + dans, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = bruit; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + long); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(fort, t + att); g.gain.exponentialRampToValueAtTime(.0005, t + long); s.connect(f).connect(g).connect(c.destination); s.start(t, Math.random()); s.stop(t + long); }
-function coup(f0, f1, fort, long) { const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + long); g.gain.setValueAtTime(fort, t); g.gain.exponentialRampToValueAtTime(.0005, t + long); o.connect(g).connect(c.destination); o.start(t); o.stop(t + long); }
+document.addEventListener('visibilitychange', () => { if (c) (document.hidden ? c.suspend() : c.resume()).catch(() => {}); });
+function piste(nom, fort = 1, vitesse = 1, dans = 0) { const b = pistes[nom]; if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = vitesse; g.gain.value = fort; s.connect(g).connect(sortie); s.start(c.currentTime + dans); }
+const varie = () => .95 + Math.random() * .1;
+// Le son « sea » de js/sound.js, celui des navires de Conquête : deux vagues l'une après l'autre.
+function vagues(fort = 1, dans = 0) {
+  for (let i = 0; i < 2; i++) { const t = c.currentTime + dans + i * .34, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = bruit; s.loop = true; f.type = 'bandpass'; f.Q.value = .7; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(1300, t + .36);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.64 * fort, t + .12); g.gain.exponentialRampToValueAtTime(.0001, t + .36); s.connect(f).connect(g).connect(sortie); s.start(t, Math.random() * .5); s.stop(t + .38); }
+}
+// combien : la durée du vol pour le missile, la force pour l'explosion.
 const BRUITS = {
-  canon() { coup(150, 42, .55, .28); souffle('lowpass', 1800, 160, .4, .004, .4); souffle('bandpass', 2600, 700, .05, .25, .9, 5, .15); },
-  plouf() { coup(190, 70, .25, .16); souffle('bandpass', 700, 2300, .5, .03, .5, .8); souffle('highpass', 2400, 3800, .16, .12, 1.1, .5, .12); },
-  boum() { coup(110, 28, .8, .7); souffle('lowpass', 2600, 90, .75, .004, 1.1); souffle('lowpass', 420, 60, .4, .08, 1.9, .7, .1); },
-  avion() { const t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.13, t + .9); g.gain.linearRampToValueAtTime(.0001, t + 2.1); f.connect(g).connect(c.destination); for (const h of [88, 91]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(h * 1.12, t); o.frequency.linearRampToValueAtTime(h * .86, t + 2.1); o.connect(f); o.start(t); o.stop(t + 2.1); } },
+  vagues: () => vagues(),
+  canon: () => piste('canon', .85, varie()),
+  missile: duree => { const v = Math.max(.75, Math.min(1.7, 1.2 / duree)); piste('missile', .8, v, Math.max(0, duree - 1.2 / v)); },   // le plus fort tombe à l'arrivée
+  boum: force => piste(`explosion${tour++ % 2}`, Math.min(1, .95 * force), varie()),
+  naufrage: () => piste('naufrage', 1),
+  plouf: () => { piste('plouf', .9, varie()); vagues(.7, .45); },
 };
-export const jouer = nom => { if (actif && c?.state === 'running') BRUITS[nom]?.(); };
+export const jouer = (nom, combien) => { if (actif && c?.state === 'running') BRUITS[nom]?.(combien ?? 1); };

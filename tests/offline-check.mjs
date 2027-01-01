@@ -7,10 +7,10 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { GAMES } from '../js/games.js';
+import { ALL, GAMES } from '../js/games.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2], repo = new URL('../', import.meta.url).pathname, site = mkdtempSync(join(tmpdir(), 'conquete-'));
-for (const f of ['index.html', 'conquete.html', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
+for (const f of ['index.html', 'conquete.html', 'conquete.json', 'manifest.json', 'css', 'fonts', 'img', 'js', 'tools', ...GAMES.map(g => g.id)]) cpSync(join(repo, f), join(site, f), { recursive: true });
 const publish = () => execFileSync('node', [join(site, 'tools/offline/build.mjs')]);
 publish();
 
@@ -37,7 +37,7 @@ const reopen = async () => { await page.close(); page = await context.newPage();
 const shot = name => pictures && page.screenshot({ path: join(pictures, name) });
 const step = text => console.log('ok  ' + text);
 
-await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('nav a').count(), 4); await page.waitForFunction(() => document.querySelector('#kept').textContent.includes('Prêt')); await shot('accueil.png'); step('the home page keeps every game');
+await page.goto(home); await page.waitForSelector('nav a'); assert.equal(await page.locator('nav a').count(), ALL.length); await page.waitForFunction(() => document.querySelector('#kept').textContent.includes('Prêt')); await shot('accueil.png'); step('the home page keeps every game');
 await page.goto(base); if (!await page.$('.players')) await page.click('#dlg button:last-of-type'); await page.waitForSelector('.players');
 await kept('Prêt'); await page.waitForSelector('[data-do=table]'); await shot('en-ligne.png'); step('first opening: the whole game is kept');
 await page.goto(home.replace('?', 'trains/?')); assert.equal(await page.title(), 'Trains'); step('trains/ goes straight to the site');

@@ -13,7 +13,7 @@ export function build() {
   const files = {}, folders = GAMES.map(g => `${g.id}/`);
   for (const page of ['', ...folders]) files[page] = hash(readFileSync(new URL(`${page}index.html`, root)));
   files['conquete.html'] = hash(readFileSync(new URL('conquete.html', root)));
-  for (const path of ['manifest.json', ...['css/', 'fonts/', 'img/', 'js/', ...folders].flatMap(inside)].sort()) if (!/\.txt$|(^|\/)index\.html$/.test(path)) files[path] = hash(readFileSync(new URL(path, root)));
+  for (const path of ['manifest.json', 'conquete.json', ...['css/', 'fonts/', 'img/', 'js/', ...folders].flatMap(inside)].sort()) if (!/\.txt$|(^|\/)index\.html$/.test(path)) files[path] = hash(readFileSync(new URL(path, root)));
   const source = readFileSync(new URL('sw.js', import.meta.url), 'utf8'), version = hash(source + JSON.stringify(files));
   return { version, files, worker: source.replace('__VERSION__', version).replace('__FILES__', () => JSON.stringify(files, null, 1)) };
 }

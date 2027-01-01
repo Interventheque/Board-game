@@ -4,6 +4,7 @@ import { N, NAVIRES, NOMS, cases, coule, libre, melanger, nouvelle, permis, proc
 import { viser } from './robot.js';
 import { effets } from './effets.js';
 import * as son from './son.js';
+import { STEPS, level } from '../../js/volume.js';
 import * as offline from '../../js/offline.js';
 import { ICON } from '../../js/fullscreen.js';
 const $ = id => document.getElementById(id), jeu = $('jeu'), fen = $('fenetre'), CLE = 'bataille-navale', COULEURS = ['var(--rouge)', 'var(--bleu)'];
@@ -14,11 +15,11 @@ const trait = d => `<svg class="trait" viewBox="0 0 24 24" aria-hidden="true"><p
 const MELANGER = trait('M3 7h3.500c2 0 3.200 1 4.300 2.700l2.400 4.600c1.100 1.700 2.300 2.700 4.300 2.700H21M3 17h3.500c2 0 3.200-1 4.300-2.700M13.200 9.700C14.300 8 15.500 7 17.500 7H21M18 4l3 3-3 3M18 14l3 3-3 3');
 
 const ancien = lire();
-let voeu = { robot: false, niveau: 'normal', son: true, noms: ['', ''], ...ancien.voeu };
+let voeu = { robot: false, niveau: 'normal', son: 50, noms: ['', ''], ...ancien.voeu };
 let s = ancien.partie?.s ?? null, gens = ancien.partie?.gens ?? [];
 // ecran : '', 'placer', 'passer' ou 'combat'. manche change à chaque partie : un tir commencé avant ne continue pas après.
 let ecran = '', manche = 0, qui = 0, flottes = [], premier = Math.floor(Math.random() * 2), u = 40, fx = null, occupe = false, minuterie = 0;
-son.regler(voeu.son);
+voeu.son = level(voeu.son, 50); son.regler(voeu.son);
 const nom = i => gens[i]?.robot ? 'Robot' : gens[i]?.nom || ['Rouge', 'Bleu'][i];
 const humain = () => s && s.gagnant === null && !gens[s.tour].robot, seul = () => gens.some(g => g.robot);
 const dire = t => { $('annonce').textContent = t; };
@@ -37,18 +38,18 @@ function placer() {
   const { L, H, debout, petit } = mesurer(); u = Math.floor(debout ? Math.min((L - 24) / N, (H - (petit ? 190 : 260)) / N) : Math.min((H - (petit ? 24 : 100)) / N, (L - (petit ? 300 : 440)) / N));
   jeu.style.setProperty('--c', COULEURS[qui]);
   jeu.innerHTML = `<section id="placer"><div class="mer" id="mienne" style="--u:${u}px;--c:${COULEURS[qui]}"></div><div class="mots"><button id="menu" aria-label="Menu">${trait('M4 6.500h16M4 12h16M4 17.500h16')}</button><h1>${esc(nom(qui))}, place ta flotte</h1><p>Glisse un navire.<br>Touche-le pour le tourner.</p><div class="actions"><button class="blanc" id="melanger" aria-label="Placer au hasard" title="Placer au hasard">${MELANGER}</button><button class="blanc" id="termine">J’ai terminé</button></div></div></section>`;
-  poser(); $('melanger').onclick = () => { flottes[qui] = melanger(); poser(); }; $('termine').onclick = termine; $('menu').onclick = menu; $('mienne').onpointerdown = saisir;
+  poser(); $('melanger').onclick = () => { flottes[qui] = melanger(); poser(); son.jouer('vagues'); }; $('termine').onclick = termine; $('menu').onclick = menu; $('mienne').onpointerdown = saisir;
 }
 const poser = () => { $('mienne').innerHTML = flottes[qui].map(x => navire(x)).join(''); };
 function saisir(e) {
   const mer = $('mienne'), r = mer.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, k = Math.floor(y / u) * N + Math.floor(x / u), f = flottes[qui], b = f.find(n => cases(n).includes(k)); if (!b || mer.dataset.pris) return;
   e.preventDefault(); mer.dataset.pris = '1'; mer.setPointerCapture(e.pointerId); const el = mer.querySelector(`[data-n=${b.n}]`); let bouge = false, but = b;
   const suivre = ev => { if (ev.pointerId !== e.pointerId) return; const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY; if (!bouge && Math.hypot(dx, dy) < 9) return;
-    if (!bouge) { bouge = true; el.classList.add('pris'); mer.insertAdjacentHTML('afterbegin', '<i id="ici"></i>'); }
+    if (!bouge) { bouge = true; son.jouer('vagues'); el.classList.add('pris'); mer.insertAdjacentHTML('afterbegin', '<i id="ici"></i>'); }
     el.style.left = `${b.c * u + dx}px`; el.style.top = `${b.l * u + dy}px`; but = plusProche(f, { ...b, l: b.l + dy / u, c: b.c + dx / u });
     const g = NAVIRES[b.n]; $('ici').style.cssText = `${case_(but.l * N + but.c)};width:${(but.v ? 1 : g) * u}px;height:${(but.v ? g : 1) * u}px`; };
   const fin = ev => { if (ev.pointerId !== e.pointerId) return; for (const t of ['pointermove', 'pointerup', 'pointercancel']) mer.removeEventListener(t, t === 'pointermove' ? suivre : fin); delete mer.dataset.pris;
-    if (ev.type === 'pointercancel') but = b; else if (!bouge) but = tourner(f, b, k);
+    if (ev.type === 'pointercancel') but = b; else if (!bouge) { but = tourner(f, b, k); son.jouer('vagues'); }
     flottes[qui] = f.map(n => n.n === b.n ? but : n); poser(); };
   mer.addEventListener('pointermove', suivre); mer.addEventListener('pointerup', fin); mer.addEventListener('pointercancel', fin);
 }
@@ -154,8 +155,8 @@ const regles = retour => ouvrir(`<h2>Règles</h2><p>Coule les cinq navires de l�
   <li>Un rond blanc : à l’eau. Un feu : touché.</li>
   <li>Quand toutes les cases d’un navire sont touchées, il coule et tout le monde le voit.</li></ul>
   <p>${Object.entries(NOMS).map(([n, t]) => `${t}, ${NAVIRES[n]} cases`).join('. ')}.</p><button class="gros blanc" data-do="ok">Compris</button>`, retour);
-const menu = () => ouvrir(`<h2>Menu</h2><button class="gros blanc" data-do="fermer">Continuer</button><div class="rang"><button data-do="debut">Nouvelle partie</button><button data-do="son">Son : ${voeu.son ? 'oui' : 'non'}</button></div><div class="rang"><button data-do="regles">Règles</button>${RETOUR}</div>`, d => {
-  if (d.do === 'son') { voeu.son = !voeu.son; son.regler(voeu.son); garder(); return menu(); }
+const menu = () => ouvrir(`<h2>Menu</h2><button class="gros blanc" data-do="fermer">Continuer</button><div class="rang"><button data-do="debut">Nouvelle partie</button></div><p class="etiq">Sons</p><div class="rang" role="group" aria-label="Volume des sons">${STEPS.map(v => `<button data-do="son" data-v="${v}" aria-pressed="${voeu.son === v}">${v} %</button>`).join('')}</div><div class="rang"><button data-do="regles">Règles</button>${RETOUR}</div>`, d => {
+  if (d.do === 'son') { voeu.son = +d.v; son.regler(voeu.son); son.jouer('canon'); garder(); return menu(); }
   if (d.do === 'debut') debut(); else if (d.do === 'regles') regles(menu); else fermer(); });
 function finir() { const t = s.tirs[1 - s.gagnant], but = s.flottes[1 - s.gagnant].flatMap(cases).length;
   ouvrir(`<h2>${gens[s.gagnant].robot ? 'Le robot' : esc(nom(s.gagnant))} gagne !</h2><p>Toute la flotte est coulée en ${t.length} tirs, dont ${but} au but.</p><button class="gros blanc" data-do="encore">Rejouer</button><div class="rang"><button data-do="debut">Changer la partie</button><button data-do="voir">Voir la mer</button></div>`, d => d.do === 'encore' ? commencer() : d.do === 'debut' ? debut() : fermer()); }

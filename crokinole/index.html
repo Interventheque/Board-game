@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Crokinole</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crokinole">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1c2423">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icone.png">
+<link rel="apple-touch-icon" href="img/icone.png">
+<link rel="preload" as="image" href="img/plateau.webp">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="css/crokinole.css">
+</head>
+<body>
+<main><div id="jeu">
+  <section class="espace" id="espace1" aria-label="Espace d’en face"></section>
+  <div id="table"><img id="plateau" src="img/plateau.webp" alt="" draggable="false"><svg id="guide" viewBox="-484 -484 968 968" aria-hidden="true"></svg>
+    <div id="fleche" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 15L16 4L27 15M5 28L16 17L27 28"/></svg></div>
+    <canvas id="jetons" role="img" aria-label="Plateau de crokinole"></canvas><div class="coin" id="coin1"></div><div class="coin" id="coin3"></div></div>
+  <section class="espace" id="espace0" aria-label="Espace du joueur 1"></section>
+  <div id="outils"><button id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h16M4 17.500h16"/></svg></button><button id="plein" data-full aria-label="Plein écran"></button></div>
+</div>
+</main>
+<dialog id="fenetre"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

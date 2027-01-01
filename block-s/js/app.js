@@ -9,12 +9,13 @@ import * as offline from '../../js/offline.js';
 import { around, fit, usual, ends, shifted, canSit, ANGLE, SIDES } from '../../js/seats.js';
 import { BUTTON as FULL } from '../../js/fullscreen.js';
 import { knock, rise, quiet, setSound } from './sound.js';
+import { STEPS, level } from '../../js/volume.js';
 
 const $ = id => document.getElementById(id), boardBox = $('board'), held = $('held'), marks = $('marks'), dlg = $('dlg');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(ok => setTimeout(ok, ms));
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, keep = (key, v) => { try { v === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(v)); } catch {} };
 const SAVED = 'block-s-partie', OPTIONS = 'block-s-options';
-const wish = Object.assign({ seats: ['human', 'human', 'human', 'none'], names: ['', '', '', ''], level: 'normal', sound: true, first: 0, around: true, sides: [null, null, null, null] }, read(OPTIONS)); setSound(wish.sound);
+const wish = Object.assign({ seats: ['human', 'human', 'human', 'none'], names: ['', '', '', ''], level: 'normal', sound: 100, first: 0, around: true, sides: [null, null, null, null] }, read(OPTIONS)); wish.sound = level(wish.sound); setSound(wish.sound);
 
 let s = null, run = 0;            // run: changes with every game, so that a robot of an old one stops
 let C = 0, M = 0, dpr = 1;         // side of a square and width of the frame, in screen pixels
@@ -354,8 +355,8 @@ function rules(after) {
     <p>Qui ne peut plus jouer s’arrête, et les autres continuent. À la fin, le moins de carrés restants gagne.</p><div class="row"><button class="go" data-do="ok">Compris</button></div>`, () => after ? after() : dlg.close(), !!after);
 }
 function menu() {
-  open(`<h2>Menu</h2><div class="stack"><button class="go" data-do="close">Continuer</button><button data-do="rules">Règles</button>${table ? '<button data-do="phones">Téléphones</button>' : ''}<button data-do="sound">${wish.sound ? 'Couper les sons' : 'Remettre les sons'}</button><button data-do="setup">Nouvelle partie</button>${HOME}</div>`, d => {
-    if (d.do === 'rules') return rules(menu); if (d.do === 'phones') return join(); if (d.do === 'setup') return setup(); wish.sound = !wish.sound; setSound(wish.sound); keep(OPTIONS, wish); menu();
+  open(`<h2>Menu</h2><div class="stack"><button class="go" data-do="close">Continuer</button><button data-do="rules">Règles</button>${table ? '<button data-do="phones">Téléphones</button>' : ''}<div class="volume"><b>Sons</b><div class="seg" role="group" aria-label="Volume des sons">${STEPS.map(v => `<button data-do="sound" data-v="${v}" aria-pressed="${wish.sound === v}">${v} %</button>`).join('')}</div></div><button data-do="setup">Nouvelle partie</button>${HOME}</div>`, d => {
+    if (d.do === 'rules') return rules(menu); if (d.do === 'phones') return join(); if (d.do === 'setup') return setup(); wish.sound = +d.v; setSound(wish.sound); knock(); keep(OPTIONS, wish); menu();
   });
 }
 function finish() {

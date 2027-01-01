@@ -4,7 +4,8 @@ import * as P from './plateau.js';
 import { dessiner, planche, CHUTE, POSE } from './wagons.js';
 import { badge, echappe, JOUEUR } from './dessins.js';
 import * as R from './parcours.js';
-import { jouerSon, reveiller, sonActif, reglerSon, musiqueActive, reglerMusique, familleActive, reglerFamille, FAMILLES, enPartie } from './sons.js';
+import { jouerSon, reveiller, volumeSon, reglerSon, volumeMusique, reglerMusique, volumeFamille, reglerFamille, FAMILLES, enPartie } from './sons.js';
+import { STEPS } from '../../js/volume.js';
 import { montrerGuide } from './guide.js';
 import { teindre } from './teinte.js';
 import { ouvrir, fermer, ouverte, montrerRegles, MESSAGES, FERMER } from './aide.js';
@@ -317,9 +318,9 @@ export class Table {
     });
   }
   sons() {
-    const oui = sonActif(), ligne = (k, t, texte, x) => `<button class="bascule" role="switch" data-s="${k}" aria-checked="${x}"><span><b>${t}</b>${texte}</span><i></i></button>`;
-    ouvrir(`<h2>Sons et musique</h2><div class="bascules">${ligne('tout', 'Tous les sons', 'Un seul bouton pour le silence', oui)}${oui ? ligne('musique', 'Musique', 'Une valse lente, guitare et flûte', musiqueActive()) + Object.entries(FAMILLES).map(([k, [t, texte]]) => ligne(k, t, texte, familleActive(k))).join('') : ''}</div>${FERMER}`, d => {
-      if (!d.s) return; reveiller(); if (d.s === 'tout') reglerSon(!sonActif()); else if (d.s === 'musique') reglerMusique(!musiqueActive()); else reglerFamille(d.s, !familleActive(d.s)); this.sons();
+    const oui = volumeSon(), ligne = (k, t, texte, x) => `<div class="bascule volume"><span><b>${t}</b>${texte}</span><div class="seg" role="group" aria-label="${t}">${STEPS.map(v => `<button data-s="${k}" data-v="${v}" aria-pressed="${v === x}">${v} %</button>`).join('')}</div></div>`;
+    ouvrir(`<h2>Sons et musique</h2><div class="bascules">${ligne('tout', 'Tous les sons', 'Règle tout d’un coup', oui)}${oui ? ligne('musique', 'Musique', 'Une valse lente, guitare et flûte', volumeMusique()) + Object.entries(FAMILLES).map(([k, [t, texte]]) => ligne(k, t, texte, volumeFamille(k))).join('') : ''}</div>${FERMER}`, d => {
+      if (!d.s) return; reveiller(); const v = +d.v; if (d.s === 'tout') reglerSon(v); else if (d.s === 'musique') reglerMusique(v); else reglerFamille(d.s, v); this.sons();
     });
   }
   joueurs() {

@@ -1,0 +1,22 @@
+/* Mémoire : des cartes épaisses sur une table en bois. app.js donne la taille des cartes (--c) et la couleur de celui qui joue (--tour). */
+:root { --bord: 10px; background: #6b3f22; } body { background: url(../img/table.webp) 50% / cover; }
+body::before { content: ''; position: fixed; inset: 0; background: radial-gradient(75% 75% at 50% 45%, transparent 40%, #1a0a0299); pointer-events: none; }
+/* Le contour de l'écran : la couleur de celui qui joue. */
+body::after { content: ''; position: fixed; inset: 0; z-index: 9; border: var(--bord) solid var(--tour); box-shadow: inset 0 0 0 2px #f3d48a, inset 0 0 34px 4px var(--tour); pointer-events: none; transition: border-color .35s, box-shadow .35s; }
+#jeu { position: fixed; inset: max(var(--bord), var(--t)) max(var(--bord), var(--r)) max(var(--bord), var(--b)) max(var(--bord), var(--l)); display: flex; flex-direction: column; touch-action: none; }
+#barre { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px 2px; } #outils { display: flex; gap: 6px; } #outils button { width: 46px; min-height: 46px; padding: 0; background: #1c0d05a6; }
+#joueurs { flex: 1; display: flex; gap: 8px; justify-content: center; }
+.joueur { flex: 1 1 0; max-width: 250px; height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border-radius: 12px; background: #1c0d05a6; transition: background .3s; } .joueur i { flex: none; width: 18px; height: 18px; border-radius: 5px; background: var(--j); } .joueur span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .joueur small { margin-left: auto; font-size: 16px; white-space: nowrap; } .joueur b { margin-left: auto; font-size: 23px; font-weight: 800; } .joueur small + b { margin-left: 8px; }
+.joueur.on { background: color-mix(in srgb, var(--j) 82%, #000); box-shadow: 0 0 0 2px #fff6e0; } .joueur.on i { background: #fff6e0; }
+#table { position: relative; flex: 1; min-height: 0; margin: 4px; }
+.carte { --e: calc(var(--c) * .035); --r0: calc(var(--c) * .1); position: absolute; display: block; width: var(--c); height: var(--c); min-height: 0; padding: 0; background: none; border-radius: var(--r0); -webkit-touch-callout: none; } .carte:disabled { opacity: 1; } .carte.leve { z-index: 3; } .carte.prise { visibility: hidden; }
+.carte > span, .corps > span { position: absolute; inset: 0; border-radius: var(--r0); } .ombre { background: #1a0800a0; box-shadow: 0 calc(var(--c) * .03) calc(var(--c) * .07) calc(var(--c) * .015) #1a0800a0; }
+.corps > span { padding: calc(var(--c) * .045); background: #fcf4e2; box-shadow: 0 var(--e) 0 #bfa26c, inset 0 0 0 1px #d9c59a; }   /* l'épaisseur est sous la carte */
+.dos::before { content: ''; display: block; width: 100%; height: 100%; border-radius: calc(var(--c) * .07); background: url(../img/dos.webp) 50% / 100% 100%; }
+.face { opacity: 0; } .vue .face { opacity: 1; } .vue .dos { opacity: 0; } .face img { display: block; width: 100%; height: 100%; border-radius: calc(var(--c) * .07); pointer-events: none; }
+.carte.bon .corps > .face { box-shadow: 0 var(--e) 0 #bfa26c, 0 0 0 calc(var(--c) * .025) var(--tour), 0 0 calc(var(--c) * .2) #fff3c4; transition: box-shadow .2s; }
+dialog h3 { margin: 4px 0 -4px; font: 800 17px/1 "Alegreya Sans", Optima, sans-serif; } dialog .seg button { min-height: 50px; font-size: 19px; } dialog ul { margin: 0 0 10px; padding-left: 22px; font-weight: 500; line-height: 1.35; } dialog p { margin-bottom: 12px; }
+.sieges { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; } .siege { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; } .siege i, .score i { width: 22px; height: 22px; border-radius: 6px; background: var(--j); }
+.score { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; background: #fff; } .score b { margin-left: auto; }
+@media (max-width: 560px) { :root { --bord: 7px; } #barre { flex-wrap: wrap; gap: 6px; padding: 6px 6px 0; } #joueurs { flex-basis: 100%; order: 1; gap: 5px; } #outils { margin-left: auto; } .joueur { padding: 0 8px; gap: 5px; font-size: 15px; height: 40px; } .joueur i { width: 10px; } }
+@media (max-height: 500px) { #barre { padding-top: 4px; } #outils button, .joueur { min-height: 38px; height: 38px; } }

@@ -3,26 +3,30 @@
 // Browsers only allow sound after a touch, so the first touch turns it on.
 import { RECORDINGS } from './recordings.js';
 import { musician } from './music.js';
+import { gain, level, touched } from './volume.js';
 
 const recorded = {}, lastPick = {};
-let ctx = null, out = null, on = true, noise = null;
+let ctx = null, out = null, on = 100, noise = null, tunes = null; const buses = {};
 const last = {};
 
-export function setSound(value) { on = value; if (out) { out.gain.value = on ? .8 : 0; band.play(ctx, out, on ? theme : null); } }
+// Volumes go from 0 to 100, see volume.js: all the sounds together, then the music and each family.
+export function setSound(value) { on = level(value); if (out) { out.gain.value = .8 * gain(on); play(); } if (on && touched()) wake(); }
 // The music behind the game: 'rome', 'china' or null for none.
-let theme = null;
-export function setMusic(map) { theme = map; if (ctx) band.play(ctx, out, on ? theme : null); }
+let theme = null, part = 0;
+const play = () => band.play(ctx, tunes, on && part ? theme : null);
+export function setMusic(map, value = 100) { theme = map; part = value; if (ctx) { tunes.gain.value = gain(part); play(); } }
 function wake() {
   if (!on) return;
   const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return;
   if (!ctx) {
     // 'ambient': the iPad's own music keeps playing, and its silent mode is respected.
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}
-    ctx = new Audio(); out = connect(ctx); loadRecordings(ctx);
+    ctx = new Audio(); out = connect(ctx); out.gain.value = .8 * gain(on); tunes = bus(part); for (const k in FAMILIES) buses[k] = bus(volumes[k]); loadRecordings(ctx);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  band.play(ctx, out, on ? theme : null);
+  play();
 }
+function bus(v) { const g = ctx.createGain(); g.gain.value = gain(v); g.connect(out); return g; }
 if (typeof document !== 'undefined') {
   for (const e of ['pointerup', 'click', 'keydown']) document.addEventListener(e, wake, true);
   document.addEventListener('visibilitychange', () => { if (ctx) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
@@ -154,20 +158,20 @@ export const SOUNDS = {
     for (const at of [0, .38, 1.12, 1.86, 2.02, 2.18]) tone(c, to, t + at, { f: 110, end: 48, length: .28, level: .45 });
   }],
 };
-// The families a player can turn off one by one: key: [title, what is heard, an example, the sounds].
+// The families whose volume is chosen one by one: key: [title, what is heard, an example, the sounds].
 export const FAMILIES = {
   combat: ['Combats', 'Épées, pas, bateaux, catapultes', 'sword', ['march', 'sea', 'sword', 'fight', 'creak', 'launch', 'smash', 'crack', 'ignite', 'ram', 'burn']],
   dice: ['Dés', 'Roulements et rebonds', 'dice', ['dice', 'bounce', 'knock']],
   glory: ['Conquêtes et victoire', 'Tambours, cor et fanfare', 'conquest', ['conquest', 'region', 'defeat', 'victory']],
   small: ['Cartes et placement', 'Soldats posés, cartes reçues', 'place', ['place', 'unplace', 'card']],
 };
-let silent = new Set();
-export function setMuted(keys) { silent = new Set(keys.flatMap(k => FAMILIES[k]?.[3] ?? [])); }
+const volumes = Object.fromEntries(Object.keys(FAMILIES).map(k => [k, 100])), FAMILY = Object.fromEntries(Object.entries(FAMILIES).flatMap(([k, f]) => f[3].map(n => [n, k])));
+export function setVolumes(kept) { for (const k in volumes) { volumes[k] = level(kept[k]); if (buses[k]) buses[k].gain.value = gain(volumes[k]); } }
 export function sound(name, force) {
-  if (!on || silent.has(name) || !ctx || ctx.state !== 'running') return;
+  if (!on || !volumes[FAMILY[name]] || !ctx || ctx.state !== 'running') return;
   const [wait, make] = SOUNDS[name], t = ctx.currentTime;
   if (t - (last[name] ?? -9) < wait) return;
-  last[name] = t; make(ctx, out, t + .005, force);
+  last[name] = t; make(ctx, buses[FAMILY[name]], t + .005, force);
   if (!FAMILIES.small[3].includes(name)) band.duck(ctx, name === 'victory' || name === 'defeat' ? 7 : 2.2);   // the music steps back
 }
 // For checking a sound without speakers.

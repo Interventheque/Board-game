@@ -1,0 +1,6 @@
+{
+  "id": "./", "name": "Pivot", "short_name": "Pivot", "lang": "fr",
+  "start_url": "./", "scope": "../", "display": "fullscreen", "orientation": "any",
+  "background_color": "#2b1a12", "theme_color": "#2b1a12",
+  "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]
+}
