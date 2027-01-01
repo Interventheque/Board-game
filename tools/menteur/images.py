@@ -72,8 +72,8 @@ if __name__ == '__main__':
         p = piece.resize((taille, taille), Image.LANCZOS).rotate(angle, Image.BICUBIC, expand=True); l, h = p.size; m = Image.new('L', fond.size); d = int(taille * ombre); m.paste(p.getchannel('A'), (x - l // 2 + d, y - h // 2 + int(d * 1.3)))
         noir = Image.new('RGBA', fond.size, (10, 5, 2, 255)); noir.putalpha(m.filter(ImageFilter.GaussianBlur(taille * ombre * 1.1)).point(lambda v: int(v * .72))); fond.alpha_composite(noir); fond.alpha_composite(p, (x - l // 2, y - h // 2))
     tire = lambda k, n: de(*COULEURS[k], n, 260)
-    carte = bois.crop((120, 60, 1480, 1080)).resize((1200, 900), Image.LANCZOS); pose(carte, coupe, 395, 450, 560, 8, .04)
-    for k, n, x, y, a in ((0, 1, 815, 345, 14), (1, 5, 1020, 300, -18), (2, 4, 905, 545, -9), (3, 1, 1095, 505, 24), (4, 6, 730, 660, 31), (5, 3, 1000, 735, 8), (1, 2, 790, 130, -26), (2, 6, 1120, 110, 12)): pose(carte, tire(k, n), x, y, 168, a)
+    carte = bois.crop((120, 60, 1480, 1080)).resize((1200, 900), Image.LANCZOS); pose(carte, coupe, 215, 450, 380, 8, .04)   # sur l'accueil, seul le milieu se voit : les dés y sont en rang
+    for k, n, x, y, a in ((0, 1, 515, 440, -9), (1, 5, 690, 462, 7), (2, 4, 862, 440, -5), (3, 1, 1040, 458, 11), (4, 6, 560, 205, 24), (5, 3, 905, 190, -16), (1, 2, 330, 120, -26), (2, 6, 1110, 130, 12), (5, 1, 660, 715, -21), (3, 4, 980, 720, 14), (0, 3, 300, 780, 10)): pose(carte, tire(k, n), x, y, 152, a)
     carte.convert('RGB').save(SORTIE + 'carte.webp', quality=84, method=6)
     icone = bois.crop((300, 200, 1000, 900)).resize((512, 512), Image.LANCZOS); pose(icone, coupe, 205, 205, 356, 8, .04); pose(icone, tire(0, 1), 372, 352, 190, 12); pose(icone, tire(2, 5), 168, 408, 138, -14); icone.convert('RGB').save(SORTIE + 'icone.png', optimize=True)
     icone.convert('RGB').save('/tmp/icone.png'); carte.convert('RGB').save('/tmp/carte.png')
