@@ -70,7 +70,8 @@ async function toucher(i) {
   occupe = true; const t = retourner(i, 180); montrer(i); await t; if (moi !== tour) return;
   const j = s.tour, bon = paire(s); await attendre(bon ? 380 : 1150); if (moi !== tour) return;
   if (bon) { places.forEach(k => table.children[k].classList.add('bon')); await attendre(260); if (moi !== tour) return; await ramasser(places, j); }
-  else { await Promise.all(places.map((k, q) => { const t = retourner(k, 0, q === 0); table.children[k].classList.remove('vue'); return t; }));   // ensemble, avec un seul bruit }
+  // Les deux se cachent ensemble, avec un seul bruit.
+  else { await Promise.all(places.map((k, q) => { const t = retourner(k, 0, q === 0); table.children[k].classList.remove('vue'); return t; })); }
   if (moi !== tour) return; s = suite(s); garder(); places.forEach(montrer); dessiner(); occupe = false;
   if (bon) barre.querySelector(`[data-j="${j}"] b`).animate([{ scale: 1 }, { scale: 1.5 }, { scale: 1 }], 320);
   if (finie(s)) { await attendre(450); if (moi === tour) fin(); }
