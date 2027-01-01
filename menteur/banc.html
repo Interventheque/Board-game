@@ -21,7 +21,7 @@ const doc = f => f.contentDocument, until = async (f, what, ms = 20000) => { for
 const press = el => { if (!el) { trouble('bouton absent'); throw 0; } if (el.disabled) { trouble('bouton éteint ' + el.outerHTML.slice(0, 90)); throw 0; } el.click(); };
 const state = () => JSON.parse(localStorage.getItem('menteur-partie')), phones = {}, d = () => doc(ipad), sel = x => d().querySelector(x);
 // Before the dice are counted, the iPad must not hold any die of a cup: only the bids, the faces to choose, the dice in the open and those of the person holding it.
-function spy(s) { if (s.phase !== 'bid') return; s.players.forEach((p, who) => { const el = d().querySelectorAll('.spot .open .de').length; if (el) trouble('des dés se voient avant la fin'); }); if (s.phones && sel('.tray')) trouble('dés sur l’iPad'); if (!s.phones && s.players.filter(p => !p.bot).length > 1 && d().querySelectorAll('.mine').length && !sel('.square.yours')) trouble('dés d’un autre joueur visibles'); }
+function spy(s) { if (s.phase !== 'bid') return; s.players.forEach((p, who) => { const el = d().querySelectorAll('.spot .open .de').length; if (el) trouble('des dés se voient avant la fin'); }); if (s.phones && sel('.tray')) trouble('dés sur l’iPad'); if (!s.phones && s.players.filter(p => !p.bot).length > 1 && d().querySelectorAll('.mine').length && !sel('.square .acts') && !sel('[data-t=hide]')) trouble('dés d’un autre joueur visibles'); }
 async function go() {
   await until(() => sel('[data-do=new]'), 'menu'); await nap(400);
   if (q.has('menu')) { note = 'menu'; return out(); }
@@ -40,14 +40,16 @@ async function go() {
     spy(s); if (s.players[s.turn].bot) { await nap(20); continue; }
     const pl = s.players[s.turn], m = botMove(s, 'normal');
     if (!s.phones && n - bots > 1 && !d().querySelector('.mine')) { const b = await until(() => sel('[data-t=see]') || state()?.n !== s.n, 'voir mes dés'); if (b === true) continue; if (stop === 'pass') break; press(b); }
-    await until(() => sel('.square.yours .acts') || state()?.n !== s.n, 'mon tour'); if (state()?.n !== s.n) continue;
-    if (s.phones) await until(() => { const l = [...tel(pl).querySelectorAll('.lot button')]; return l.length === pl.dice.length && l.every((b, i) => b.querySelector('.de').style.getPropertyValue('--n') === String(pl.dice[i]) && b.style.visibility !== 'hidden') && tel(pl).querySelector('.tel.on'); }, `dés de ${pl.name}`);
-    await nap(30);
-    if (m.doubt || m.exact) { if (stop === 'doubt') { note = JSON.stringify(m); break; } await until(() => sel(m.doubt ? '[data-t=doubt]' : '[data-t=exact]'), 'menteur'); press(sel(m.doubt ? '[data-t=doubt]' : '[data-t=exact]')); played++; if (stop === 'shout') { await nap(500); break; } await until(() => state().phase === 'show', 'dés comptés'); continue; }
-    for (const i of m.keep) { const b = () => s.phones ? tel(pl).querySelectorAll('.lot button')[i] : d().querySelectorAll('.mine')[i]; press(await until(() => !b().disabled && b(), 'dé à montrer')); await until(() => b().classList.contains('sel'), 'dé choisi'); }
-    if (m.keep.length) await until(() => /relancer/.test(sel('[data-t=bid]').textContent) && d(), 'relance annoncée');
-    press(sel(`[data-t=face][data-i="${m.f}"]`)); await nap(5); for (let g = 0; g < 30; g++) { const now = +sel('.count .q').textContent; if (now === m.q) break; press(sel('[data-t=more]')); await nap(5); }
-    if (stop === 'bid' && played + 1 >= moves || stop === 'keep' && m.keep.length) break; press(sel('[data-t=bid]')); played++;
+    const root = () => s.phones ? tel(pl) : d(), at = x => root().querySelector(x), B = x => s.phones ? { face: f => `.play [data-f="${f}"]`, more: '.play [data-do=more]', bid: '.play [data-do=bid]', doubt: '.play [data-do=doubt]', exact: '.play [data-do=exact]' }[x] : { face: f => `[data-t=face][data-i="${f}"]`, more: '[data-t=more]', bid: '[data-t=bid]', doubt: '[data-t=doubt]', exact: '[data-t=exact]' }[x];
+    if (s.phones) await until(() => { const l = [...at('.lot').querySelectorAll('button')]; return l.length === pl.dice.length && l.every((b, i) => b.querySelector('.de').style.getPropertyValue('--n') === String(pl.dice[i]) && b.style.visibility !== 'hidden') && at('.tel.on .play .acts'); }, `dés de ${pl.name}`);
+    else await until(() => at('.square .acts'), 'mon tour');
+    await nap(30); if (stop === 'turn' && played + 1 >= moves) break;
+    if (m.doubt || m.exact) { if (stop === 'doubt') { note = JSON.stringify(m); break; } press(at(B(m.doubt ? 'doubt' : 'exact'))); played++; if (stop === 'shout') { await nap(500); break; } await until(() => state().phase === 'show', 'dés comptés'); continue; }
+    if (!s.phones && s.bid) press(at('[data-t=raise]')); await nap(5);
+    for (const i of m.keep) { const b = () => s.phones ? at('.lot').querySelectorAll('button')[i] : d().querySelectorAll('.mine')[i]; press(await until(() => !b().disabled && b(), 'dé à montrer')); await until(() => b().classList.contains('sel'), 'dé choisi'); }
+    if (m.keep.length) await until(() => /relancer/.test(at(B('bid')).textContent), 'relance annoncée');
+    press(at(B('face')(m.f))); await nap(5); for (let g = 0; g < 30; g++) { const now = +at('.count .q').textContent; if (now === m.q) break; press(at(B('more'))); await nap(5); }
+    if (stop === 'bid' && played + 1 >= moves || stop === 'keep' && m.keep.length) break; press(at(B('bid'))); played++;
     await until(() => state().n !== s.n, `mise ${JSON.stringify(m)}`); if (m.keep.length && !s.phones && n - bots > 1) press(await until(() => sel('[data-t=hide]') && !sel('[data-t=hide]').disabled && sel('[data-t=hide]'), 'cacher'));
     out(); if (stop === 'rolled' && m.keep.length) { await nap(1700); break; }
   }
@@ -55,11 +57,11 @@ async function go() {
     const s2 = await until(() => { const x = state(); return x.phase === 'bid' && !x.fresh && !x.players[x.turn].bot && x; }, 'un tour'), pl = s2.players[s2.turn], f = phones[pl.slot], src = f.src; await nap(900); for (const ws of [...all]) if (ws.id === f.id) ws.close(); f.remove();
     await until(() => !d().getElementById('join').hidden && d().querySelectorAll('svg.qr').length === 1, 'le code revient', 9000); const t0 = sel('.middle p').textContent;
     const g = f.cloneNode(); g.src = src; document.body.append(g); phones[pl.slot] = g; await until(() => d().getElementById('join').hidden, 'le téléphone revient'); await until(() => doc(g).querySelectorAll('.lot button').length === pl.dice.length, 'les dés reviennent');
-    for (const ws of [...all]) if (ws.id === 'ipad') ws.close(); ipad.src = 'banc-page.html?2'; await nap(800); await until(() => sel('[data-do=resume]'), 'reprendre'); press(sel('[data-do=resume]')); await until(() => d().getElementById('join').hidden, 'reprise'); await nap(900); if (JSON.stringify(state().players) !== JSON.stringify(s2.players)) trouble('la partie a changé'); await until(() => sel('.square.yours .acts'), 'mon tour après la reprise');
+    for (const ws of [...all]) if (ws.id === 'ipad') ws.close(); ipad.src = 'banc-page.html?2'; await nap(800); await until(() => sel('[data-do=resume]'), 'reprendre'); press(sel('[data-do=resume]')); await until(() => d().getElementById('join').hidden, 'reprise'); await nap(900); if (JSON.stringify(state().players) !== JSON.stringify(s2.players)) trouble('la partie a changé'); const t = await until(() => doc(g).querySelector('.tel.on .play .faces button:not(:disabled)'), 'mon tour après la reprise'), n0 = state().n; t.click(); await nap(50); doc(g).querySelector('.play [data-do=bid]').click(); await until(() => state().n !== n0, 'mise après la reprise');
     note = `perte vérifiée : « ${t0} »`; return out();
   }
   // Each phone received its own dice only: what it got names its own player, never another.
-  for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (`tel${s.players.find(x => x.name === m.m.name).slot}` !== ws.id) trouble(`${ws.id} a reçu les dés de ${m.m.name}`); if (Object.keys(m.m).some(x => !['n', 'name', 'colour', 'dice', 'shown', 'roll', 'on', 'say', 'good', 'bid', 'by', 'have', 'may', 'keep', 'all'].includes(x))) trouble('champ inconnu ' + Object.keys(m.m)); }
+  for (const ws of all) if (ws.id.startsWith('tel')) for (const m of ws.got) if (m.t === 'dis') { secrets++; if (`tel${s.players.find(x => x.name === m.m.name).slot}` !== ws.id) trouble(`${ws.id} a reçu les dés de ${m.m.name}`); if (Object.keys(m.m).some(x => !['n', 'name', 'colour', 'dice', 'shown', 'roll', 'on', 'say', 'good', 'bid', 'by', 'have', 'may', 'all', 'from', 'least', 'most', 'exact', 'last', 'first'].includes(x))) trouble('champ inconnu ' + Object.keys(m.m)); }
   await nap(900); if (q.has('propre')) $('out').remove(); note = `${note} ${state() ? 'arrêt' : 'PARTIE FINIE'} ; ${secrets} messages secrets vérifiés`; if (q.has('vide')) for (const f of [...document.querySelectorAll('iframe')]) f.remove(); out();
 }
 go().catch(e => { trouble(String(e)); $('out').textContent += ' FIN SUR ERREUR'; });

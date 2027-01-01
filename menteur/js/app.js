@@ -1,5 +1,6 @@
 // The iPad's screen of Menteur. Two ways to play: each player's dice on their phone (table.js, phone.js), or without phones, the iPad going from one to the next.
-// The bid is made in the middle, on a square that turns to face the player to move. Their dice never show on the iPad before they are counted, except to their owner without phones.
+// With phones, the player to move bids on their phone, and the middle of the iPad only shows the last bid, turned toward them. Without phones, the middle first asks whether to raise or to doubt, then for the number.
+// The dice never show on the iPad before they are counted, except to their owner without phones.
 import * as R from './rules.js';
 import { botMove } from './bot.js';
 import { COLOURS, style, esc, die, bid as shape, number, cup } from './look.js';
@@ -21,7 +22,8 @@ const wish = Object.assign({ seats: ['human', 'human', 'human', ...NONE], names:
 
 let s = null, run = 0;              // run: changes with every game, so that what an old one had started stops
 let busy = false, pick = null;      // pick: the bid being made, { f, q }
-let keep = [];                      // with the option: the places of the dice the player to move will show
+let raising = false;                // without phones: the player has chosen to raise, and makes their bid
+let keep = [];                      // without phones, with the option: the places of the dice the player to move will show
 let seen = false;                   // without phones and with several people: has the player looked at their dice?
 let count = null;                   // while the dice are on the table: { up, n, told }: cups lifted, dice counted so far, verdict given
 let rolling = false, check = false; // check: the player looks at the dice they have just rolled again, before the iPad goes on
@@ -51,24 +53,29 @@ function place(p, who) {
   const table = !alive(p) ? '<div class="out">Plus de dés</div>' : count?.up ? `<div class="open up">${open(p, who)}</div>` : `<div class="word">${said || ''}${shown ? `<div class="shown">${shown}</div>` : ''}</div>${cup}`;
   return `<div class="info"><span class="name">${esc(p.name)}</span>${left(p, who)}</div>${table}`;
 }
-// The square in the middle.
-const last = () => s.last ? '<p class="tell last">Dernier dé : l’étoile n’est plus un joker, et on garde le même chiffre.</p>' : `<p class="tell">${R.total(s)} dés en jeu. L’étoile compte pour tous les chiffres.</p>`;
+// The middle.
+const tell = () => s.last ? '<p class="tell last">Dernier dé : sans joker, et on garde le même chiffre.</p>' : `<p class="tell">${R.total(s)} dés en jeu${s.round === 1 && !s.phones ? '. L’étoile compte pour tous les chiffres.' : ''}</p>`;
+const bidOf = () => `<div class="head small"><span>Mise de</span>${name(s.bid.by)}${shape(s.bid, s.players[s.bid.by].colour)}</div>`;
 function square() {
   if (s.phase === 'over') return `<div class="head">${name(s.winner)}<span>gagne la partie !</span></div>`;
   if (s.phase === 'show') {
-    const r = s.result, c = count ?? { n: 0 }, who = name(r.by);
-    if (!c.up) return `<div class="head">${who}<span>dit</span></div><div class="shout">${r.kind === 'exact' ? 'Exact !' : 'Menteur !'}</div><div class="head small"><span>Mise de</span>${name(r.bid.by)}${shape(r.bid, s.players[r.bid.by].colour)}</div>`;
-    return `<div class="head small"><span>Mise de</span>${name(r.bid.by)}${shape(r.bid, s.players[r.bid.by].colour)}</div><div class="tally"><span>Il y en a</span>${number(c.n)}</div>${c.told ? `<p class="verdict">${verdict()}</p><button type="button" class="go" data-t="next">${ending() ? 'Voir le résultat' : 'Manche suivante'}</button>` : ''}`;
+    const r = s.result, c = count ?? { n: 0 };
+    if (!c.up) return `<div class="head">${name(r.by)}<span>dit</span></div><div class="shout">${r.kind === 'exact' ? 'Exact !' : 'Menteur !'}</div>${bidOf()}`;
+    return `${bidOf()}<div class="tally"><span>Il y en a</span>${number(c.n)}</div>${c.told ? `<p class="verdict">${verdict()}</p><button type="button" class="go" data-t="next">${ending() ? 'Voir le résultat' : 'Manche suivante'}</button>` : ''}`;
   }
-  const b = s.bid, p = me(), on = human(), mine = on && (s.phones || open_()), wide = b ? `<div class="head small"><span>Mise de</span>${name(b.by)}</div><div class="big">${shape(b, s.players[b.by].colour)}</div>` : `<div class="head">${name(s.turn)}<span>${on ? 'fait la première mise' : 'commence'}</span></div><div class="ask">Combien de dés du même chiffre y a-t-il sous tous les gobelets ?</div>`;
   if (check) return `<div class="ask">Regardez vos nouveaux dés, puis cachez-les.</div><button type="button" class="go" data-t="hide" ${rolling ? 'disabled' : ''}>Cacher mes dés</button>`;
-  if (!on) return `${wide}${last()}<div class="think">${name(s.turn)}<span>réfléchit…</span></div>`;
-  if (!mine) return `${wide}${last()}<div class="think"><span>À</span>${name(s.turn)}<span>de jouer</span></div>`;
+  const b = s.bid, p = me(), mine = human() && !s.phones && open_() && !busy;
+  if (mine && (raising || !b)) return bidding(p, b);
+  const now = b ? `<div class="head"><span>Mise de</span>${name(b.by)}</div><div class="big">${shape(b, s.players[b.by].colour)}</div>` : `<div class="head start">${name(s.turn)}<span>commence</span></div>`;
+  return `${now}${tell()}${mine ? `<div class="acts">${R.mayRaise(s) ? '<button type="button" class="go" data-t="raise">Miser plus haut</button>' : ''}<button type="button" class="liar" data-t="doubt">Menteur !</button>${s.options.exact ? '<button type="button" class="exact" data-t="exact">Exact !</button>' : ''}</div>` : ''}`;
+}
+// The second moment, without phones: the number, then how many.
+function bidding(p, b) {
   const faces = [2, 3, 4, 5, 6, R.STAR].map(f => { const m = R.least(s, f); return `<button type="button" data-t="face" data-i="${f}" aria-pressed="${pick?.f === f}" ${m === null ? 'disabled' : ''} aria-label="${f === R.STAR ? 'Étoile' : f}${m ? `, dès ${m}` : ''}">${die(f, '', p.colour)}<small>${m === null ? '–' : `dès ${m}`}</small></button>`; }).join('');
-  const raise = R.mayRaise(s), m = pick && R.least(s, pick.f), top = R.total(s), rest = p.shown.filter(x => !x).length - keep.length;
-  return `${wide}${last()}<div class="faces">${faces}</div>
-    <div class="count">${pick ? `<button type="button" data-t="less" aria-label="Un dé de moins" ${pick.q > m ? '' : 'disabled'}>−</button>${shape(pick, p.colour)}<button type="button" data-t="more" aria-label="Un dé de plus" ${pick.q < top ? '' : 'disabled'}>+</button>` : `<span>${raise ? b ? 'Pour miser plus haut, touchez un dé.' : 'Touchez un dé, puis choisissez combien.' : 'On ne peut pas miser plus haut.'}</span>`}</div>
-    <div class="acts">${raise ? `<button type="button" class="go" data-t="bid" ${pick ? '' : 'disabled'}>${keep.length ? `Miser et relancer ${dice(rest)}` : 'Miser'}</button>` : ''}${b ? `<button type="button" class="liar" data-t="doubt">Menteur !</button>${s.options.exact ? '<button type="button" class="exact" data-t="exact">Exact !</button>' : ''}` : ''}</div>`;
+  const m = pick && R.least(s, pick.f), rest = p.shown.filter(x => !x).length - keep.length;
+  return `${b ? bidOf() : `<div class="ask">Combien de dés du même chiffre y a-t-il en tout ?</div>${tell()}`}<div class="faces">${faces}</div>
+    <div class="count">${pick ? `<button type="button" data-t="less" aria-label="Un dé de moins" ${pick.q > m ? '' : 'disabled'}>−</button>${shape(pick, p.colour)}<button type="button" data-t="more" aria-label="Un dé de plus" ${pick.q < R.total(s) ? '' : 'disabled'}>+</button>` : '<span>Touchez un dé, puis choisissez combien.</span>'}</div>
+    <div class="acts">${b ? '<button type="button" class="back" data-t="back">Retour</button>' : ''}<button type="button" class="go" data-t="bid" ${pick ? '' : 'disabled'}>${keep.length ? `Miser et relancer ${dice(rest)}` : 'Miser'}</button></div>`;
 }
 const ending = () => { const r = s.result; return r.loser !== null && s.players[r.loser].dice.length === 1 && R.playing(s).length === 2; };
 function verdict() {
@@ -103,7 +110,7 @@ function draw() {
     others.forEach((o, n) => put(`spot${o}`, l.minis[n], place(s.players[o], o), `spot mini${o === at ? ' on' : ''}${alive(s.players[o]) ? '' : ' gone'}`, style(s.players[o].colour)));
     const note = trayNote(who); put('tray', { ...l.tray, w: TRAY[0], h: TRAY[1] }, `${tray(who)}${note ? `<p class="hint">${note}</p>` : ''}`, `tray${who === at ? ' on' : ''}`, style(s.players[who].colour));
   }
-  put('square', { ...mid, angle }, square(), `square ${s.phase}${human() ? ' yours' : ''}`, style(s.players[s.phase === 'bid' ? s.turn : facing].colour));
+  put('square', { ...mid, angle }, square(), `square ${s.phase}`, style(s.players[s.phase === 'bid' ? s.turn : facing].colour));
   put('full', toolAt[1], tools.full); put('menu', toolAt[0], tools.menu);
   for (const [key, p] of parts) if (!p.used) { p.el.remove(); parts.delete(key); }
 }
@@ -138,12 +145,12 @@ const pop = el => el?.animate([{ transform: 'scale(.6)', opacity: .3 }, { transf
 const save = () => store(SAVED, s.phase === 'over' ? null : s);
 // A new round: every cup is shaken.
 async function begins() {
-  const g = run; busy = true; pick = null; keep = []; count = null; seen = check = false; draw(); await wait(120); if (g !== run) return;
+  const g = run; busy = true; pick = null; keep = []; count = null; raising = seen = check = false; draw(); await wait(120); if (g !== run) return;
   await rollAll(R.playing(s), g); if (g !== run) return; s.fresh = false; save(); done();
 }
 function done() { busy = false; draw(); publish(); robots(); }
 async function play(q, f, l = []) {
-  const g = run, who = s.turn, p = me(); if (busy || !R.can(s, q, f)) return; if (!R.bid(s, q, f, l)) return; busy = true; pick = null; keep = []; save();
+  const g = run, who = s.turn, p = me(); if (busy || !R.can(s, q, f)) return; if (!R.bid(s, q, f, l)) return; busy = true; pick = null; keep = []; raising = false; save();
   if (l.length) {
     const look = hands() && !p.bot; if (look) { s.turn = who; check = true; }   // the iPad stays with this player until they have seen their new dice
     draw(); pop(parts.get('square').el.querySelector('.big .mise')); await rollAll([who], g); if (g !== run) return;
@@ -154,7 +161,7 @@ async function play(q, f, l = []) {
 let seenIt = null; const nextOf = who => { do who = (who + 1) % s.players.length; while (!alive(s.players[who])); return who; };
 // The cups are lifted, and the dice that count are counted one by one.
 async function reveal(how) {
-  const g = run; if (busy || !how(s)) return; busy = true; pick = null; keep = []; count = { up: false, n: 0, told: false }; save(); draw(); publish(); pop(parts.get('square').el.querySelector('.shout')); await wait(1150); if (g !== run) return;
+  const g = run; if (busy || !how(s)) return; busy = true; pick = null; keep = []; raising = false; count = { up: false, n: 0, told: false }; save(); draw(); publish(); pop(parts.get('square').el.querySelector('.shout')); await wait(1150); if (g !== run) return;
   count.up = true; draw(); await wait(750); if (g !== run) return; const all = counted();
   for (let i = 0; i < all.length; i++) { const late = clack(); if (late) await wait(late); if (g !== run) return; count.n = i + 1; draw(); hop(all[i]); pop(parts.get('square').el.querySelector('.tally .q')); await wait(Math.max(190, 400 - i * 22)); if (g !== run) return; }
   await wait(450); if (g !== run) return; count.told = true; draw(); busy = false; publish(); auto();
@@ -173,12 +180,13 @@ async function robots() {
 function act(t, i) {
   if (t === 'menu') return s.phase === 'over' ? finish() : menu(); if (joining) return;
   if (t === 'hide') return seenIt?.(); if (t === 'next') return goOn(); if (busy || !human()) return;
-  if (t === 'see') { seen = true; draw(); return lift(); } if (!s.phones && !open_()) return;
+  if (t === 'see') { seen = true; draw(); return lift(); } if (s.phones || !open_()) return;
+  if (t === 'raise' || t === 'back') { raising = t === 'raise'; pick = null; draw(); return; }
   if (t === 'face') { const m = R.least(s, i); if (m === null) return; pick = { f: i, q: pick?.f === i ? pick.q : m }; draw(); return pop(parts.get('square').el.querySelector('.count .mise')); }
   if ((t === 'less' || t === 'more') && pick) { const q = pick.q + (t === 'more' ? 1 : -1); if (R.can(s, q, pick.f)) { pick.q = q; draw(); } return; }
   if (t === 'bid' && pick) return play(pick.q, pick.f, R.mayShow(s, keep) ? keep : []);
   if (t === 'doubt') return reveal(R.doubt); if (t === 'exact') return reveal(R.exact);
-  if (t === 'keep') { const l = keep.includes(i) ? keep.filter(x => x !== i) : [...keep, i]; if (!l.length || R.mayShow(s, l)) { keep = l; draw(); } }
+  if (t === 'keep') { const l = keep.includes(i) ? keep.filter(x => x !== i) : [...keep, i]; if (!l.length || R.mayShow(s, l)) { keep = l; raising = true; draw(); } }
 }
 const lift = () => parts.get('tray').el.querySelectorAll('.mine').forEach((b, i) => b.animate([{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 35, fill: 'backwards', easing: 'ease-out' }));
 board.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b && !b.disabled) act(b.dataset.t, +b.dataset.i); });
@@ -194,22 +202,23 @@ function told(who) {
   if (s.phase === 'show') { if (!count?.told) return `${s.result.by === who ? 'Vous dites' : `${nameOf(s.result.by)} dit`} : « ${s.result.kind === 'exact' ? 'Exact' : 'Menteur'} ! »`; return s.result.loser === who ? 'Vous perdez un dé.' : s.result.winner === who ? 'Vous reprenez un dé.' : s.result.loser === null ? `${nameOf(s.result.by)} avait raison.` : `${nameOf(s.result.loser)} perd un dé.`; }
   if (!alive(s.players[who])) return 'Vous n’avez plus de dés.';
   if (who !== s.turn) return `C’est à ${nameOf(s.turn)} de jouer.`;
-  return s.bid ? 'À vous ! Misez plus haut sur l’iPad, ou dites « Menteur ! ».' : 'À vous ! Faites la première mise sur l’iPad.';
+  return s.bid ? 'À vous ! Misez plus haut, ou doutez.' : 'À vous ! Faites la première mise.';
 }
 const rolls = p => `${s.round}.${p.shown.filter(Boolean).length}`;
 function publish() {
   if (!table || !s) return; const views = {};
   s.players.forEach((p, who) => {
-    if (!away(who)) return; const on = human() && who === s.turn && !busy, b = s.phase === 'over' ? null : s.bid, good = b ? p.dice.flatMap((d, i) => R.counts(s, d) ? [i] : []) : [];
-    views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, have: good.length, ...count?.told && { all: s.result.count } }, ...on && s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true, keep } };
+    if (!away(who)) return; const on = human() && who === s.turn && !busy && !joining, b = s.phase === 'over' ? null : s.bid, good = b ? p.dice.flatMap((d, i) => R.counts(s, d) ? [i] : []) : [];
+    views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, from: nameOf(b.by), have: good.length, ...count?.told && { all: s.result.count } }, ...on && { least: [1, 2, 3, 4, 5, 6].map(f => R.least(s, f)), most: R.total(s), exact: s.options.exact, ...s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true } }, ...s.last ? { last: true } : s.round === 1 && { first: true } };
   });
   table.tell(views); watch();
 }
-// A phone says which dice its player wants to show. A touch made just before the dice changed is refused, and the phone shows its dice again.
+// A phone plays for its player: a bid, with the dice to show, "Menteur !" or "Exact !". What was touched just before the table changed is refused, and the phone is told again.
 function heard(from, m) {
-  const who = s.players.findIndex(p => p.slot === from && !p.bot);
-  if (!Array.isArray(m.keep) || who !== s.turn || !human() || busy || joining || m.roll !== rolls(me()) || m.keep.length && !R.mayShow(s, m.keep)) { table.repeat(from); return; }
-  keep = [...m.keep]; draw(); publish();
+  const who = s.players.findIndex(p => p.slot === from && !p.bot), l = Array.isArray(m.keep) ? m.keep : [];
+  if (who !== s.turn || !human() || busy || joining || dlg.open || m.n !== s.n) return table.repeat(from);
+  if (m.doubt && s.bid) return reveal(R.doubt); if (m.exact && s.bid && s.options.exact) return reveal(R.exact);
+  if (R.can(s, m.q, m.f) && (!l.length || R.mayShow(s, l))) return play(m.q, m.f, l); table.repeat(from);
 }
 const both = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
 const missing = () => s.players.filter((p, who) => away(who) && alive(p) && !table?.has(slot(who)));
@@ -237,7 +246,7 @@ function phoneChanged() {
 
 // ---- A new game, or one that goes on
 function start() {
-  run++; busy = false; pick = null; keep = []; seen = check = rolling = false; joining = false; sheet.hidden = true; sheet.innerHTML = ''; count = s.phase === 'show' ? { up: true, n: s.result.count, told: true } : null; facing = Math.max(0, s.players.findIndex(p => !p.bot));
+  run++; busy = false; pick = null; keep = []; raising = seen = check = rolling = false; joining = false; sheet.hidden = true; sheet.innerHTML = ''; count = s.phase === 'show' ? { up: true, n: s.result.count, told: true } : null; facing = Math.max(0, s.players.findIndex(p => !p.bot));
   dlg.close(); draw(); awake();
   if (s.phones) { table ??= new Table(heard, phoneChanged); publish(); if (missing().length) return join(); } else { table?.close(); table = null; }
   s.fresh ? begins() : count ? auto() : robots();
@@ -304,7 +313,7 @@ function finish() {
 
 // The screen stays on during a game. Without phones, the dice are hidden again when the iPad is put aside.
 let lamp = null; async function awake() { try { if (!lamp || lamp.released) lamp = await navigator.wakeLock?.request('screen') ?? null; } catch {} }
-document.addEventListener('visibilitychange', () => { if (!s) return; if (!document.hidden) return awake(); if (hands() && !check) { seen = false; pick = null; keep = []; draw(); } });
+document.addEventListener('visibilitychange', () => { if (!s) return; if (!document.hidden) return awake(); if (hands() && !check) { raising = seen = false; pick = null; keep = []; draw(); } });
 let later = 0; addEventListener('resize', () => { clearTimeout(later); later = setTimeout(() => { if (!s) return; if (rolling) { rolling = false; swept(); } draw(); if (joining) join(); }, 120); });
 
 board.insertAdjacentHTML('beforeend', '<div id="throw"></div>');
