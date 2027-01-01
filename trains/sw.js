@@ -8,7 +8,7 @@ const FICHIERS = {
  "../js/no-zoom.js": "5820b84cfc924ad4",
  "../js/qr.js": "6e10fa8451a5ce80",
  "../js/volume.js": "95939fc2b6644697",
- "css/trains.css": "ff7a48d257b745e2",
+ "css/trains.css": "70c3de19ec21cb7b",
  "fonts/alegreya-sans-500.woff2": "dedb7e4dce28b07c",
  "fonts/alegreya-sans-700.woff2": "1a2f3006ecc70434",
  "fonts/alegreya-sans-800.woff2": "0edde0f55307d85e",
@@ -61,7 +61,7 @@ const FICHIERS = {
  "js/billets.js": "987ab2f3e8f0b7bc",
  "js/dessins.js": "a3e936b94a27b47a",
  "js/enregistres.js": "8087661b59ed72f6",
- "js/guide.js": "0fce6785fc9a1dc3",
+ "js/guide.js": "9bb6345fce99843d",
  "js/horsligne.js": "09cc80140cc39544",
  "js/inclinaison.js": "53e39cabcb87de38",
  "js/liaison.js": "71932a95d725708e",
@@ -77,12 +77,12 @@ const FICHIERS = {
  "js/sons.js": "d5769837030b6c06",
  "js/table.js": "d12c26abfa8fa998",
  "js/teinte.js": "008585ae8bf6e5e5",
- "js/telephone.js": "7203902c29f59888",
+ "js/telephone.js": "9cb45a33345dbe44",
  "js/trace.js": "083ebd3949ddb6a3",
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "860ee2d9a4afbce9"
 };
-const VERSION = 'ce9e12625cd399c8';
+const VERSION = 'c8cc343076847ceb';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
