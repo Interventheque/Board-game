@@ -91,7 +91,7 @@ function tray(who) {
   if (!alive(p)) return `${info}<div class="out">Plus de dés</div>`;
   if (!faces) return `${info}${mine && !busy ? `<button type="button" class="see" data-t="see"><small>Passez l’iPad à ${esc(p.name)}</small>Voir mes dés</button>` : `<div class="under">${cup}</div>`}`;
   const at = traySpots(p.dice.length), may = mine && s.options.reroll && p.shown.filter(x => !x).length > 1 && !busy, b = s.phase === 'bid' ? s.bid : null;
-  return `${info}${p.dice.map((d, i) => `<button type="button" data-t="keep" data-i="${i}" ${may && !p.shown[i] ? '' : 'disabled'} class="mine${p.shown[i] ? ' open' : ''}${keep.includes(i) && mine ? ' sel' : ''}${rolling && !p.shown[i] ? ' hid' : ''}${s.phase === 'show' ? ringed(who, i) ? ' good' : count?.told ? ' dim' : '' : b && !rolling && R.counts(s, d) ? ' good' : ''}${losing(who) && i === p.dice.length - 1 ? ' goes' : ''}" style="left:${at[i] - SLOT / 2}px">${die(d)}</button>`).join('')}`;
+  return `${info}${p.dice.map((d, i) => `<button type="button" data-t="keep" data-i="${i}" ${may && !p.shown[i] ? '' : 'disabled'} class="mine${p.shown[i] ? ' open' : ''}${keep.includes(i) && mine ? ' sel' : ''}${(rolling || s.fresh) && !p.shown[i] ? ' hid' : ''}${s.phase === 'show' ? ringed(who, i) ? ' good' : count?.told ? ' dim' : '' : b && !rolling && R.counts(s, d) ? ' good' : ''}${losing(who) && i === p.dice.length - 1 ? ' goes' : ''}" style="left:${at[i] - SLOT / 2}px">${die(d)}</button>`).join('')}`;
 }
 function trayNote(who) {
   const p = s.players[who]; if (!human() || who !== s.turn || !open_() || !alive(p) || busy) return '';
@@ -134,7 +134,7 @@ function rattle(el) {
 // Rolls the dice of these players: the cups on the iPad, the phones, and the dice of the person holding the iPad.
 async function rollAll(who, g) {
   const tray = !s.phones && who.includes(plan.who) && open_() && alive(s.players[plan.who]); rolling = tray; draw();
-  const late = shake(); if (late) await wait(late); if (g !== run) return; publish(); for (const w of who) rattle(cupOf(w));
+  const late = shake(); if (late) await wait(late); if (g !== run) return; s.fresh = false; publish(); for (const w of who) rattle(cupOf(w));
   const done = [wait(TIME + 60)];
   if (tray) { const p = s.players[plan.who], n = p.dice.length, at = traySpots(n), l = p.dice.flatMap((_, i) => p.shown[i] ? [] : [i]), { x, y } = plan.tray, high = 250, box = $('throw'), top = plan.H - high; box.style.cssText = `left:0;top:${top}px;width:${plan.W}px;height:${high}px`; done.push(throwDice(box, l.map(i => p.dice[i]), l.map(i => ({ x: x - TRAY[0] / 2 + at[i], y: y - top, w: SLOT })), p.colour)); }
   await Promise.all(done); if (g !== run) return; rolling = false; draw(); if (tray) swept();
@@ -146,7 +146,7 @@ const save = () => store(SAVED, s.phase === 'over' ? null : s);
 // A new round: every cup is shaken.
 async function begins() {
   const g = run; busy = true; pick = null; keep = []; count = null; raising = seen = check = false; draw(); await wait(120); if (g !== run) return;
-  await rollAll(R.playing(s), g); if (g !== run) return; s.fresh = false; save(); done();
+  await rollAll(R.playing(s), g); if (g !== run) return; save(); done();
 }
 function done() { busy = false; draw(); publish(); robots(); }
 async function play(q, f, l = []) {
@@ -208,7 +208,8 @@ const rolls = p => `${s.round}.${p.shown.filter(Boolean).length}`;
 function publish() {
   if (!table || !s) return; const views = {};
   s.players.forEach((p, who) => {
-    if (!away(who)) return; const on = human() && who === s.turn && !busy && !joining, b = s.phase === 'over' ? null : s.bid, good = b ? p.dice.flatMap((d, i) => R.counts(s, d) ? [i] : []) : [];
+    if (!away(who)) return; if (s.fresh) { views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: [], shown: [], roll: `${s.round}.`, on: false, say: alive(p) ? 'La manche commence.' : told(who) }; return; }
+    const on = human() && who === s.turn && !busy && !joining, b = s.phase === 'over' ? null : s.bid, good = b ? p.dice.flatMap((d, i) => R.counts(s, d) ? [i] : []) : [];
     views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, from: nameOf(b.by), have: good.length, ...count?.told && { all: s.result.count } }, ...on && { least: [1, 2, 3, 4, 5, 6].map(f => R.least(s, f)), most: R.total(s), exact: s.options.exact, ...s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true } }, ...s.last && { last: true } };
   });
   table.tell(views); watch();
