@@ -62,7 +62,7 @@ function drawMarks(aim = null) {
     s.starts.forEach(([x, y], who) => { if (who !== s.turn && R.fresh(s, who)) out += `<circle class="dot" cx="${M + (x + .5) * C}" cy="${M + (y + .5) * C}" r="${C * .22}" fill="${tint(who)}" opacity=".55" stroke-width="${C * .08}"/>`; });
   }
   if (aim) out += squares(aim, 'aim soft', 0); else if (pick?.ok) out += squares(there(), 'aim', 3 * dpr);
-  marks.innerHTML = out;
+  marks.style.setProperty('--c', tint(s.turn)); marks.innerHTML = out;
 }
 const there = () => pick.cells.map(([x, y]) => [x + pick.x, y + pick.y]);
 function drawHeld() {

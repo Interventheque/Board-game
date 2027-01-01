@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { GAMES } from '../js/games.js';
 import { build } from '../tools/offline/build.mjs';
 
 const { files, worker, version } = build(), read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -11,6 +12,12 @@ test('every file the page, the styles and the code ask for is kept', () => {
   for (const css of ['css/style.css', 'css/fonts.css']) asked.push(...[...read(css).matchAll(/url\((\.\.[^)]+)\)/g)].map(m => from(css, m[1])).filter(p => !p.startsWith('trains/')));
   for (const js of Object.keys(files).filter(p => p.endsWith('.js'))) asked.push(...[...read(js).matchAll(/(?:from|import) '(\.[^']+)'/g)].map(m => from(js, m[1])));
   assert.ok(asked.length > 30); for (const path of asked) assert.ok(path in files, path);
+});
+test('each game of the list has its page and its picture, and everything they ask for is kept', () => {
+  for (const { id } of GAMES) {
+    assert.ok(`${id}/` in files && `${id}/img/carte.webp` in files && !(`${id}/index.html` in files), id);
+    for (const [, path] of read(`${id}/index.html`).matchAll(/(?:href|src)="([^"#]+)"/g)) assert.ok(new URL(path, `https://x/${id}/`).pathname.slice(1) in files, `${id}: ${path}`);
+  }
 });
 test('nothing comes from another site', () => assert.ok(![read('index.html'), read('css/style.css'), read('css/fonts.css')].some(t => /(?:href="|url\(|@import )https?:/.test(t))));
 test('the other game, the server and the tools stay out', () => assert.ok(!Object.keys(files).some(p => /^(trains|server|tools|tests|docs)\//.test(p))));
