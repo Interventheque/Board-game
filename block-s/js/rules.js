@@ -15,10 +15,10 @@ export const WAYS = SHAPES.map(cells => {
   return [...seen.values()];
 });
 
-// Two or three players start inside a smaller board, at the same distance from one another; four start in the corners.
+// Everyone starts in a corner, clockwise. Fewer players, smaller board. Checked with robots: the empty corner favours nobody.
 export const BOARDS = {
-  2: { size: 14, starts: [[4, 9], [9, 4]] },
-  3: { size: 17, starts: [[3, 12], [8, 3], [13, 12]] },
+  2: { size: 14, starts: [[0, 13], [13, 0]] },
+  3: { size: 17, starts: [[0, 16], [0, 0], [16, 0]] },
   4: { size: 20, starts: [[0, 19], [0, 0], [19, 0], [19, 19]] },
 };
 

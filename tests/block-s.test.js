@@ -9,6 +9,7 @@ test('21 different shapes, 89 squares, 91 ways to hold them', () => {
   assert.equal(R.SHAPES.length, 21); assert.equal(R.SHAPES.flat().length, 89); assert.equal(R.WAYS.flat().length, 91);
   assert.equal(new Set(R.WAYS.flat().map(String)).size, 91);
 });
+test('everyone starts in a corner of their own', () => { for (const [n, { size, starts }] of Object.entries(R.BOARDS)) { assert.equal(starts.length, +n); assert.equal(new Set(starts.map(String)).size, +n); assert.ok(starts.flat().every(v => v === 0 || v === size - 1)); } });
 test('the first piece covers the start, the next ones touch by a corner only', () => {
   const s = R.newGame(people(4));
   assert.equal(R.problem(s, 0, [[5, 5]]), 'start'); assert.equal(R.problem(s, 0, [[0, 20]]), 'out');
