@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset="utf-8"><title>banc</title><style>body{margin:0;background:#888;display:flex;gap:20px}iframe{border:0;flex:none}</style><body><script>
 // The home page in frames of the size of real screens. avant: with the picture of the live site.
 const q=new URLSearchParams(location.search),[w,h]=(q.get('t')??'1194x834').split('x').map(Number),k=+(q.get('k')??1),jeu=q.get('jeu')??'devine-le-mot';
-for(const m of (q.get('m')??'apres').split(',')){const f=document.createElement('iframe');f.width=w;f.height=h;f.style.zoom=k;f.src='/index.html';document.body.append(f);f.onload=()=>{const t=setInterval(()=>{const a=f.contentDocument.querySelector(`[data-game=${jeu}]`);if(!a)return;clearInterval(t);if(m==='apres'&&q.get('img'))a.querySelector('img').src=q.get('img');a.scrollIntoView({block:'center'});},100);};}
+for(const m of (q.get('m')??'apres').split(',')){const f=document.createElement('iframe');f.width=w;f.height=h;f.style.zoom=k;f.src='/index.html';document.body.append(f);f.onload=()=>{const t=setInterval(()=>{const a=f.contentDocument.querySelector(`[data-game=${jeu}]`);if(!a)return;clearInterval(t);if(m==='avant')a.querySelector('img').src='/devine-le-mot/img/banc-avant.webp';a.scrollIntoView({block:'center'});},100);};}
 </script>
