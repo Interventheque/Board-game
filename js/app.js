@@ -1071,8 +1071,9 @@ let options = false;   // the card rules, folded away
 function showStart() {
   // Leaving in the middle of an animation: its move is already saved.
   if (busy) { stopScene(); s = load()?.s ?? s; from = to = battle = null; draw(); }
-  choosing = true; useWorld(wish.map);
   const old = load();
+  if (!old) names = [...MAPS[wish.map].plain];   // the map behind this screen follows the chosen game
+  choosing = true; useWorld(wish.map);
   const pick = (value, title, text) => `<button data-cards="${value}" aria-pressed="${wish.cards === value}"><b>${title}</b><span>${text}</span></button>`;
   const seg = (list, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([data, on, title]) => `<button ${data} aria-pressed="${on}">${title}</button>`).join('')}</div>`;
   const player = side => {
