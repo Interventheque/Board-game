@@ -12,7 +12,7 @@ Le deuxième jeu de « Jeux de société », dans son propre dossier : `trains/`
 2. Chaque joueur vise le code QR avec son téléphone et entre son nom.
 3. Sur l'iPad, chacun touche sa place autour de la table. La partie commence.
 
-On touche une carte ou une voie sur l'iPad. Une voie se confirme sur le téléphone; une carte se prend en la touchant une deuxième fois, ou sur le téléphone. Si un téléphone se perd : **Menu**, **Joueurs**, **Code pour revenir**.
+On touche une carte ou une voie sur l'iPad. Une voie se confirme sur le téléphone; quand deux voies collées de couleurs différentes sont libres, la bulle offre les deux et l'on touche celle qu'on veut; une carte se prend en la touchant une deuxième fois, ou sur le téléphone. Si un téléphone se perd : **Menu**, **Joueurs**, **Code pour revenir**.
 
 ## Les fichiers
 

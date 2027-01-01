@@ -66,21 +66,21 @@ const FICHIERS = {
  "js/local.js": "a1ed57862132e983",
  "js/nouvelles.js": "4bb38903d8276772",
  "js/parcours.js": "5795614323f4f307",
- "js/plateau.js": "5d4745c838cc4af3",
+ "js/plateau.js": "a568b35edb34629d",
  "js/regles.js": "218145ffb421da26",
  "js/reseau.js": "13426aded82ccd1c",
  "js/robots.js": "36ef9506392d0e44",
  "js/salle.js": "9dad50dc279c29ce",
- "js/solo.js": "48f4910909ebcd11",
+ "js/solo.js": "dbe84362666e2aa0",
  "js/sons.js": "0ab499324413ceb7",
- "js/table.js": "2561d0ab8912bd44",
+ "js/table.js": "4a52c0dd7544f6d5",
  "js/teinte.js": "008585ae8bf6e5e5",
- "js/telephone.js": "9a61479ba585097c",
+ "js/telephone.js": "609817c87e5e29bd",
  "js/trace.js": "083ebd3949ddb6a3",
  "js/wagons.js": "cf6059d72e9582fd",
  "manifest.json": "69569abd27eef100"
 };
-const VERSION = '8a6d1d394e370788';
+const VERSION = 'db048ec921cd1cc9';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');

@@ -242,10 +242,18 @@ export class Table {
     if (dans(offered() ? D.tournerCourt : D.tourner, offered() ? 3 : 5)) { this.fixe = ((this.fixe ?? this.quart) + 1) % 4; this.orienter(); this.tout(); return this.dire('Les noms restent tournés comme ça. Menu : suivre le joueur', 2800); }
     if (this.occupe || this.file.length) return this.passer();
     if (v.phase === 'fin') return this.resultat();
+    if (this.toucherBulle(x, y)) return;
     const l = R.touchee(this.g, this.pos, x, y); if (l >= 0) return this.ouvrirBillet(l);
     const j = this.places.findIndex((_, k) => { const c = D.cotes[this.cotes[k]], t = c.r % 180 !== 0; return Math.abs(x - c.x) < (t ? 62 : D.pl / 2) && Math.abs(y - c.y) < (t ? D.pl / 2 : 62); });
     if (j >= 0) return this.absents[j] || this.places[j].relais ? this.joueurs() : this.ouvrirBillet(j);
     this.agir(x, y, v, D, dans);
+  }
+  // Dans la bulle des deux voies collées : prendre l'autre voie. Le reste de la bulle cache la carte et ne fait rien.
+  toucherBulle(x, y) {
+    const [i, k] = this.choix ?? [-1], v = this.v; if (i < 0 || !this.personne(v.tour) || !this.enLigne || !P.deuxVoies(v, i)) return false;
+    const z = P.toucheeDeux(this.g, i, this.quart, x, y); if (z === null) return false;
+    if (z >= 0 && z !== k) { this.choix = [i, z]; jouerSon('touche'); this.tout(); this.liaison.dire({ t: 'touche', i, k: z }); }
+    return true;
   }
   // Le joueur dont c'est le tour touche une carte, le paquet, les trajets ou une voie.
   agir(x, y, v, D, dans) {

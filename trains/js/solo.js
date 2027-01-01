@@ -49,6 +49,7 @@ export class Solo extends Table {
     const v = this.v, dans = (r, m = 5) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m; if (!v || ouverte()) return;
     if (this.occupe || this.file.length) return this.passer();
     if (v.phase === 'choix') return this.dire('Choisissez d’abord vos trajets'); if (v.phase === 'fin') return this.resultat();
+    if (this.toucherBulle(x, y)) return;
     const l = R.touchee(this.g, this.pos, x, y); if (l >= 0) { const J = v.J[l]; return this.dire(`${l ? this.places[l].nom : 'Vous'} : ${J.pts} point${J.pts > 1 ? 's' : ''}, ${J.w} wagon${J.w > 1 ? 's' : ''}`); }
     this.agir(x, y, v, P.disposition(this.g, false), dans);
   }
