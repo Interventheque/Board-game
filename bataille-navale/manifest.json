@@ -1,0 +1,6 @@
+{
+  "id": "./", "name": "Bataille navale", "short_name": "Bataille navale", "lang": "fr",
+  "start_url": "./", "scope": "../", "display": "fullscreen", "orientation": "any",
+  "background_color": "#02304d", "theme_color": "#02243c",
+  "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]
+}

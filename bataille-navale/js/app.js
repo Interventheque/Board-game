@@ -36,8 +36,8 @@ function montrer() { if (ecran === 'placer') placer(); else if (ecran === 'passe
 function placer() {
   const { L, H, debout, petit } = mesurer(); u = Math.floor(debout ? Math.min((L - 24) / N, (H - (petit ? 190 : 260)) / N) : Math.min((H - (petit ? 24 : 100)) / N, (L - (petit ? 300 : 440)) / N));
   jeu.style.setProperty('--c', COULEURS[qui]);
-  jeu.innerHTML = `<section id="placer"><div class="mer" id="mienne" style="--u:${u}px;--c:${COULEURS[qui]}"></div><div class="mots"><h1>${esc(nom(qui))}, place ta flotte</h1><p>Glisse un navire.<br>Touche-le pour le tourner.</p><div class="actions"><button class="blanc" id="melanger" aria-label="Placer au hasard" title="Placer au hasard">${MELANGER}</button><button class="blanc" id="termine">J’ai terminé</button></div></div></section>`;
-  poser(); $('melanger').onclick = () => { flottes[qui] = melanger(); poser(); }; $('termine').onclick = termine; $('mienne').onpointerdown = saisir;
+  jeu.innerHTML = `<section id="placer"><div class="mer" id="mienne" style="--u:${u}px;--c:${COULEURS[qui]}"></div><div class="mots"><button id="menu" aria-label="Menu">${trait('M4 6.500h16M4 12h16M4 17.500h16')}</button><h1>${esc(nom(qui))}, place ta flotte</h1><p>Glisse un navire.<br>Touche-le pour le tourner.</p><div class="actions"><button class="blanc" id="melanger" aria-label="Placer au hasard" title="Placer au hasard">${MELANGER}</button><button class="blanc" id="termine">J’ai terminé</button></div></div></section>`;
+  poser(); $('melanger').onclick = () => { flottes[qui] = melanger(); poser(); }; $('termine').onclick = termine; $('menu').onclick = menu; $('mienne').onpointerdown = saisir;
 }
 const poser = () => { $('mienne').innerHTML = flottes[qui].map(x => navire(x)).join(''); };
 function saisir(e) {
@@ -158,7 +158,7 @@ const menu = () => ouvrir(`<h2>Menu</h2><button class="gros blanc" data-do="ferm
   if (d.do === 'son') { voeu.son = !voeu.son; son.regler(voeu.son); garder(); return menu(); }
   if (d.do === 'debut') debut(); else if (d.do === 'regles') regles(menu); else fermer(); });
 function finir() { const t = s.tirs[1 - s.gagnant], but = s.flottes[1 - s.gagnant].flatMap(cases).length;
-  ouvrir(`<h2>${esc(nom(s.gagnant))} gagne !</h2><p>Toute la flotte est coulée en ${t.length} tirs, dont ${but} au but.</p><button class="gros blanc" data-do="encore">Rejouer</button><div class="rang"><button data-do="debut">Changer la partie</button><button data-do="voir">Voir la mer</button></div>`, d => d.do === 'encore' ? commencer() : d.do === 'debut' ? debut() : fermer()); }
+  ouvrir(`<h2>${gens[s.gagnant].robot ? 'Le robot' : esc(nom(s.gagnant))} gagne !</h2><p>Toute la flotte est coulée en ${t.length} tirs, dont ${but} au but.</p><button class="gros blanc" data-do="encore">Rejouer</button><div class="rang"><button data-do="debut">Changer la partie</button><button data-do="voir">Voir la mer</button></div>`, d => d.do === 'encore' ? commencer() : d.do === 'debut' ? debut() : fermer()); }
 
 jeu.addEventListener('touchmove', e => e.preventDefault(), { passive: false });   // un doigt qui descend ferait sortir Safari du plein écran
 addEventListener('resize', () => { vise = false; montrer(); });

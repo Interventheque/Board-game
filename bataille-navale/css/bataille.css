@@ -46,3 +46,4 @@ dialog > * + * { margin-top: 14px; } dialog p, dialog li { font-weight: 500; fon
 @media (max-width: 480px) { dialog { padding: 14px; } button { padding: 8px 10px; } }
 @media (max-height: 500px) { dialog { padding: 14px 18px; } dialog > * + * { margin-top: 9px; } .gros { min-height: 52px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+#placer .mots { position: relative; } #placer #menu { position: absolute; right: 0; bottom: 104px; width: 50px; height: 50px; padding: 11px; background: #041c2dcc; } .debout #placer #menu { top: 0; bottom: auto; } .debout #placer h1 { padding-right: 60px; } .petit:not(.debout) #placer #menu { bottom: 72px; width: 44px; height: 44px; min-height: 44px; }

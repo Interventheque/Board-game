@@ -31,5 +31,10 @@ test('one Home Screen icon covers the home page and every game', () => {
   const m = JSON.parse(read('manifest.json')), at = 'https://x/manifest.json', start = new URL(m.start_url, at), scope = new URL(m.scope ?? '.', start).href;
   assert.equal(start.href, 'https://x/'); assert.ok(['fullscreen', 'standalone'].includes(m.display));
   for (const g of ALL) assert.ok(new URL(g.page, at).href.startsWith(scope), g.page);
-  for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html', 'bataille-navale/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
+  for (const page of ['index.html', 'conquete.html', 'block-s/index.html', 'corridor/index.html']) assert.equal(new URL(/rel="manifest" href="([^"]+)"/.exec(read(page))[1], `https://x/${page}`).href, at, page);
+});
+// Bataille navale can also have an icon of its own: it opens on the game, and the way back to the home page stays full screen.
+test('the icon of Bataille navale opens the game and still covers the home page', () => {
+  assert.ok(read('bataille-navale/index.html').includes('rel="manifest" href="manifest.json"')); const m = JSON.parse(read('bataille-navale/manifest.json')), at = 'https://x/bataille-navale/manifest.json';
+  assert.equal(new URL(m.start_url, at).href, 'https://x/bataille-navale/'); assert.equal(new URL(m.scope, at).href, 'https://x/'); assert.ok('bataille-navale/img/icone.png' in files && 'bataille-navale/manifest.json' in files);
 });
