@@ -21,7 +21,7 @@ test('the panels stay in front of the same people when the picture turns', () =>
 test('messages go from the iPad to the phones and back, never between phones, and only with a key', () => {
   const all = [], p = { save() {}, seen: ws => ws.a.at, players: except => all.filter(ws => ws !== except && ws.a).map(ws => ({ ws, side: ws.a.side })) };
   const device = token => { const ws = { got: [], send(t) { this.got.push(JSON.parse(t)); }, close(c) { this.closed = c; }, serializeAttachment(a) { this.a = a; }, deserializeAttachment() { return this.a; } }; all.push(ws); Relay.message(p, ws, { t: 'bonjour', token }); return ws; };
-  const { token, keys, side } = Relay.create(p, 'ABCDEFGH'); assert.equal(side, 9); assert.equal(new Set([token, ...keys]).size, 5);
+  const { token, keys, side } = Relay.create(p, 'ABCDEFGH'); assert.equal(side, 9); assert.equal(new Set([token, ...keys]).size, 7);
   const ipad = device(token), a = device(keys[0]), b = device(keys[2]), no = device('x'), none = device(undefined);
   assert.equal(no.closed, 4001); assert.equal(none.closed, 4001); assert.deepEqual(ipad.got.at(-1), { t: 'ici', here: [0, 2, 9] }); assert.deepEqual(a.got[0], { t: 'etat', side: 0 });
   for (const ws of all) ws.got = []; Relay.message(p, a, { t: 'dis', m: { take: 3 } }); Relay.message(p, no, { t: 'dis', m: 1 });

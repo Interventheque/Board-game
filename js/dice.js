@@ -104,6 +104,10 @@ void main() { vec3 a = abs(local); vec3 n = normalize(flatN), t1, t2; vec2 u; in
   float shine = pow(max(0., dot(n, h)), 60.) * .55 + pow(max(0., dot(n, h)), 10.) * .10;
   vec3 c = base * (1.55 * lit * vec3(1., .96, .88) + (.18 + .42 * sky) * mix(.55, 1., low) * vec3(.88, .95, 1.06)) + (shine + rim * .16) * (1. - .6 * in1);
   colour = vec4(sqrt(c / (1. + .22 * c)), 1.) * alpha; }`];
+// For the games where 1 is a joker, a second program: a star with five points instead of the single dot. The first one stays as it was.
+export const STARRED = [DIE[0], DIE[1].replace('void main()', `float starry(vec2 p) { const vec2 a = vec2(.809017, -.587785), b = vec2(-.809017, -.587785); const float r = .33, f = .46; p.x = abs(p.x); p -= 2. * max(dot(a, p), 0.) * a; p -= 2. * max(dot(b, p), 0.) * b; p.x = abs(p.x); p.y -= r;
+  vec2 e = f * vec2(-a.y, a.x) - vec2(0., 1.); float h = clamp(dot(p, e) / dot(e, e), 0., r); return length(p - e * h) * sign(p.y * e.x - p.x * e.y); }
+void main()`).replace('d = dots(u, k, away), soft =', 'd = dots(u, k, away); if (k == 1) { d = starry(u) + r; away = vec2(0.); } float soft =')];
 // On the table: soft shadows, and the gold frame of the dice that win.
 const GROUND = [`#version 300 es
 in vec2 at; uniform vec4 box; uniform vec4 view; uniform vec3 eye; out vec2 p;
@@ -121,30 +125,31 @@ function mesh() {
   }
   return [new Float32Array(points), new Uint16Array(index)];
 }
-let gl, canvas, die, ground, count, failed = false;
+let gl, canvas, die, starred, ground, count, failed = false;
 export function fit({ host, before = null, x, y, wide, high }) {
   const dense = Math.min(2, devicePixelRatio || 1, Math.sqrt(3.2e6 / (wide * high))), W = Math.round(wide * dense), H = Math.round(high * dense);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   canvas.style.cssText = `position:absolute;pointer-events:none;width:${wide}px;height:${high}px;left:${x - wide / 2}px;top:${y - high / 2}px`;
   if (canvas.parentNode !== host) host.insertBefore(canvas, before);
 }
-export function ready() {
+function make([v, f]) {
+  const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
+  gl.bindAttribLocation(p, 0, 'at'); gl.bindAttribLocation(p, 1, 'out3'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+  return new Proxy({ p }, { get: (o, k) => k in o ? o[k] : o[k] = gl.getUniformLocation(p, k) });
+}
+// star: for dice with a star. false when the device cannot draw them.
+export function ready(star = false) {
   if (failed) return false;
-  if (gl && !gl.isContextLost()) return true;
+  if (gl && !gl.isContextLost()) return !star || !!(starred ??= make(STARRED) || 0);
   canvas?.remove(); canvas = document.createElement('canvas'); canvas.id = 'dice';
   gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true }); if (!gl) { failed = true; return false; }
-  const make = ([v, f]) => {
-    const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
-    gl.bindAttribLocation(p, 0, 'at'); gl.bindAttribLocation(p, 1, 'out3'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
-    return new Proxy({ p }, { get: (o, k) => k in o ? o[k] : o[k] = gl.getUniformLocation(p, k) });
-  };
-  die = make(DIE); ground = make(GROUND); if (!die || !ground) { failed = true; return false; }
+  starred = undefined; die = make(DIE); ground = make(GROUND); if (!die || !ground) { failed = true; return false; }
   const [points, index] = mesh(); count = index.length;
   die.shape = gl.createVertexArray(); gl.bindVertexArray(die.shape); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, points, gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
   ground.shape = gl.createVertexArray(); gl.bindVertexArray(ground.shape); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  return true;
+  return !star || ready(true);
 }
 // The outline of points on the table, as at most 8 edges: normal and distance.
 function outline(points) {
@@ -165,10 +170,10 @@ export function paint(o, list, alpha = 1) {
     gl.uniform3fv(ground.edge, outline(q)); gl.uniform1f(ground.blur, blur); gl.uniform1f(ground.alpha, .5 / (1 + high * .5) * alpha * d.alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (d.ring) { gl.uniform1i(ground.ring, 1); gl.uniform2f(ground.mid, d.p[0], d.p[1]); gl.uniform2f(ground.yaw, Math.cos(d.yaw ?? 0), Math.sin(d.yaw ?? 0)); gl.uniform4f(ground.box, d.p[0] - 1, d.p[1] - 1, d.p[0] + 1, d.p[1] + 1); gl.uniform1f(ground.alpha, d.ring * alpha); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
-  common(die); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(die.light, ...light.map(x => x / Math.hypot(...light)));
+  const body = o.star ? starred : die; common(body); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(die.shape); gl.uniform3f(body.light, ...light.map(x => x / Math.hypot(...light)));
   for (const d of list) {
     const q = mul(d.q, d.names), m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap(v => turn(q, v)), k = o.colours[d.side];
-    gl.uniformMatrix3fv(die.lie, false, m); gl.uniform3f(die.pos, ...d.p); gl.uniform1f(die.size, d.scale); gl.uniform3f(die.paint, ...k.paint); gl.uniform3f(die.pip, ...k.pip); gl.uniform1f(die.alpha, alpha * d.alpha);
+    gl.uniformMatrix3fv(body.lie, false, m); gl.uniform3f(body.pos, ...d.p); gl.uniform1f(body.size, d.scale); gl.uniform3f(body.paint, ...k.paint); gl.uniform3f(body.pip, ...k.pip); gl.uniform1f(body.alpha, alpha * d.alpha);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
 }

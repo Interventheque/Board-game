@@ -1,0 +1,6 @@
+{
+  "id": "./", "name": "Menteur", "short_name": "Menteur", "lang": "fr",
+  "start_url": "./", "scope": "../", "display": "fullscreen", "orientation": "any",
+  "background_color": "#1a110b", "theme_color": "#1a110b",
+  "icons": [{ "src": "img/icone.png", "sizes": "512x512", "type": "image/png" }]
+}

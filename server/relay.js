@@ -1,12 +1,12 @@
 // The table mode of the small games: the iPad plays the game by itself, and this only carries messages between it and the phones around it.
-// One key per side of the iPad. Anyone holding the key of a side is the player sitting there.
+// One key per seat around the iPad, six at most. Anyone holding the key of a seat is the player sitting there.
 // What the iPad says goes to every phone, or only to the side named in `to`, for a hand of cards that the others must not receive.
 export const TABLE = 9;
 const key = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 const send = (ws, m) => { try { ws.send(JSON.stringify(m)); } catch {} };
 
 export function create(p, code) {
-  p.room = { jeu: 'relais', code, table: key(), keys: [0, 1, 2, 3].map(() => key(6)) }; p.save();
+  p.room = { jeu: 'relais', code, table: key(), keys: [0, 1, 2, 3, 4, 5].map(() => key(6)) }; p.save();
   return { side: TABLE, token: p.room.table, keys: p.room.keys };
 }
 // Which sides have a device that still answers.
