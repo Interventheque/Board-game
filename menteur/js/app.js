@@ -71,7 +71,7 @@ function square() {
 }
 // The second moment, without phones: the number, then how many.
 function bidding(p, b) {
-  const faces = [2, 3, 4, 5, 6, R.STAR].map(f => { const m = R.least(s, f); return `<button type="button" data-t="face" data-i="${f}" aria-pressed="${pick?.f === f}" ${m === null ? 'disabled' : ''} aria-label="${f === R.STAR ? 'Étoile' : f}${m ? `, dès ${m}` : ''}">${die(f, '', p.colour)}<small>${m === null ? '–' : `dès ${m}`}</small></button>`; }).join('');
+  const faces = [2, 3, 4, 5, 6, R.STAR].filter(f => R.least(s, f) !== null).map(f => `<button type="button" data-t="face" data-i="${f}" aria-pressed="${pick?.f === f}" aria-label="${f === R.STAR ? 'Étoile' : f}, dès ${R.least(s, f)}">${die(f, '', p.colour)}<small>dès ${R.least(s, f)}</small></button>`).join('');
   const m = pick && R.least(s, pick.f), rest = p.shown.filter(x => !x).length - keep.length;
   return `${b ? bidOf() : `<div class="ask">Combien de dés du même chiffre y a-t-il en tout ?</div>${tell()}`}<div class="faces">${faces}</div>
     <div class="count">${pick ? `<button type="button" data-t="less" aria-label="Un dé de moins" ${pick.q > m ? '' : 'disabled'}>−</button>${shape(pick, p.colour)}<button type="button" data-t="more" aria-label="Un dé de plus" ${pick.q < R.total(s) ? '' : 'disabled'}>+</button>` : '<span>Touchez un dé, puis choisissez combien.</span>'}</div>
@@ -84,7 +84,7 @@ function verdict() {
   return `${first}${r.loser === null ? '' : ` ${n} perd ${gone ? 'son dernier dé et quitte la partie' : 'un dé'}.`}${one ? ` Il lui en reste un seul : à la prochaine manche, l’étoile n’est plus un joker.` : ''}`;
 }
 // The dice of the person holding the iPad.
-const SLOT = 86, STEP = 97, FIRST = 150;
+const SLOT = 86, STEP = 96, FIRST = 142;
 const traySpots = n => Array.from({ length: n }, (_, i) => FIRST + (TRAY[0] - FIRST) / 2 + (i - (n - 1) / 2) * STEP);
 function tray(who) {
   const p = s.players[who], mine = human() && who === s.turn, faces = open_() && !(hands() && s.phase === 'bid' && !mine), info = `<div class="info"><span class="name">${esc(p.name)}</span>${left(p, who)}</div>`;
@@ -209,7 +209,7 @@ function publish() {
   if (!table || !s) return; const views = {};
   s.players.forEach((p, who) => {
     if (!away(who)) return; const on = human() && who === s.turn && !busy && !joining, b = s.phase === 'over' ? null : s.bid, good = b ? p.dice.flatMap((d, i) => R.counts(s, d) ? [i] : []) : [];
-    views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, from: nameOf(b.by), have: good.length, ...count?.told && { all: s.result.count } }, ...on && { least: [1, 2, 3, 4, 5, 6].map(f => R.least(s, f)), most: R.total(s), exact: s.options.exact, ...s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true } }, ...s.last ? { last: true } : s.round === 1 && { first: true } };
+    views[slot(who)] = { n: s.n, name: p.name, colour: p.colour, dice: p.dice, shown: p.shown, roll: rolls(p), on, say: told(who), good, ...b && alive(p) && { bid: { q: b.q, f: b.f }, by: s.players[b.by].colour, from: nameOf(b.by), have: good.length, ...count?.told && { all: s.result.count } }, ...on && { least: [1, 2, 3, 4, 5, 6].map(f => R.least(s, f)), most: R.total(s), exact: s.options.exact, ...s.options.reroll && p.shown.filter(x => !x).length > 1 && { may: true } }, ...s.last && { last: true } };
   });
   table.tell(views); watch();
 }

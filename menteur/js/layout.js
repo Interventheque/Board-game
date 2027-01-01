@@ -1,7 +1,7 @@
 // Where everything goes on the iPad, without any display. The stage has a short side of SHORT, then app.js scales it as a whole.
 // x and y are always the middle of a thing, w and h its size before it is turned.
 import { SIDES, shifted } from '../../js/seats.js';
-export const SHORT = 820, LONG = 420, DEEP = 128, SMALL = .9, CONSOLE = 524, MINI = [272, 132], TRAY = [640, 138], TOOL = 52;
+export const SHORT = 820, LONG = 420, DEEP = 128, SMALL = .9, CONSOLE = 524, MINI = [272, 132], TRAY = [648, 138], TOOL = 52;
 export const stage = (w, h) => { const k = Math.min(w, h) / SHORT; return { k, W: w / k, H: h / k }; };
 const TURN = { bas: 0, gauche: 90, haut: 180, droite: -90 };
 // The seats around the iPad, clockwise. With five or six players, two sit along each long side: 1 then 2, clockwise.
