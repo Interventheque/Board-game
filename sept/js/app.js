@@ -1,4 +1,4 @@
-// L'écran de Sept : de 3 à 6 personnes ou robots autour d'une seule tablette. On touche le paquet pour tirer, sa rangée pour arrêter.
+// L'écran de Siete (le dossier, les adresses et les parties gardées portent encore le premier nom, sept) : de 3 à 6 personnes ou robots autour d'une seule tablette. On touche le paquet pour tirer, sa rangée pour arrêter.
 import { MAX, MIN, PARTIES, PRIME, actifs, arreter, attente, cibles, donner, gagnant, mancheSuivante, nouvelle, points, tirer, valable } from './regles.js';
 import { cible, continuer } from './robot.js';
 import { bords, dansRangee, places } from './places.js';
@@ -193,7 +193,7 @@ function robotsDe(n) { const pris = new Set(voeu.noms.slice(0, n).filter((t, i) 
 function debut() {
   const reprise = !fausse && s.phase !== 'fin', n = voeu.n, b = bords(n, innerWidth >= innerHeight), rb = robotsDe(n);
   const cote = i => { const deux = b.filter(x => x === b[i]).length === 2, second = b.indexOf(b[i]) !== i; return COTES[b[i]] + (!deux ? '' : b[i] === 'bas' ? second ? ', à gauche' : ', à droite' : b[i] === 'haut' ? second ? ', à droite' : ', à gauche' : (b[i] === 'gauche') !== second ? ', en bas' : ', en haut'); };
-  ouvrir(`<h2>Sept</h2><div class="stack">${reprise ? '<button class="go" data-do="reprendre">Reprendre la partie</button>' : ''}
+  ouvrir(`<h2>Siete</h2><div class="stack">${reprise ? '<button class="go" data-do="reprendre">Reprendre la partie</button>' : ''}
     <h3>Autour de la tablette</h3>${seg('n', Array.from({ length: MAX - MIN + 1 }, (_, i) => [i + MIN, i + MIN]))}
     <div class="sieges">${Array.from({ length: n }, (_, i) => `<div class="siege"><small>${cote(i)}</small>${voeu.robots[i] ? `<span>${rb[i]}</span>` : `<input data-qui="${i}" autocomplete="off" maxlength="10" placeholder="Joueur ${i + 1}" aria-label="Nom, ${cote(i)}" value="${esc(voeu.noms[i] ?? '')}">`}<div class="seg" role="group" aria-label="${cote(i)}">${[[0, 'Personne'], [1, 'Robot']].map(([v, t]) => `<button data-do="siege" data-i="${i}" data-v="${v}" aria-pressed="${!!voeu.robots[i] === !!v}">${t}</button>`).join('')}</div></div>`).join('')}</div>
     <h3>Partie</h3>${seg('but', PARTIES.map((p, i) => [p, `${i ? 'Rapide' : 'Normale'} : ${p} points`]))}
