@@ -20,7 +20,7 @@ test('le réseau : 35 villes reliées, des voies de 1 à 6, des trajets au plus 
 });
 test('au départ : 110 cartes, 4 trajets chacun, et la partie attend tout le monde', () => {
   for (const nb of [2, 3, 4]) {
-    const r = hasard(nb); let s = G.nouvelle(nb, r); assert.equal(cartes(s), 110); assert.equal(s.trajets.length, 36 - 4 * nb); assert.equal(s.J[0].w, nb === 4 ? 34 : 40);
+    const r = hasard(nb); let s = G.nouvelle(nb, r); assert.equal(cartes(s), 110); assert.equal(s.trajets.length, 36 - 4 * nb); assert.equal(s.J[0].w, 32);
     assert.deepEqual(s.J.map((_, j) => G.total(s.J[(s.premier + j) % nb].m)), G.MAIN.slice(0, nb));
     refuse(() => G.jouer(s, s.tour, { type: 'piger', k: -1 }, r), 'attendre'); refuse(() => G.jouer(s, 0, { type: 'garder', trajets: [s.J[0].offre[0]] }, r), 'tropPeu');
     refuse(() => G.jouer(s, 0, { type: 'garder', trajets: s.J[1].offre }, r), 'tropPeu');   // les trajets d'un autre ne comptent pas
@@ -51,7 +51,7 @@ test('construire : la bonne couleur, des locomotives, et les cartes vont à la d
   let [s, r] = debut(); const j = s.tour, i = G.LIAISONS.findIndex(l => l.n === 4 && l.c.length === 1 && l.c[0] >= 0), c = G.LIAISONS[i].c[0]; s.J[j].m.fill(0); s.J[j].m[c] = 3; s.J[j].m[(c + 1) % 8] = 4; s.J[j].m[G.LOCO] = 1;
   refuse(() => G.jouer(s, j, { type: 'construire', i, k: 0, q: c, l: 0 }, r), 'pasCartes'); refuse(() => G.jouer(s, j, { type: 'construire', i, k: 0, q: (c + 1) % 8, l: 0 }, r), 'pasCartes');
   const d = s.defausse.length, a = G.jouer(s, j, { type: 'construire', i, k: 0, q: c, l: 1 }, r).s;
-  assert.equal(a.J[j].w, 36); assert.equal(a.J[j].pts, 7); assert.equal(a.voie[i][0], j); assert.equal(a.defausse.length, d + 4); assert.equal(G.total(a.J[j].m), 4);
+  assert.equal(a.J[j].w, 28); assert.equal(a.J[j].pts, 7); assert.equal(a.voie[i][0], j); assert.equal(a.defausse.length, d + 4); assert.equal(G.total(a.J[j].m), 4);
   a.J[a.tour].m.fill(5); refuse(() => G.jouer(a, a.tour, { type: 'construire', i, k: 0, q: c, l: 0 }, r), 'voiePrise');
 });
 test('une voie grise se paie avec une seule couleur, et tout en locomotives si on veut', () => {
@@ -107,7 +107,7 @@ test('chaque place ne voit que sa main et ses trajets, et l’iPad aucune', () =
 });
 test('des parties complètes entre robots, à 2, 3 et 4, à tous les niveaux', () => {
   for (const nb of [2, 3, 4]) for (const niveau of ['facile', 'moyen', 'difficile']) for (let g = 0; g < 6; g++) {
-    const r = hasard(g * 31 + nb); let s = G.nouvelle(nb, r), n = 0;
+    const r = hasard(g * 31 + nb); let s = G.nouvelle(nb, r, [24, 32, 40][g % 3]), n = 0;
     while (s.phase !== 'fin') { assert.ok(++n < 1500); const j = s.phase === 'choix' ? s.J.findIndex(x => x.offre.length) : s.tour; s = G.jouer(s, j, decider(G.vue(s, j), j, niveau, r), r).s; assert.equal(cartes(s), 110); }
     assert.ok(s.J.some(J => J.w <= 2)); assert.equal(s.score.ordre.length, nb); s.J.forEach(J => assert.ok(J.w >= 0 && J.m.every(x => x >= 0)));
   }

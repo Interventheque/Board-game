@@ -3,8 +3,9 @@
 // Chaque fichier a son empreinte : une copie contient donc une seule version du jeu, au complet, ou elle n'entre pas en service.
 /* liste */
 const FICHIERS = {
+ "../js/music.js": "1a5368a91a6e77a4",
  "../js/qr.js": "6e10fa8451a5ce80",
- "css/trains.css": "7620f68fbd236149",
+ "css/trains.css": "73bc7f03760d2476",
  "fonts/alegreya-sans-500.woff2": "dedb7e4dce28b07c",
  "fonts/alegreya-sans-700.woff2": "1a2f3006ecc70434",
  "fonts/alegreya-sans-800.woff2": "0edde0f55307d85e",
@@ -21,9 +22,10 @@ const FICHIERS = {
  "img/carte-rose.webp": "9935a11e6f8eeb3a",
  "img/carte-turquoise.webp": "3ead15dab0dcaf7e",
  "img/carte-vert.webp": "f7a4dd8d0200d6fc",
- "img/fond.webp": "ea72f12b8644142d",
+ "img/fond.webp": "876b90969b8668b9",
  "img/icone.png": "fa497a2470448b28",
- "img/mini.webp": "ec307163fb54bd97",
+ "img/locos.webp": "2360ccc2e4af7419",
+ "img/mini.webp": "2ce47933799338b9",
  "img/trains-0-0.webp": "5bdf4ee3c6ceacfc",
  "img/trains-0-1.webp": "31747490833b9902",
  "img/trains-0-2.webp": "7b0fa29ed68c533f",
@@ -49,27 +51,34 @@ const FICHIERS = {
  "img/wagon-rose.webp": "39eeef27b34c8f6e",
  "img/wagon-turquoise.webp": "9a923710fa2519cd",
  "img/wagon-vert.webp": "cc8757f1900c6684",
- "./": "76b40bb7551ce272",
- "js/aide.js": "a010468641438aed",
- "js/app.js": "f9d30ab876bd799b",
+ "./": "fa6e717abe5c232b",
+ "js/aide.js": "5777d93b1ab59c6d",
+ "js/anciens.js": "a72c19b37c59883d",
+ "js/app.js": "679cb3ff446feb89",
+ "js/billets.js": "987ab2f3e8f0b7bc",
  "js/dessins.js": "855f88684948470e",
+ "js/guide.js": "8b18c01af4d28498",
  "js/horsligne.js": "54a12cc713bc5f84",
- "js/liaison.js": "f320a5a3a005732e",
- "js/local.js": "78d0bea3b5a507ed",
- "js/plateau.js": "3d1c6a4c48338272",
- "js/regles.js": "79635f7e9a8725c1",
- "js/reseau.js": "ed6ebb52efb5af02",
+ "js/inclinaison.js": "53e39cabcb87de38",
+ "js/liaison.js": "71932a95d725708e",
+ "js/local.js": "a1ed57862132e983",
+ "js/nouvelles.js": "4bb38903d8276772",
+ "js/parcours.js": "5795614323f4f307",
+ "js/plateau.js": "0f4ef35db739c48c",
+ "js/regles.js": "218145ffb421da26",
+ "js/reseau.js": "f088be0554664de0",
  "js/robots.js": "36ef9506392d0e44",
- "js/salle.js": "ab7fe0da7dbf742e",
- "js/solo.js": "065c3c4d07681978",
- "js/sons.js": "36785294709370af",
- "js/table.js": "7a2986b14aa6237a",
- "js/telephone.js": "7d673eef9e085e0b",
- "js/trace.js": "3ec6d347a723d2d9",
- "js/wagons.js": "3de5cd70e1389390",
+ "js/salle.js": "9dad50dc279c29ce",
+ "js/solo.js": "ec734c77b8ac92fb",
+ "js/sons.js": "37a958bc54e7d7d7",
+ "js/table.js": "121dfffbcc1970ea",
+ "js/teinte.js": "008585ae8bf6e5e5",
+ "js/telephone.js": "f5803987576a8f60",
+ "js/trace.js": "430e383b53c05c9c",
+ "js/wagons.js": "dfa98fd9c088c406",
  "manifest.json": "69569abd27eef100"
 };
-const VERSION = '6827c1f2574b04e3';
+const VERSION = 'cd1040fb87cfa1fe';
 /* fin */
 const NOM = 'trains-' + VERSION, RACINE = new URL('./', self.location.href), ICI = RACINE.href, adresse = f => new URL(f, RACINE).href, CONNUS = new Set(Object.keys(FICHIERS).map(adresse));
 const empreinte = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -94,7 +103,6 @@ self.addEventListener('message', e => {
   if (e.data?.t === 'verifier') e.waitUntil(copier().then(() => dire({ t: 'pret', version: VERSION }), () => dire({ t: 'manque' })));
 });
 self.addEventListener('fetch', e => {
-  e.respondWith((async () => { const coupe = await caches.has('essai-coupe'), u = new URL(e.request.url), page = e.request.mode === 'navigate' && u.pathname === RACINE.pathname, r = await (await caches.open(NOM)).match(page ? ICI : u.origin + u.pathname); if (coupe) dire({ t: 'essai', u: u.pathname, r: !!r }); return r ?? (coupe ? Response.error() : fetch(e.request)); })()); return;   // ESSAI
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== RACINE.origin) return;
   const page = e.request.mode === 'navigate' && [ICI, ICI + 'index.html'].includes(u.origin + u.pathname), cle = page ? ICI : u.origin + u.pathname;
   if (!page && (e.request.mode === 'navigate' || !CONNUS.has(cle))) return;   // le serveur de jeu et le reste du site passent tout droit

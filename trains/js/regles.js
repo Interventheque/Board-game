@@ -5,8 +5,11 @@ import { RESEAU } from './reseau.js';
 
 export const POINTS = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 };
 export const COULEURS = RESEAU.couleurs, LOCO = 8, GRIS = -1;
-export const BONUS = 10, WAGONS = { 2: 40, 3: 40, 4: 34 }, MAIN = [4, 5, 5, 6];   // le premier joueur reçoit une carte de moins
+export const BONUS = 10, MAIN = [4, 5, 5, 6];   // le premier joueur reçoit une carte de moins
 export const DEPART = 4, GARDER = 2, OFFRE = 3;
+// La durée d'une partie, c'est le nombre de wagons de chacun au départ. minutes : à 2, 3 et 4 sur la table, à 25 secondes
+// par tour; solo : les robots jouent en quelques secondes. Le nombre de tours vient de tools/trains-tournoi.mjs.
+export const DUREES = { courte: { w: 24, minutes: { 2: 20, 3: 25, 4: 30 }, solo: { 2: 10, 3: 15, 4: 15 } }, normale: { w: 32, minutes: { 2: 25, 3: 35, 4: 45 }, solo: { 2: 15, 3: 15, 4: 20 } }, longue: { w: 40, minutes: { 2: 30, 3: 45, 4: 55 }, solo: { 2: 20, 3: 20, 4: 25 } } };
 export class Interdit extends Error { constructor(code) { super(code); this.code = code; } }
 const non = code => { throw new Interdit(code); };
 
@@ -24,7 +27,7 @@ export const total = m => m.reduce((a, b) => a + b, 0);
 
 // phase : 'choix' (chacun garde ses premiers trajets), 'jeu', puis 'fin'.
 // pige : combien de cartes le joueur dont c'est le tour a déjà prises. fin : tours qui restent, ou -1.
-export function nouvelle(nb, r) {
+export function nouvelle(nb, r, wagons = DUREES.normale.w) {
   const pioche = [];
   for (let c = 0; c < 8; c++) for (let k = 0; k < 12; k++) pioche.push(c);
   for (let k = 0; k < 14; k++) pioche.push(LOCO);
@@ -34,7 +37,7 @@ export function nouvelle(nb, r) {
   for (let j = 0; j < nb; j++) {
     const m = Array(9).fill(0), rang = (j - s.premier + nb) % nb;
     for (let k = 0; k < MAIN[rang]; k++) m[pioche.pop()]++;
-    s.J.push({ m, w: WAGONS[nb], pts: 0, voies: [], t: [], offre: s.trajets.splice(0, DEPART) });
+    s.J.push({ m, w: wagons, pts: 0, voies: [], t: [], offre: s.trajets.splice(0, DEPART) });
   }
   remplir(s, r, []);
   return s;
@@ -114,7 +117,7 @@ export function jouer(avant, j, a, r) {
     const u = l.n - a.l; if (u) J.m[a.q] -= u; J.m[LOCO] -= a.l;
     for (let x = 0; x < u; x++) s.defausse.push(a.q); for (let x = 0; x < a.l; x++) s.defausse.push(LOCO);
     s.voie[a.i][a.k] = j; J.w -= l.n; J.pts += POINTS[l.n]; J.voies.push(a.i);
-    ev.push({ t: 'voie', j, i: a.i, k: a.k, n: l.n, pts: POINTS[l.n] });
+    ev.push({ t: 'voie', j, i: a.i, k: a.k, n: l.n, pts: POINTS[l.n], q: a.q, l: a.l });   // q et l : les cartes payées, que toute la table voit
     remplir(s, r, ev); suivant(s, ev);
     return { s, ev };
   }

@@ -2,16 +2,19 @@
 import * as G from './regles.js';
 import * as P from './plateau.js';
 import { Table } from './table.js';
-import { Telephone, quelles } from './telephone.js';
+import { Telephone } from './telephone.js';
+import { resumer } from './nouvelles.js';
+import * as R from './parcours.js';
 import { badge, petiteIcone, echappe } from './dessins.js';
 import { MESSAGES, ouverte } from './aide.js';
 import { jouerSon } from './sons.js';
+import { teindre } from './teinte.js';
 
 const pareil = new WeakMap(), mettre = (e, html) => { if (pareil.get(e) === html) return false; pareil.set(e, html); e.innerHTML = html; return true; };   // ne touche à l'écran que s'il change
 
 export class Solo extends Table {
   constructor(racine, quitter) {
-    super(racine, quitter); racine.classList.add('solo'); this.enLigne = true; this.fixe = 0; this.derniers = [];
+    super(racine, quitter); racine.classList.add('solo'); teindre('#26241f', '#171613'); this.enLigne = true; this.fixe = 0; this.recents = [];
     const p = document.createElement('div'); racine.append(p); this.panneau = new Panneau(p, this);
   }
   get solo() { return true; }
@@ -25,32 +28,26 @@ export class Solo extends Table {
   recevoir(m) {
     if (m.t === 'touche') return this.panneau.touche(m);
     if (m.t === 'refus') return this.dire(MESSAGES[m.code] ?? 'Ce coup n’est pas possible.');
-    if (m.t === 'etat') { this.panneau.raz(); this.panneau.vu = null; this.derniers = []; m.cotes = m.seats.map(() => 0); }
+    if (m.t === 'etat') { this.panneau.raz(); this.panneau.vu = null; this.panneau.pigees = []; this.recents = m.recents ?? []; m.cotes = m.seats.map(() => 0); }
     super.recevoir(m);
   }
   async derouler() { await super.derouler(); if (!this.occupe && this.v && !this.mort) this.dessus(); }
-  async montrer(e) { this.raconter(e); await super.montrer(e); }
-  // La dernière action de chaque robot reste écrite sous son nom.
-  raconter(e) {
-    for (const x of e.ev) {
-      if (x.t === 'pige') { const c = x.k < 0 ? 'au hasard' : quelles(x.c, 1).replace(/^1 (carte )?/, ''); this.derniers[x.j] = this.v.pige ? `${this.derniers[x.j]} et ${c}` : `Prend : ${c}`; }
-      if (x.t === 'voie') this.derniers[x.j] = `${G.NOM[G.LIAISONS[x.i].a]} – ${G.NOM[G.LIAISONS[x.i].b]}, +${x.pts}`;
-      if (x.t === 'garde' && this.v.phase === 'jeu') this.derniers[x.j] = `Garde ${x.n} trajet${x.n > 1 ? 's' : ''}`;
-    }
-  }
+  async montrer(e) { this.recents = e.recents ?? []; for (const x of e.ev) if (!x.j && ['pige', 'voie', 'garde'].includes(x.t)) this.panneau.pigees = x.t !== 'pige' ? [] : [...this.v.pige ? this.panneau.pigees : [], { c: x.c, vue: true }]; await super.montrer(e); }
   cible(j, nom) {
     const e = this.racine.querySelector(j ? `[data-robot="${j}"]` : nom === 'dos-trajet' ? '.milieu' : `.tas[data-c="${nom}"]`) ?? this.racine.querySelector('.bande'), r = e.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: 0 };
   }
   dessus() {
     const v = this.v, p = this.panneau, L = p ? p.montrees() : [], l = this.choix && G.LIAISONS[this.choix[0]], cote = this.racine.classList.contains('haut') ? 'en bas' : 'à droite';
-    this.haut.innerHTML = P.lignes(this.g, L) + P.gares(this.g, 0, l ? [l.a, l.b] : L.filter(x => x.plein).flatMap(x => [x.a, x.b])) + P.interfaceTable(v, [], this.g, { solo: true, cotes: [], quart: 0, choix: this.choix, carte: this.carte, bulle: l && [P.motVoie(this.choix[0]), `À confirmer ${cote}`], avis: this.avis, mot: this.mot || (this.carte !== null && v.tour === 0 ? 'Touche-la encore pour la prendre' : '') });
-    p?.dessiner();
+    if (this.trajet) L.push(this.trajet);
+    this.haut.innerHTML = P.lignes(this.g, L) + P.gares(this.g, 0, l ? [l.a, l.b] : L.filter(x => x.plein).flatMap(x => [x.a, x.b])) + P.interfaceTable(v, [], this.g, { solo: true, cotes: [], quart: 0, choix: this.choix, carte: this.carte, bulle: l && [P.motVoie(this.choix[0]), `À confirmer ${cote}`], avis: this.avis || this.note, avisHaut: !this.avis, mot: this.mot || (this.carte !== null && v.tour === 0 ? 'Touchez-la encore pour la prendre' : '') });
+    this.placer(); p?.dessiner();
   }
   toucher(x, y) {
     const v = this.v, dans = (r, m = 5) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m; if (!v || ouverte()) return;
     if (this.occupe || this.file.length) { this.presse = true; return; }
-    if (v.phase === 'choix') return this.dire('Choisis d’abord tes trajets'); if (v.phase === 'fin') return this.resultat();
+    if (v.phase === 'choix') return this.dire('Choisissez d’abord vos trajets'); if (v.phase === 'fin') return this.resultat();
+    const l = R.touchee(this.g, this.pos, x, y); if (l >= 0) { const J = v.J[l]; return this.dire(`${l ? this.places[l].nom : 'Vous'} : ${J.pts} point${J.pts > 1 ? 's' : ''}, ${J.w} wagon${J.w > 1 ? 's' : ''}`); }
     this.agir(x, y, v, P.disposition(this.g, false), dans);
   }
   resultat() { super.resultat(); this.liaison.dire({ t: 'vu' }); this.dessus(); }
@@ -85,12 +82,13 @@ class Panneau extends Telephone {
   compteurs() { return ''; }
   main() { return ''; }
   dessiner() {
-    const s = this.solo, v = this.v; if (!v || !this.e_bande) return; const J = this.j, mien = this.aMoi || v.phase === 'choix';
+    const s = this.solo, v = this.v, faits = Object.fromEntries(resumer(s.recents).map(x => [x.j, x.texte])); if (!v || !this.e_bande) return; const J = this.j, mien = this.aMoi || v.phase === 'choix';
     document.body.dataset.joueur = 0; document.body.classList.toggle('tour', mien);
     mettre(this.e_header, `<b>${v.fin > 0 ? 'Dernier tour' : 'Solo'}</b><button data-a="menu" aria-label="Menu">${petiteIcone('menu')}</button>`);
-    mettre(this.e_robots, v.J.map((x, j) => j ? `<li data-robot="${j}" class="${v.phase === 'jeu' && v.tour === j ? 'actif' : ''}">${badge(j, 38)}<div><p><b>${echappe(this.places[j].nom)}</b><em>${x.pts}</em></p><p class="chiffres">${[['wagon', x.w], ['cartes', x.nm], ['trajet', x.nt]].map(([n, z]) => `<span>${petiteIcone(n, 15)}${z}</span>`).join('')}<small>${this.places[j].niveau}</small></p></div><p class="fait">${echappe(s.derniers[j] ?? '')}</p></li>` : '').join(''));
+    const longue = j => s.longue?.[j] ? `<p class="longue">Plus longue ligne : ${s.longue[j]}</p>` : '';
+    mettre(this.e_robots, v.J.map((x, j) => j ? `<li data-robot="${j}" class="${v.phase === 'jeu' && v.tour === j ? 'actif' : ''}">${badge(j, 38)}<div><p><b>${echappe(this.places[j].nom)}</b><em>${x.pts}</em></p><p class="chiffres">${[['wagon', x.w], ['cartes', x.nm], ['trajet', x.nt]].map(([n, z]) => `<span>${petiteIcone(n, 15)}${z}</span>`).join('')}<small>${this.places[j].niveau}</small></p></div>${longue(j)}<p class="fait">${faits[j] ? faits[j].replace(/^./, c => c.toUpperCase()) + '.' : ''}</p></li>` : '').join(''));
     const c = this.voie ? G.LIAISONS[this.voie.i].c[this.voie.k] : this.carte >= 0 && this.carte !== null ? v.table[this.carte] : -1;
-    mettre(this.e_bande, `<div class="moi">${badge(0, 46)}<p><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</p><p><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</p></div>${super.main(c)}`);
+    mettre(this.e_bande, `<div class="moi">${badge(0, 46)}<p><b>${J.pts}</b> point${J.pts > 1 ? 's' : ''}</p><p><b>${J.w}</b> wagon${J.w > 1 ? 's' : ''}</p>${longue(0)}</div>${super.main(c)}`);
     // Pendant que mon coup se joue sur la carte, le panneau attend sans bouger.
     const fige = this.occupe && mien; this.e_milieu.parentNode.classList.toggle('fige', fige); if (fige) return;
     const [milieu, pied] = this.contenu(); mettre(this.e_milieu, milieu); this.e_pied.hidden = !pied; mettre(this.e_pied, pied);
@@ -100,10 +98,11 @@ class Panneau extends Telephone {
     const v = this.v, J = this.j;
     if (v.phase === 'fin' || J.offre.length && (v.phase === 'choix' || this.aMoi) || this.aMoi && (this.voie || this.trajets || this.carte !== null)) return super.contenu();
     if (v.phase === 'choix') return [`<h1>C’est noté</h1>${this.mesTrajets()}`, ''];
-    const aide = v.coups < v.nb * 2 ? '<p class="note">Touche un trajet pour le voir sur la carte.</p>' : '';
-    if (!this.aMoi) return [`<h1>C’est à ${echappe(this.places[v.tour].nom)}</h1><p class="sous">${v.coups < v.nb ? 'Touche la carte pour aller plus vite.' : '&nbsp;'}</p>${this.mesTrajets()}${aide}`, ''];
+    const aide = v.coups < v.nb * 2 ? '<p class="note">Touchez un trajet pour le voir sur la carte.</p>' : '';
+    if (!this.aMoi) return [`<h1>C’est à ${echappe(this.places[v.tour].nom)}</h1><p class="sous">${v.coups < v.nb ? 'Touchez la carte pour aller plus vite.' : '&nbsp;'}</p>${this.pigees.length ? this.prises() : ''}${this.mesTrajets()}${aide}`, ''];
     const passer = this.peutPasser();
-    return [`<h1>${v.pige ? 'Encore une carte' : 'À toi de jouer'}</h1><p class="sous">${v.pige ? 'Touche une des cartes en haut.' : 'Touche une carte à prendre ou une voie à construire.'}</p>${v.fin > 0 ? '<p class="note">C’est ton dernier tour.</p>' : ''}${this.mesTrajets()}${aide}`,
+    const prise = v.pige && this.pigees.length ? this.prises() : '';
+    return [`<h1>${v.pige ? 'Prenez votre deuxième carte' : 'À vous de jouer'}</h1>${prise}<p class="sous">${v.pige ? 'Touchez une des cartes en haut.' : 'Touchez une carte à prendre ou une voie à construire.'}</p>${v.fin > 0 ? '<p class="note">C’est votre dernier tour.</p>' : ''}${this.mesTrajets()}${aide}`,
       passer ? '<button class="or" data-a="passer">Passer mon tour</button>' : v.pige ? '' : `<button data-a="offre" ${v.trajets ? '' : 'disabled'}>Nouveaux trajets<small>${v.trajets ? '3 au choix' : 'il n’y en a plus'}</small></button>`];
   }
 }

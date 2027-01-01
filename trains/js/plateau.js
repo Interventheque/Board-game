@@ -3,9 +3,12 @@
 import { RESEAU } from './reseau.js';
 import { TRACE } from './trace.js';
 import { LIAISONS, VILLES, COULEURS, POINTS, LOCO } from './regles.js';
-import { COUL, JOUEUR, SUR, FOND, OR, symbole, marque, icone, echappe } from './dessins.js';
+import { billet } from './billets.js';
+import { etiquette, bande } from './parcours.js';
+import { COUL, JOUEUR, FOND, OR, symbole, icone, echappe } from './dessins.js';
 
-const V = VILLES.map(k => RESEAU.villes[k]), GRANDES = new Set(['VAN', 'CAL', 'EDM', 'WIN', 'TOR', 'MTL', 'QUE', 'OTT', 'HAL', 'NYC', 'CHG', 'BOS', 'SEA']), DEG = Math.PI / 180;
+const V = VILLES.map(k => RESEAU.villes[k]), GRANDES = new Set(['VAN', 'CAL', 'EDM', 'WIN', 'TOR', 'MTL', 'QUE', 'OTT', 'HAL', 'NYC', 'CHG', 'BOS', 'SEA']), DEG = Math.PI / 180, COTES = 705;   // COTES : la hauteur des billets de gauche et de droite, sur la carte
+export const LOCOS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 75, 85, 90, 95, 105, 110, 115, 120, 125, 135, 140, 145, 150, 155, 160, 165, 170, 175, 185, 190, 195, 205, 220, 225, 230, 240, 245, 250, 255, 265, 285, 290, 300, 305, 310, 315, 320, 325, 330, 335, 340, 345];   // les angles des images de locomotive
 export const nomCarte = c => c === LOCO ? 'locomotive' : COULEURS[c];
 // La carte est dessinée sur 1366 x 1024 points. k : sa taille sur cet écran; X0 : ce qui dépasse à gauche.
 export function geometrie(W, H) {
@@ -17,6 +20,10 @@ export const versCarte = (g, x, y) => [x / g.k + g.X0, y / g.k + g.Y0];
 const carte = (g, dedans) => `<g transform="scale(${g.k}) translate(${-g.X0} ${-g.Y0})">${dedans}</g>`;
 const texte = (x, y, t, s, f = '#fff', w = 800, a = 'middle', plus = '') => `<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" fill="${f}" text-anchor="${a}" ${plus}>${echappe(t)}</text>`;
 export const DEFS = `<defs><linearGradient id="pan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d5f5b"/><stop offset="1" stop-color="#0e3634"/></linearGradient>${FOND.map(([a, b], j) => `<linearGradient id="pj${j}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}</defs>`;
+
+// Les endroits sans ville ni voie, où les cartes payées peuvent tomber.
+export const LIBRES = [[735, 250], [430, 930], [1140, 915], [1085, 190], [560, 175]];
+export const ville = (g, c) => versEcran(g, V[c].x, V[c].y);
 
 // ---------- les voies
 export const caseDe = i => TRACE.sl[i];
@@ -52,6 +59,14 @@ export function lignes(g, liste) {
   return carte(g, liste.map(({ a, b, plein }) => { const d = `M${V[a].x} ${V[a].y}L${V[b].x} ${V[b].y}`, o = plein ? 1 : .55; return `<g opacity="${o}">${trait(d, '#fff7e3', plein ? 12 : 9, 'stroke-linecap="round" stroke-opacity=".9"')}${trait(d, '#7a2030', plein ? 7 : 5, 'stroke-linecap="round" stroke-dasharray="1 15"')}</g>`; }).join('')
     + liste.map(({ a, b, p, plein }) => `<g transform="translate(${(V[a].x + V[b].x) / 2} ${(V[a].y + V[b].y) / 2})"><circle r="19" fill="${plein ? '#7a2030' : '#fffaf0'}" stroke="${plein ? '#fff7e3' : '#7a2030'}" stroke-width="3"/>${texte(0, 7.5, p, 22, plein ? '#fff' : '#7a2030', 900)}</g>`).join(''));
 }
+// Le barème, dans un coin vide de la carte : combien de points pour une voie de 1 à 6 wagons.
+export function bareme(g) {
+  const w = 34, x0 = 252 - 3 * w, y0 = 914; let s = `<g opacity=".92"><rect x="${x0 - 8}" y="${y0 - 6}" width="${6 * w + 16}" height="62" rx="9" fill="#fbf3df" fill-opacity=".8" stroke="#a78449" stroke-width="1.3"/>`;
+  for (let n = 1; n < 7; n++) s += `<g transform="translate(${x0 + (n - .5) * w} ${y0})">${n > 1 ? `<path d="M${-w / 2} 2V48" stroke="#a78449" stroke-opacity=".5"/>` : ''}${texte(-6, 17, n, 16, '#6a3a16')}${icone('wagon', 6.5, 11, 13, '#6a3a16')}${texte(0, 39, '+' + POINTS[n], 20, '#7a2030', 900)}${texte(0, 51, n > 1 ? 'points' : 'point', 9.5, '#8a6a48', 700)}</g>`;
+  return carte(g, s + '</g>');
+}
+// Une ligne de voies qui s'illumine, sous les trains : [[liaison, côté], ...].
+export const eclairer = (g, L) => carte(g, L.map(([i, k]) => trait(ligne(i, k, 9), '#ffd447', 34, 'stroke-opacity=".55" stroke-linecap="round"') + trait(ligne(i, k, 7), '#fff3b8', 24, 'stroke-linecap="round"')).join(''));
 // La case la plus proche d'un point de la carte : [liaison, côté], ou null si c'est trop loin.
 export function voieProche(x, y, portee = 17) {
   let b = null;
@@ -65,23 +80,14 @@ export function voieProche(x, y, portee = 17) {
 // ---------- les cartes à piger et les panneaux
 // haut : quelqu'un est assis en haut, alors la rangée de cartes se tasse à gauche pour lui laisser le bord.
 export function disposition(g, haut) {
-  const grand = g.W > 1290 && g.H > 860, bas = g.H < 810, cw = bas ? 76 : haut ? (grand ? 88 : 76) : (grand ? 104 : 90), ch = Math.round(cw * .7), large = 7 * cw + 4 * 8 + 24 + 8, x0 = haut ? 31 : Math.round(g.W / 2 - large / 2), y = 26;
+  const grand = g.W > 1290 && g.H > 860, bas = g.H < 810, cw = bas ? 76 : haut ? (grand ? 88 : 76) : (grand ? 104 : 90), ch = Math.round(cw * .7), large = 7 * cw + 4 * 8 + 24 + 8, d = bande(g) + (grand ? 5 : 1), x0 = haut ? 44 + d : Math.round(g.W / 2 - large / 2), y = 26 + d;
   const cartes = [0, 1, 2, 3, 4].map(i => ({ x: x0 + i * (cw + 8), y, w: cw, h: ch })), paquet = { x: x0 + 5 * cw + 4 * 8 + 24, y, w: cw, h: ch }, trajets = { x: x0 + 6 * cw + 4 * 8 + 32, y, w: cw, h: ch };
-  const bx = g.W - 26 - 48, menu = { x: bx, y: 26, w: 48, h: 48 }, tourner = { x: bx - 126, y: 26, w: 118, h: 48 };
-  const pl = grand ? 306 : 262, yb = Math.min(g.H - pl / 2 - 24, 800 * g.k + 10);
-  return { cw, ch, large, x0, y, cartes, paquet, trajets, menu, tourner, pl, cotes: [{ x: g.W * .366, y: g.H - 45, r: 0 }, { x: 45, y: yb, r: 90 }, { x: (x0 + large + 11 + bx - 126) / 2, y: 45, r: 180 }, { x: g.W - 45, y: yb, r: -90 }] };
+  const bx = g.W - 26 - 48 - d, menu = { x: bx, y, w: 48, h: 48 }, tourner = { x: bx - 126, y, w: 118, h: 48 };
+  // Chaque joueur a ses affaires devant lui : même distance du bord, même hauteur à gauche et à droite, au milieu en bas.
+  const pl = grand ? 322 : 272, e = 13 + 37 * pl / 322 + bande(g), yb = (COTES - g.Y0) * g.k;
+  return { cw, ch, large, x0, y, cartes, paquet, trajets, menu, tourner, pl, cotes: [{ x: g.W / 2, y: g.H - e, r: 0 }, { x: e, y: yb, r: 90 }, { x: (x0 + large + 11 + bx - 126) / 2, y: e, r: 180 }, { x: g.W - e, y: yb, r: -90 }] };
 }
 const ombre = (x, y, w, h, r) => `<rect x="${x - 2}" y="${y + 2}" width="${w + 4}" height="${h + 4}" rx="${r + 2}" fill="#000" fill-opacity=".28"/>`;
-function plaque(j, p, v, place, actif, w, absent) {
-  const J = v.J[j], h = 54, t = SUR[j], z = w / 306;
-  let s = `<g transform="translate(${p.x} ${p.y}) rotate(${p.r})">`;
-  if (actif) s += `<rect x="${-w / 2 - 5}" y="${-h / 2 - 5}" width="${w + 10}" height="${h + 10}" rx="17" fill="#ffd447" fill-opacity=".9"/>`;
-  s += ombre(-w / 2, -h / 2, w, h, 12) + `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="12" fill="url(#pj${j})" stroke="${OR}" stroke-width="2"/>` + marque(j, -w / 2 + 25 * z, 0, 15);
-  s += texte(-w / 2 + 46 * z, place.relais || absent ? 0 : 7, place.nom, place.nom.length > 7 ? 15.5 * z : 20 * z, t, 800, 'start') + (place.relais || absent ? texte(-w / 2 + 46 * z, 16, place.relais ? 'robot' : 'absent', 13, t, 700, 'start') : '');
-  s += texte(-w / 2 + 138 * z, 9, J.pts, 27 * z, t, 900) + texte(-w / 2 + 160 * z, 8, 'pts', 13 * z, t, 700, 'start');
-  [['wagon', J.w], ['cartes', J.nm], ['trajet', J.nt]].forEach(([n, x], q) => { const a = -w / 2 + (197 + q * 40) * z; s += icone(n, a - 5, 0, 18 * z, t) + texte(a + 6 * z, 6, x, 17 * z, t, 800, 'start'); });
-  return s + '</g>';
-}
 // o : { cotes, quart, choix, carte (carte touchée, 0 à 4, -1 pour le paquet), bulle, avis, absents, img }
 export function interfaceTable(v, places, g, o) {
   const haut = o.cotes.includes(2), D = disposition(g, haut), img = o.img ?? 'img/', { cw, ch, x0, y, large } = D, tour = v.phase === 'jeu' ? v.tour : -1; let s = DEFS;
@@ -91,10 +97,10 @@ export function interfaceTable(v, places, g, o) {
   const pile = (r, nom, n, leve) => (n ? `<rect x="${r.x + 3}" y="${r.y + 3}" width="${cw}" height="${ch}" rx="6" fill="#0a2422"/><rect x="${r.x + 1.5}" y="${r.y + 1.5}" width="${cw}" height="${ch}" rx="6" fill="#d9cfb8"/>${une(r, nom, leve)}` : `<rect x="${r.x}" y="${r.y}" width="${cw}" height="${ch}" rx="7" fill="none" stroke="#fff" stroke-opacity=".3" stroke-dasharray="5 5"/>`) + `<g transform="translate(${r.x + cw - 15} ${r.y + ch - 13})"><rect x="-16" y="-11" width="32" height="22" rx="11" fill="#fffaf0" stroke="${OR}" stroke-width="1.5"/>${texte(0, 5.5, n, 16, '#2b1d16')}</g>`;
   s += pile(D.paquet, 'dos', v.pioche + (v.pioche ? 0 : v.defausse), o.carte === -1) + pile(D.trajets, 'dos-trajet', v.trajets, false);
   const bouton = (r, c) => ombre(r.x, r.y, r.w, r.h, 7) + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="7" fill="#0e3634" stroke="#c99a3c" stroke-width="1.5"/>${c}`;
-  if (!o.solo) s += bouton(D.menu, icone('menu', D.menu.x + 24, 50, 24, '#fbf1d9')) + bouton(D.tourner, icone('tourner', D.tourner.x + 22, 50, 24, '#fbf1d9') + texte(D.tourner.x + 42, 56, 'Tourner', 17, '#fbf1d9', 800, 'start'));
-  places.forEach((p, j) => { s += plaque(j, D.cotes[o.cotes[j]], v, p, j === tour, D.pl, o.absents?.[j]); });
+  if (!o.solo) s += bouton(D.menu, icone('menu', D.menu.x + 24, D.menu.y + 24, 24, '#fbf1d9')) + bouton(D.tourner, icone('tourner', D.tourner.x + 22, D.menu.y + 24, 24, '#fbf1d9') + texte(D.tourner.x + 42, D.menu.y + 30, 'Tourner', 17, '#fbf1d9', 800, 'start'));
+  places.forEach((p, j) => { if (j !== tour && j !== o.ouvert && v.phase === 'jeu') { const c = D.cotes[o.cotes[j]], q = D.pl / 322 * 26, a = c.r * DEG; s += etiquette(j, { x: c.x - q * Math.sin(a), y: c.y + q * Math.cos(a), r: c.r }, v.J[j], p.nom, p.relais ? 'robot' : o.absents?.[j] ? 'absent' : '', D.pl / 322, o.longue?.[j]); } else s += billet(j, D.cotes[o.cotes[j]], v, p, j === tour, D.pl / 322, o.absents?.[j], img, o.longue?.[j]); });
   // Un mot pour le joueur dont c'est le tour, devant lui.
-  if (o.mot && (tour >= 0 || o.solo)) { const p = o.solo ? { x: g.W / 2, y: g.H + 10, r: 0 } : D.cotes[o.cotes[tour]], w = 26 + o.mot.length * 8.1, e = 51, rad = p.r * DEG, x = p.x + e * Math.sin(rad), yy = p.y - e * Math.cos(rad); s += `<g transform="translate(${x} ${yy}) rotate(${p.r})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="14" fill="#fffaf0" stroke="${OR}" stroke-width="2"/>${texte(0, 5, o.mot, 16.5, '#2b1d16')}</g>`; }
+  if (o.mot && (tour >= 0 || o.solo)) { const p = o.solo ? { x: g.W / 2, y: g.H + 10, r: 0 } : D.cotes[o.cotes[tour]], w = 26 + o.mot.length * 8.1, e = 60, rad = p.r * DEG, x = p.x + e * Math.sin(rad), yy = p.y - e * Math.cos(rad); s += `<g transform="translate(${x} ${yy}) rotate(${p.r})"><rect x="${-w / 2}" y="-15" width="${w}" height="28" rx="14" fill="#fffaf0" stroke="${OR}" stroke-width="2"/>${texte(0, 5, o.mot, 16.5, '#2b1d16')}</g>`; }
   if (o.choix && o.bulle) {
     const [i, k] = o.choix, c = cases(i, k), m = c[c.length >> 1], [x, yy] = versEcran(g, m[0], m[1]), q = o.quart ?? 0, w = Math.max(188, 30 + Math.max(...o.bulle.map(t => t.length)) * 7.4), loin = 54;
     const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][q], demiX = q % 2 ? 30 : w / 2, demiY = q % 2 ? w / 2 : 30;
@@ -108,7 +114,6 @@ export function interfaceTable(v, places, g, o) {
     const T = o.avisHaut ? 20 : 26, w = 2.2 * T + o.avis.length * T * .43, m = T * 1.15;
     s += `<g transform="translate(${g.W * (o.avisHaut ? .62 : .5)} ${o.avisHaut ? y + ch + 36 : g.H * .46})">${ombre(-w / 2, -m, w, 2 * m, 14)}<rect x="${-w / 2}" y="${-m}" width="${w}" height="${2 * m}" rx="14" fill="url(#pan)" stroke="${OR}" stroke-width="3"/>${texte(0, T * .34, o.avis, T, '#fbf1d9', 800)}</g>`;
   }
-  const c = tour >= 0 ? JOUEUR[tour] : '#1d5f5b';
-  return s + `<rect x="5" y="5" width="${g.W - 10}" height="${g.H - 10}" fill="none" stroke="${c}" stroke-width="10"/><rect x="11" y="11" width="${g.W - 22}" height="${g.H - 22}" fill="none" stroke="${OR}" stroke-width="2.2"/>`;
+  return s;
 }
 export const motVoie = i => { const { n } = LIAISONS[i], p = POINTS[n]; return `${n} wagon${n > 1 ? 's' : ''}, ${p} point${p > 1 ? 's' : ''}`; };

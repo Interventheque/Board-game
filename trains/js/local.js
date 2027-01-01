@@ -8,9 +8,9 @@ const ranger = salle => { try { salle ? localStorage.setItem(CLE, JSON.stringify
 // La partie gardée, ou null. Une partie finie reste là jusqu'à ce qu'on ait vu son résultat.
 export function gardee() { try { const s = JSON.parse(localStorage.getItem(CLE)); return s?.jeu === 'trains' && s.version === 1 && s.etat?.J?.length > 1 && s.etat.J.length === s.places?.length ? s : null; } catch { return null; } }
 // niveaux : un par robot, de un à trois.
-export function preparer(niveaux) {
-  const salle = S.creer('SOLO', { places: ['joueur', ...niveaux.map(() => 'robot')], niveaux: ['moyen', ...niveaux] });
-  S.rejoindre(salle, 'Toi'); S.asseoir(salle); S.commencer(salle); ranger(salle); return salle;
+export function preparer(niveaux, duree) {
+  const salle = S.creer('SOLO', { places: ['joueur', ...niveaux.map(() => 'robot')], niveaux: ['moyen', ...niveaux], duree });
+  S.rejoindre(salle, 'Vous'); S.asseoir(salle); S.commencer(salle); ranger(salle); return salle;
 }
 export class Local {
   constructor(salle, recevoir) { Object.assign(this, { salle, recevoir, enLigne: true, finie: false, va: false }); }

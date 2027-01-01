@@ -7,6 +7,9 @@ const envoyer = (ws, m) => { try { ws.send(JSON.stringify(m)); } catch {} };
 const tous = (p, message, sauf) => { for (const x of p.players(sauf)) envoyer(x.ws, message(x.side)); };
 const montrer = (p, etapes) => { if (etapes.length) tous(p, side => ({ t: 'coups', steps: etapes.map(e => S.etapePour(e, side)) })); };
 
+// Un téléphone partagé rend une place : son joueur l'a reprise sur son propre téléphone.
+function lacher(x, side) { const a = x.ws.deserializeAttachment(); x.ws.serializeAttachment({ ...a, held: a.held.filter(k => k !== side) }); envoyer(x.ws, { t: 'lache', side }); }
+
 export function creer(p, code, options) { p.room = S.creer(code, options); p.save(); return { side: S.TABLE, token: p.room.table }; }
 export const info = p => ({ jeu: 'trains', code: p.room.code, table: true, seats: S.places(p.room) });
 export function rejoindre(p, nom) {
@@ -15,7 +18,7 @@ export function rejoindre(p, nom) {
 }
 export function reprendre(p, cle) {
   const place = S.reprendre(p.room, cle); if (!place) return { error: 'used' };
-  p.save(); for (const x of p.players()) if (x.side === place.side) x.ws.close(4001, 'repris'); else if (x.side === S.TABLE) envoyer(x.ws, { t: 'place', side: place.side, key: null });
+  p.save(); for (const x of p.players()) if (x.side === place.side && !x.held.length) x.ws.close(4001, 'repris'); else if (x.side === place.side || x.held.includes(place.side)) lacher(x, place.side); else if (x.side === S.TABLE) envoyer(x.ws, { t: 'place', side: place.side, key: null });
   return { code: p.room.code, ...place };
 }
 function commencer(p) {
@@ -26,7 +29,7 @@ export function presence(p, sauf) {
   const avant = JSON.stringify(p.room.parti), la = p.players(sauf);
   const absents = p.room.places.map((x, j) => {
     if (x.genre !== 'joueur' || !x.jeton) return false;
-    const vu = Math.max(0, ...la.filter(y => y.side === j).map(y => p.seen(y.ws)));
+    const vu = Math.max(0, ...la.filter(y => y.side === j || y.held.includes(j)).map(y => p.seen(y.ws)));
     p.room.parti[j] = vu > Date.now() - SILENCE ? null : p.room.parti[j] ?? Date.now();
     return p.room.parti[j] !== null;
   });
@@ -39,10 +42,13 @@ export function message(p, ws, m) {
   if (m.t === 'bonjour') {
     const side = S.placeDe(salle, m.token);
     if (side < 0) { envoyer(ws, { t: 'inconnu' }); return ws.close(4001, 'unknown'); }
-    ws.serializeAttachment({ side, at: Date.now() });
-    const place = salle.places[side]; let retour = false;
-    if (place?.relais === 'temp') { place.relais = null; retour = true; p.save(); }
-    if (!salle.etat && S.complete(salle) && salle.assis) commencer(p); else envoyer(ws, { ...S.instantane(salle, side), retour });
+    // Un téléphone peut tenir plusieurs places. Il en joue une à la fois, et ne reçoit que la main de celle-là.
+    const held = side !== S.TABLE && Array.isArray(m.avec) ? [...new Set(m.avec.slice(0, 3).map(t => S.placeDe(salle, t)).filter(k => k >= 0 && k !== S.TABLE && k !== side))] : [];
+    ws.serializeAttachment({ side, held, at: Date.now() });
+    if (!held.length && side !== S.TABLE) for (const x of p.players(ws)) if (x.held.length && (x.side === side || x.held.includes(side))) lacher(x, side);
+    let retour = false;
+    for (const k of [side, ...held]) if (salle.places[k]?.relais === 'temp') { salle.places[k].relais = null; retour = true; p.save(); }
+    if (!salle.etat && S.complete(salle) && salle.assis) commencer(p); else envoyer(ws, { ...S.instantane(salle, side), retour, held });
     return presence(p);
   }
   const side = ws.deserializeAttachment()?.side ?? -1; if (side < 0) return;
@@ -57,9 +63,10 @@ export function message(p, ws, m) {
     const j = surTable ? m.side : side, comment = surTable ? m.comment : m.comment === 'fin' ? 'fin' : null;
     if (essai(() => S.relayer(salle, j, comment, m.niveau))) presence(p); return;
   }
+  if (m.t === 'partage' && !surTable) { presence(p); const jeton = S.partager(salle, m.side); return envoyer(ws, jeton ? { t: 'partage', side: m.side, jeton } : { t: 'refus', code: 'encoreLa' }); }
   if (m.t === 'revanche') return S.finie(salle) ? commencer(p) : undefined;
   // Un endroit touché sur l'iPad va seulement au téléphone du joueur dont c'est le tour.
-  if (m.t === 'touche' && surTable) { const j = salle.etat?.tour; for (const x of p.players()) if (x.side === j) envoyer(x.ws, { t: 'touche', i: Number.isInteger(m.i) ? m.i : -1, k: Number.isInteger(m.k) ? m.k : 0, carte: Number.isInteger(m.carte) ? m.carte : null }); return; }
+  if (m.t === 'touche' && surTable) { const j = salle.etat?.tour; for (const x of p.players()) if (x.side === j || x.held.includes(j)) envoyer(x.ws, { t: 'touche', i: Number.isInteger(m.i) ? m.i : -1, k: Number.isInteger(m.k) ? m.k : 0, carte: Number.isInteger(m.carte) ? m.carte : null }); return; }
   // Le téléphone dit à l'iPad quelle voie ou quelle carte il regarde.
   if (m.t === 'vise' && !surTable) { if (salle.etat?.tour === side) for (const x of p.players()) if (x.side === S.TABLE) envoyer(x.ws, { t: 'vise', i: Number.isInteger(m.i) ? m.i : -1, k: Number.isInteger(m.k) ? m.k : 0, carte: Number.isInteger(m.carte) ? m.carte : null }); return; }
   if (m.t !== 'coup') return;

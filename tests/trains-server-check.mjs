@@ -18,7 +18,7 @@ class Appareil {
     if (m.t === 'etat') this.side = m.side;
     const d = m.t === 'coups' ? m.steps.at(-1) : m; if (!d.state) return;
     // Aucun message ne doit contenir la main ou les trajets d'une autre place.
-    for (const e of m.t === 'coups' ? m.steps : [m]) { e.state.J.forEach((J, j) => { assert.ok(j === this.side || !('m' in J) && !('offre' in J) && (e.state.phase === 'fin' || !('t' in J)), 'une main a fui'); }); assert.equal(typeof e.state.pioche, 'number'); for (const x of e.ev ?? []) if (x.t === 'pige' && x.k === -1) assert.equal(x.c === null, x.j !== this.side, 'une carte du paquet a fui'); }
+    for (const e of m.t === 'coups' ? m.steps : [m]) { e.state.J.forEach((J, j) => { assert.ok(j === this.side || !('m' in J) && !('offre' in J) && (e.state.phase === 'fin' || !('t' in J)), 'une main a fui'); }); assert.equal(typeof e.state.pioche, 'number'); for (const x of e.ev ?? []) if (x.t === 'pige' && x.k === -1) assert.equal(x.c === null, x.j !== this.side, 'une carte du paquet a fui'); else if (x.t === 'voie') assert.deepEqual(Object.keys(x).sort(), ['i', 'j', 'k', 'l', 'n', 'pts', 'q', 't'], 'seules les cartes payées se montrent'); }
     if (m.t === 'coups' && this.seq !== undefined) assert.equal(m.steps[0].seq, this.seq + 1, 'aucun coup ne manque');
     this.seq = d.seq; const s = this.etat = d.state; if (s.phase === 'fin') return this.ok();
     if (this.side === 9) return;
@@ -40,6 +40,23 @@ await Promise.all(tables.map(async (places, n) => {
   if (n === 2) { const attend = new Promise(ok => { const avant = table.recevoir.bind(table); table.recevoir = m => m.t === 'place' && m.key ? ok(m.key) : avant(m); }); table.dire({ t: 'place', side: 1 }); const r = await post(`/api/parties/${code}/place`, { key: await attend }); assert.equal(r.side, 1); assert.equal((await post(`/api/parties/${code}/place`, { key: 'x' })).status, 404); }
   for (const x of [table, ...gens]) x.ws.close();
 }));
+// Un téléphone pour deux : il passe d'une place à l'autre, et ne reçoit que la main de celle qui joue.
+{
+  const { code, ...ipad } = await post('/api/parties', { jeu: 'trains', places: ['joueur', 'joueur', 'joueur'], duree: 'courte' }), P = []; for (const nom of ['Un', 'Deux', 'Trois']) P.push(await post(`/api/parties/${code}/rejoindre`, { name: nom }));
+  const table = new Appareil(code, ipad.token), seul = new Appareil(code, P[1].token), ws = new WebSocket(`${base.replace('http', 'ws')}/api/parties/${code}/ws`), lus = []; let side = 0, passes = 0, lache = 0, attend = 0; const gardes = new Set();
+  const saluer = k => { attend = k; ws.send(JSON.stringify({ t: 'bonjour', token: P[k].token, avec: [P[2 - k].token] })); };
+  const fini = new Promise((ok, no) => { ws.onmessage = e => { try {
+    const m = JSON.parse(e.data); lus.push(m.t); if (m.t === 'refus') throw Error(m.code); if (m.t === 'lache') { lache++; return; } const d = m.t === 'coups' ? m.steps.at(-1) : m; if (!d.state) return; if (m.t === 'etat') { side = m.side; if (m.held) assert.deepEqual(m.held, [2 - side]); }
+    d.state.J.forEach((J, j) => assert.ok(j === side || !('m' in J), 'la main de l’autre joueur du téléphone a fui')); const s = d.state; if (s.phase === 'fin') return ok(); if (side !== attend || s.phase === 'choix' && gardes.has(side) && s.J[side].offre.length) return;
+    const j = s.phase === 'choix' ? [side, 2 - side].find(k => s.J[k].offre?.length || s.J[k].no) : s.tour; if (j === undefined || j === 1) return; if (j !== side) { passes++; return saluer(j); }
+    if (s.phase === 'choix') gardes.add(side); ws.send(JSON.stringify({ t: 'coup', seq: d.seq ?? m.seq, action: decider(s, side, 'moyen', Math.random) }));
+  } catch (x) { no(x); } }; });
+  await new Promise(ok => { ws.onopen = ok; }); saluer(0); await new Promise(ok => setTimeout(ok, 200)); table.dire({ t: 'assis', cotes: [0, 1, 3] }); await Promise.all([table.fini, seul.fini, fini]);
+  assert.ok(passes > 10); assert.equal(table.etat.J[0].w <= 24, true);
+  // Le joueur reprend sa place sur son propre téléphone : le téléphone partagé la rend.
+  const neuf = new Appareil(code, P[2 - side].token); await new Promise(ok => setTimeout(ok, 300)); assert.equal(lache, 1); for (const x of [table, seul, neuf, { ws }]) x.ws.close();
+  console.log(`un téléphone pour deux : ${passes} passages`);
+}
 for (const c of ['/trains/server/partie.js', '/tests/trains.test.js', '/tools/trains-tournoi.mjs']) assert.equal((await fetch(base + c)).status, 404, c);
 for (const c of ['/trains/', '/trains/js/app.js', '/trains/img/fond.webp', '/js/qr.js']) assert.equal((await fetch(base + c)).status, 200, c);
 console.log('ok'); process.exit(0);
