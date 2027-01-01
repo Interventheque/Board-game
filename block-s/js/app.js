@@ -59,7 +59,7 @@ function drawHeld() {
   held.hidden = !pick || pick.x === null; if (held.hidden) return;
   const key = `${tint(s.turn)}${pick.cells}${C}`;
   if (held.dataset.key !== key) { const p = glassPiece(pick.cells, tint(s.turn), C, 1), c = copy(p); c.style.left = c.style.top = -u(p.pad) + 'px'; held.replaceChildren(c); held.dataset.key = key; }
-  held.style.transform = `translate(${u(M + pick.x * C)}px,${u(M + pick.y * C)}px)`;
+  held.style.transform = `translate(${u(M + pick.x * C)}px,${u(M + pick.y * C)}px)`; held.classList.toggle('bad', !!pick.why);
 }
 function drawDrawer(all = false) {
   if (panels.length === 1) fill(main, viewer(), human());
@@ -169,9 +169,11 @@ function draw() {
 }
 
 // ---- The piece in hand
-// Players look for the places themselves (Jay's rule): a piece only lines up with the squares, and nothing tells whether it may go there before they try to place it.
+// Players look for the places themselves (Jay's rule): a piece only lines up with the squares under the finger. It is pale where it may not go, and nothing else shows or pulls.
+const square = (x, y) => [Math.round(Math.max(0, Math.min(s.size - wide(pick.cells), x))), Math.round(Math.max(0, Math.min(s.size - tall(pick.cells), y)))];
+const wrong = (x, y) => { const [a, b] = square(x, y); return R.problem(s, s.turn, pick.cells.map(([c, d]) => [a + c, b + d])); };
 function settle(x, y) {
-  Object.assign(pick, { x: Math.round(Math.max(0, Math.min(s.size - wide(pick.cells), x))), y: Math.round(Math.max(0, Math.min(s.size - tall(pick.cells), y))), air: false, why: '' });
+  const why = wrong(x, y); [x, y] = square(x, y); Object.assign(pick, { x, y, air: false, why });
   held.classList.add('glide'); drawHeld(); drawMarks(); buttons();
 }
 function choose(piece) { if (pick?.piece !== piece) pick = { piece, cells: me().ways?.[piece] ?? R.SHAPES[piece], x: null, y: null }; }
@@ -192,7 +194,7 @@ const hand = {
   move(thing, x, y, e) {
     release(); if (thing.done || !human()) return; if (thing.piece !== undefined && pick?.piece !== thing.piece) { choose(thing.piece); drawDrawer(); } if (!pick) return;
     if (!thing.going) { thing.going = true; held.classList.remove('glide'); panel().drawer?.querySelector(`[data-piece="${pick.piece}"]`)?.classList.add('out'); }
-    const p = carried(thing, x, y, e); Object.assign(pick, { x: p.x, y: p.y, why: '', air: true });
+    const p = carried(thing, x, y, e); Object.assign(pick, { x: p.x, y: p.y, why: p.over ? wrong(p.x, p.y) : '', air: true });
     drawHeld(); drawMarks();
   },
   drop(thing, x, y, moved, e) {
@@ -236,9 +238,9 @@ drag(boardBox, { ...hand, pick(e) {
 }, slack: 12 });
 boardBox.addEventListener('contextmenu', e => e.preventDefault());
 function confirm() {
-  if (!human() || !pick || pick.x === null) return; const { piece } = pick, cells = there(), why = R.problem(s, s.turn, cells); if (!why) { pick = null; return played(piece, cells); }
-  // Refused: the piece shakes its head and stays there, and the panel says which rule.
-  quiet(); pick.why = why; buttons(); held.firstElementChild?.animate([0, -7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 320 });
+  if (!human() || !pick || pick.x === null) return; const { piece } = pick, cells = there(); if (!pick.why) { pick = null; return played(piece, cells); }
+  // Refused: the piece shakes its head and stays there. The panel already says why.
+  quiet(); held.firstElementChild?.animate([0, -7, 7, -5, 5, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 320 });
 }
 // Holding the finger on the piece places it. Light spreads inside the piece from the finger; lifting or moving the finger stops it.
 const HOLD = 400, TAP = 220;   // a shorter touch than TAP turns the piece
@@ -326,7 +328,7 @@ function rules(after) {
   const q = (list, c, more = '') => list.map(([x, y]) => `<rect x="${x * 20 + 1}" y="${y * 20 + 1}" width="18" height="18" rx="3" fill="${c}" ${more}/>`).join(''), R0 = COLOURS[0].c, pic = (b, good) => `<svg viewBox="-20 -10 140 100" role="img" aria-label="${good ? 'Permis' : 'Interdit'}">${q([[0, 2], [1, 2], [1, 3]], R0)}${q(b, R0, 'opacity=".72" stroke="#fff" stroke-width="2"')}<text x="112" y="10" text-anchor="end" font-size="20" font-weight="800" fill="${good ? '#157a5b' : '#b3261e'}">${good ? '✓' : '✕'}</text></svg>`;
   open(`<h2>Règles</h2><div class="how"><figure>${pic([[2, 1], [3, 1], [3, 0]], true)}Par un coin : permis</figure><figure>${pic([[2, 2], [3, 2], [3, 1]], false)}Par un côté : interdit</figure></div>
     <p>Chacun a 21 pièces. La première couvre votre point de départ. Ensuite, chaque nouvelle pièce touche une de vos pièces par un coin, jamais par un côté. Elle peut toucher celles des autres comme elle veut.</p>
-    <p>Glissez une pièce sur le plateau, ou touchez-la puis touchez une case. À vous de trouver sa place. Touchez-la pour la tourner, et maintenez le doigt dessus pour la poser : elle se remplit de lumière. Mal placée, elle tremble et reste dans votre main. Les pièces ne se retournent pas. Les pièces pâles n’ont plus de place.</p>
+    <p>Glissez une pièce sur le plateau, ou touchez-la puis touchez une case. À vous de trouver sa place. Touchez-la pour la tourner, et maintenez le doigt dessus pour la poser : elle se remplit de lumière. Mal placée, elle est pâle et ne se pose pas. Les pièces ne se retournent pas. Les pièces pâles n’ont plus de place.</p>
     <p>Qui ne peut plus jouer s’arrête, et les autres continuent. À la fin, le moins de carrés restants gagne.</p><div class="row"><button class="go" data-do="ok">Compris</button></div>`, () => after ? after() : dlg.close(), !!after);
 }
 function menu() {
