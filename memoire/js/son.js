@@ -1,8 +1,8 @@
-// Les bruits de cartes de Trains du Canada : une carte qu'on retourne (trois versions), qui glisse, le paquet mélangé.
+// Les bruits de cartes de Trains du Canada : une carte qu'on retourne (toujours le même enregistrement, à la même force), qui glisse, le paquet mélangé.
 // Chaque enregistrement est calé sur son moment le plus fort, trouvé au chargement : c'est lui qui tombe quand la carte touche la table.
 import { gain, level, touched } from '../../js/volume.js';
-const FICHIERS = ['tourne-0', 'tourne-1', 'tourne-2', 'glisse', 'melange'];
-let c = null, sortie = null, actif = 100, dernier = -1, fond = null; const prets = {};
+const FICHIERS = ['tourne', 'glisse', 'melange'];
+let c = null, sortie = null, actif = 100, fond = null; const prets = {};
 export const regler = v => { actif = level(v); if (!actif) fond?.stop(); if (sortie) sortie.gain.value = gain(actif); if (actif && touched()) eveiller(); };
 function sommet(b) { const d = b.getChannelData(0), pas = Math.round(b.sampleRate / 200); let fort = 0, ou = 0; for (let i = 0; i < d.length; i += pas) { let e = 0; for (let j = i; j < Math.min(i + pas, d.length); j++) e += d[j] * d[j]; if (e > fort) { fort = e; ou = i; } } return ou / b.sampleRate; }
 function eveiller() {
@@ -18,5 +18,5 @@ function jouer(nom, fort, dans = null) {
   const n = c.createBufferSource(), g = c.createGain(), d = dans === null ? 0 : dans / 1000 - s.sommet - (c.outputLatency || c.baseLatency || 0); n.buffer = s.b; g.gain.value = fort; n.connect(g).connect(sortie);
   n.start(c.currentTime + Math.max(0, d), Math.max(0, -d)); return n;
 }
-export function carte(dans, fort = 1) { let k = Math.floor(Math.random() * 2); if (k >= dernier && dernier >= 0) k++; dernier = k; jouer(`tourne-${k}`, fort * 2.2, dans); }
+export const carte = dans => jouer('tourne', 2.2, dans);
 export const glisser = () => jouer('glisse', 2), melanger = () => { fond = jouer('melange', 1.8); };

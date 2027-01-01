@@ -3,9 +3,10 @@
 const WORKER = new URL('../sw.js', import.meta.url), HERE = ['localhost', '127.0.0.1'].includes(location.hostname);
 let state = '', part = 0, changed = () => {};
 const set = (s, p = 0) => { if (s !== state || p !== part) { state = s; part = p; changed(); } };
-export const line = () => state === 'ready' ? '✓ Prêt à jouer hors ligne'
-  : state === 'loading' ? `Préparation du jeu hors ligne : ${Math.round(part * 100)} %. Laissez le jeu ouvert.`
-  : state === 'failed' ? 'Le jeu hors ligne n’est pas encore prêt. Rouvrez le jeu avec Internet.' : '';
+export const status = () => state;
+export const line = (s = state, p = part) => s === 'ready' ? '✓ Prêt à jouer hors ligne'
+  : s === 'loading' ? `Préparation du jeu hors ligne : ${Math.round(p * 100)} %. Laissez le jeu ouvert.`
+  : s === 'failed' ? 'Le jeu hors ligne n’est pas encore prêt. Rouvrez le jeu avec Internet.' : '';
 
 function ready() { set('ready'); navigator.storage?.persist?.().catch(() => {}); }   // asks the browser not to clear the copy
 export async function init(onChange) {

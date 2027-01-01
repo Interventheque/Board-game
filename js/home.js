@@ -2,6 +2,7 @@
 import { ALL } from './games.js';
 import { BUTTON } from './fullscreen.js';
 import * as offline from './offline.js';
+import { keepTrains } from './trains-kept.js';
 const $ = id => document.getElementById(id);
 $('full').innerHTML = BUTTON;
 
@@ -14,4 +15,15 @@ function draw() {
 draw();
 for (const e of ['online', 'offline']) addEventListener(e, draw);
 addEventListener('pageshow', e => e.persisted && draw());
-offline.init(() => { $('kept').textContent = offline.line(); });
+// Ready means every game, the trains too. They come second, so the two copies do not share a slow network.
+let trains = null, part = 0;
+function say() {
+  const s = offline.status();
+  $('kept').textContent = s !== 'ready' ? offline.line()
+    : trains === 'failed' ? 'Tous les jeux sont prêts hors ligne, sauf les trains. Rouvrez cette page avec Internet.'
+    : trains === 'ready' ? offline.line() : trains && `Préparation des trains hors ligne : ${Math.round(part * 100)} %. Laissez cette page ouverte.`;
+}
+offline.init(() => {
+  if (offline.status() === 'ready' && !trains) { trains = 'loading'; keepTrains((s, p) => { const fresh = s !== trains; trains = s; part = p; say(); if (fresh) draw(); }); }
+  say();
+});

@@ -41,8 +41,8 @@ function dessiner() {
 }
 // ---- Les mouvements
 const DUREE = 460;   // du toucher jusqu'à ce que la carte retombe sur la table
-function retourner(i, vers, fort = 1) {
-  const e = corps(i), b = table.children[i], [dos, face] = e.children, sens = vers ? 1 : -1, demi = .48; bruit(calme ? 60 : DUREE, fort); if (calme) return attendre(80);
+function retourner(i, vers, son = true) {
+  const e = corps(i), b = table.children[i], [dos, face] = e.children, sens = vers ? 1 : -1, demi = .48; if (son) bruit(calme ? 60 : DUREE); if (calme) return attendre(80);
   b.classList.add('leve'); const z = cote * .55, T = { duration: DUREE };
   b.querySelector('.ombre').animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${cote * .05}px, ${cote * .14}px) scale(.94)`, opacity: .5, offset: .45 }, { transform: 'none', opacity: 1 }], { ...T, easing: 'ease-in-out' });
   // L'image change quand la carte est debout, donc invisible. Pas de « preserve-3d » : le moteur de Safari y perdait les cartes.
@@ -70,7 +70,8 @@ async function toucher(i) {
   occupe = true; const t = retourner(i, 180); montrer(i); await t; if (moi !== tour) return;
   const j = s.tour, bon = paire(s); await attendre(bon ? 380 : 1150); if (moi !== tour) return;
   if (bon) { places.forEach(k => table.children[k].classList.add('bon')); await attendre(260); if (moi !== tour) return; await ramasser(places, j); }
-  else { await Promise.all(places.map((k, q) => attendre(q * 90).then(() => { if (moi !== tour) return; const t = retourner(k, 0, .7); table.children[k].classList.remove('vue'); return t; }))); }
+  // Les deux se cachent ensemble, avec un seul bruit.
+  else { await Promise.all(places.map((k, q) => { const t = retourner(k, 0, q === 0); table.children[k].classList.remove('vue'); return t; })); }
   if (moi !== tour) return; s = suite(s); garder(); places.forEach(montrer); dessiner(); occupe = false;
   if (bon) barre.querySelector(`[data-j="${j}"] b`).animate([{ scale: 1 }, { scale: 1.5 }, { scale: 1 }], 320);
   if (finie(s)) { await attendre(450); if (moi === tour) fin(); }
